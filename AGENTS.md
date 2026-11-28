@@ -1,67 +1,55 @@
-# StarCube 协作开发规范（AGENTS.md）
+# StarCube 开发规范（AGENTS.md）
 
-本项目采用**双端分工协作**模式：网页端（桌面与手机浏览器）与安卓 App 共用同一套离线核心算法与本地数据格式，同时通过独立分支与独立工作目录（`git worktree`）隔离开发与构建，避免互相覆盖冲突。
-
----
-
-## 1. 分工边界
-
-### 网页端（桌面与手机浏览器单文件 — Codex 负责）
-- 核心交付物：`starcube.html`（离线单文件，零外部资源依赖，覆盖桌面端与手机浏览器体验）
-- 主要负责文件：
-  - `src/template.html`（页面结构、主题、桌面端及手机浏览器响应式样式）
-  - `src/app.js`（核心计时、复盘、历史与网页端交互）
-  - `src/formulas.js`、`src/formula-catalog.js`、`src/formula-moves.js`（公式练习库）
-  - `tests/browser/` 与网页核心回归测试
-  - `README.md`、`docs/DEVELOPMENT.md`
-
-### 安卓端（Android 离线 App — Antigravity 负责）
-- 核心交付物：离线 Android `.apk`（通过 Capacitor 7 封装，GitHub Actions 自动编译发布）
-- 主要负责文件：
-  - `mobile/` 整个目录（`capacitor.config.json`、`package.json`、`src/android-bridge.js`、安卓专属样式与注入脚本 `scripts/`、`android-overrides/`）
-  - `.github/workflows/android-apk.yml`
-  - `docs/ANDROID_APP.md`
-  - `tests/test-mobile.cjs`
-  - 安卓原生能力（震动、SAF 系统文件选择、状态栏、应用内检查更新与直下等）、App 触控手感、安卓专属样式与 APK 构建
-
-### 共享核心底座（双方共建、单人落代码 + 另一方复核）
-- `src/stats.js`、`src/store.js`、`src/review.js`、`src/backup.js`、`src/audio.js`、`src/puzzles.js`、`src/challenge.js`
-- `scripts/build.cjs`、`scripts/test.cjs`
-- 涉及计时、存储或备份格式变更时，每项改动指定一方落代码、另一方复核兼容性，确保向后兼容。
+本项目已全面转为**全力专注离线 Android App（基于 Capacitor 7）单主线开发**，不再单独维护桌面/网页端单文件兼容与双端隔离架构。
 
 ---
 
-## 2. 必须守住的架构契约
+## 1. 项目定位与开发路线
 
-1. **根目录零依赖 & 单文件纯净**：
-   - 根目录 `package.json` 保持零第三方依赖，仅用 Node.js 内置模块完成构建与测试。
-   - `starcube.html` 不得引入任何外部 `<script src>` 或 `<link href>`，保证离线双击即用。
-2. **原生桥接接口契约**：
-   - `src/app.js` 与安卓端通过可选全局对象 `window.StarCubeNative`（主题状态栏同步、SAF 原生导出、触觉震动、屏幕常亮、首帧就绪回调、版本查询、应用内更新检查与直下）及 `window.StarCubeApp`（安卓返回键逐层处理、`showToast`）交互。
-   - 重构 `src/app.js` 或 `src/template.html` 时，不得破坏上述桥接钩子、现有 DOM ID 或手机端 `@media (max-width:720px)` 布局。
-3. **跨端数据互通**：
-   - 保持 `localStorage` 键名与 JSON 备份格式（v3）向后兼容，确保网页端与安卓 App 导出的 JSON 备份可以无损互相导入合并。
-4. **安卓专属功能外置隔离**：
-   - 震动、系统文件选择、应用内更新、App 触控增强与安卓专属样式统一放在 `mobile/` 中，通过 `mobile/scripts/prepare-web.cjs` 注入到 `mobile/www/index.html`，避免反向侵入网页端核心源码。
+- **唯一核心产品**：离线 Android App（`.apk`，包名 `com.starcube.timer`，由 GitHub Actions 自动编译正式签名包并发布至 Releases）。
+- **单一验收标准**：一切页面布局、触控手感、手势交互、状态反馈与功能验收，均以**手机端真机体验**为唯一准绳。
+- **单工作目录 + 单主线**：
+  - 唯一工作目录：`F:\StarCube`
+  - 唯一开发主线：`main`（不再使用双 worktree 或 `mobile/dev` 双端并行分支）。
 
 ---
 
-## 3. 并行工作流、合并与验收规范
+## 2. 技术架构与自由迭代原则
 
-1. **独立分支 + 独立工作目录（`git worktree`）并行**：
-   - 由于 `mobile/scripts/prepare-web.cjs` 会读取根目录 `starcube.html` 再注入原生桥接代码，双方不在同一工作目录并行修改与构建。
-   - 约定工作目录与分支布局：
-     - 网页端（Codex）：`F:\StarCube`（`main` 或网页功能分支）
-     - 安卓端（Antigravity）：`F:\StarCube-mobile`（`mobile/dev` 或 `mobile/*` 分支）
-   - 各自在独立目录内修改代码并运行 `npm run build` 生成各自的 `starcube.html`。
-2. **合并顺序（先合源码，再重建单文件）**：
-   - 跨分支合并时，**先合并源码改动，再统一重新执行一次 `npm run build` 重新生成 `starcube.html`**，严禁手工解决生成产物的合并冲突。
-   - 每次提交前先检查 `git status`，确保不误提交无关或另一端的改动。
-3. **分端验收真实入口**：
-   - **共同基线**：每次改动结束后运行 `npm run build` 与 `npm test`，确保全量本地测试套件通过。
-   - **网页端交付**：额外执行浏览器专项测试（`npm run test:browser`）。
-   - **安卓端发版**：额外进行 APK 真机安装与核心流程实测验收（触控手感、原生能力、更新流程）。
-   - **备份格式变化**：加做一次网页端与安卓 App 的双向导出/导入核对，确认成绩、分组与新增字段无损兼容。
-4. **安全与仓库清洁**：
-   - 切勿提交签名证书（`*.jks`、`*.keystore`）、私钥、Token 或构建缓存目录（`_build/`、`mobile/android/`、`mobile/www/`、`mobile/node_modules/`）。
-   - 版本发布时保持 `mobile/package.json` 中的 `version` 与 GitHub Release 标签（如 `v2.1.0`）一致，以便应用内检查更新准确对比版本。
+- **基于现有 Capacitor 7 + 离线前端底座**：
+  - 前端核心与界面：`src/`（模板 `src/template.html`、主逻辑 `src/app.js`、魔方打乱与求解 `src/puzzles.js` / `src/cross-solver.js` / `src/solver.bundle.js`、公式库 `src/formulas.js` / `src/formula-catalog.js` / `src/formula-moves.js`、复盘与数据 `src/review.js` / `src/store.js` / `src/backup.js` 等）
+  - 安卓原生外壳与桥接：`mobile/`（`capacitor.config.json`、`package.json`、`src/android-bridge.js`、`src/android-styles.css`、`android-overrides/MainActivity.java`、`scripts/prepare-web.cjs`、`scripts/configure-android.cjs`）
+- **解除网页端束缚**：
+  - 不再受「桌面/网页端单文件兼容」和「安卓样式/逻辑必须外置隔离」的限制；
+  - 可直接在 `src/` 与 `mobile/` 中围绕手机端原生体验自由演进，并按需引入 Capacitor 原生插件、手势、震动反馈、系统能力与原生控件。
+- **离线可用 & 数据无损兼容**：
+  - 保持 100% 离线核心能力（本地打乱求解、本地计时、本地记录存储），安装后飞行模式即可使用；
+  - 保持 `localStorage` 键名与 JSON 备份格式向后兼容，确保覆盖升级后历史成绩、分组与设置无损保留。
+
+---
+
+## 3. 正式签名证书与安全规范
+
+- **永久正式签名证书本机存放位置（仓库外安全目录）**：
+  - 证书路径：`C:\Users\YDN\StarCube-Signing\starcube-release.jks`
+  - 格式与别名：PKCS12，Key Alias 为 `starcube`
+  - SHA-256 指纹：`4A:B0:C8:A2:4F:C0:87:22:8D:8F:C7:FD:AB:3F:51:88:6E:17:BF:06:7F:63:8F:DA:73:FC:7E:15:57:7B:E4:86`
+  - 备份与口令说明：同目录 `C:\Users\YDN\StarCube-Signing\README-KEEP-SAFE.txt`（证书与说明均已开启只读保护 `+R`）
+- **GitHub Actions 签名 Secrets**：
+  - 仓库 `Huaxiyao/StarCube` 已配置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。
+- **仓库清洁红线**：
+  - **严禁**将 `*.jks`、`*.keystore`、私钥、密码、Token 或构建缓存目录（`_build/`、`mobile/android/`、`mobile/www/`、`mobile/node_modules/`）提交到 Git 仓库。
+
+---
+
+## 4. 构建、测试与发版规范
+
+1. **本地构建与全量验证**：
+   - 每次修改完成后在 `F:\StarCube` 运行：
+     ```sh
+     npm run build && npm test
+     ```
+   - 确保所有核心算法、回归与移动端打包配置测试全部通过后再提交。
+2. **版本号与正式发版（强制正式签名）**：
+   - 发版前同步更新 `mobile/package.json` 中的 `version`（例如 `2.3.0`），并推送对应的 `v<version>` Git 标签（例如 `v2.3.0`）。
+   - `.github/workflows/android-apk.yml` 在 `v*` 标签构建时强制校验必须处于 `release` 签名模式，并通过 `apksigner verify` 校验签名有效后才会发布到 GitHub Releases，保证用户手机端应用内热更新可以直接无损覆盖安装。

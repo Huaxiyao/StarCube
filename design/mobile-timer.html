@@ -1,0 +1,598 @@
+<!doctype html>
+<!-- Visual priority: the open touch area and timer, then scramble, results, and navigation. -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#edf2e9">
+  <title>StarCube · 手机计时器样稿</title>
+  <style>
+    /* finesse · register=h5 · A=sage and forest · B=tabular milliseconds
+       C=open timer + header switcher · D=hold feedback · E=flat instrument face */
+    :root {
+      color-scheme: light;
+      --screen: #edf2e9;
+      --surface: #f8faf5;
+      --surround: #d9e3d9;
+      --rail: #e3ebdf;
+      --active: #d6e6d7;
+      --pressed: #cddfce;
+      --ink: #192d23;
+      --mid: #3b5446;
+      --muted: #52675b;
+      --green: #1b6446;
+      --red: #853348;
+      --line: rgb(32 61 43 / .16);
+      --shadow: rgb(26 51 34 / .20);
+      --sticker-u: #fff8ef;
+      --sticker-r: #ea696c;
+      --sticker-f: #77c875;
+      --sticker-d: #ffdc68;
+      --sticker-l: #fa9a56;
+      --sticker-b: #77a1f0;
+      --sans: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --digits: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      display: grid;
+      place-items: center;
+      margin: 0;
+      color: var(--ink);
+      background: var(--surround);
+      font: 14px/1.5 var(--sans);
+      -webkit-tap-highlight-color: transparent;
+    }
+    h1, h2, p, dl, dd, ol { margin: 0; }
+    button { color: inherit; font: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    button:disabled { opacity: .48; cursor: default; }
+    [hidden] { display: none !important; }
+    .phone {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      container-type: inline-size;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--screen);
+      --gutter: 20px;
+    }
+    @media (min-width: 560px) {
+      .phone {
+        width: 390px;
+        height: min(844px, calc(100dvh - 32px));
+        border-radius: 36px;
+        box-shadow: 0 0 0 6px var(--ink), 0 24px 58px var(--shadow);
+      }
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: calc(env(safe-area-inset-top) + 14px)
+        calc(env(safe-area-inset-right) + var(--gutter))
+        11px calc(env(safe-area-inset-left) + var(--gutter));
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font: 700 22px/1 var(--digits);
+      letter-spacing: -.045em;
+    }
+    .mark {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 2px;
+      width: 29px;
+      height: 29px;
+      padding: 6px;
+      border-radius: 8px;
+      background: var(--green);
+    }
+    .mark i { border-radius: 2px; background: var(--rail); }
+    .mark i:nth-child(2) { transform: translate(1px, -1px) rotate(12deg); background: var(--sticker-d); }
+    .mode { display: flex; align-items: center; gap: 6px; margin: 4px 0 0 38px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .mode strong { padding: 3px 7px; border-radius: 5px; background: var(--active); color: var(--ink); font: 650 13px/1.4 var(--digits); }
+
+    .workspace {
+      min-height: 0;
+      overflow: auto;
+      scrollbar-width: none;
+      overscroll-behavior: contain;
+      padding-left: calc(env(safe-area-inset-left) + var(--gutter));
+      padding-right: calc(env(safe-area-inset-right) + var(--gutter));
+      padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
+    }
+    .timer-view { display: flex; flex-direction: column; min-height: 100%; }
+    .scramble {
+      padding: 2px 0 15px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .section-head h2, .summary h2 { font-size: 13px; font-weight: 700; }
+    .scramble h2 { color: var(--mid); }
+    .refresh {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .refresh:not(:disabled):active, .nav-button:not(:disabled):active { background: var(--pressed); }
+    .refresh-icon {
+      position: relative;
+      width: 13px;
+      height: 13px;
+      border: 1.5px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      transform: rotate(-28deg);
+    }
+    .refresh-icon::after {
+      position: absolute;
+      top: -2px;
+      right: -1px;
+      width: 5px;
+      height: 5px;
+      border-right: 1.5px solid currentColor;
+      border-bottom: 1.5px solid currentColor;
+      content: "";
+    }
+    .moves {
+      min-height: 3.2em;
+      color: var(--ink);
+      font: 600 clamp(14px, 4cqi, 16px)/1.6 var(--mono);
+      word-spacing: .16em;
+      overflow-wrap: anywhere;
+    }
+
+    .timer {
+      display: flex;
+      flex: 1;
+      min-height: 230px;
+      padding: 5px 0;
+      --state-ink: var(--muted);
+    }
+    .timer[data-state="holding"] { --state-ink: var(--red); }
+    .timer[data-state="ready"], .timer[data-state="running"] { --state-ink: var(--green); }
+    .touch-area {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      flex: 1;
+      gap: 13px;
+      min-width: 0;
+      padding: 16px 0;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: background-color .12s ease;
+    }
+    .touch-area:active { background: var(--rail); }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--state-ink);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+    .time {
+      color: var(--ink);
+      font: 650 clamp(62px, 22cqi, 90px)/.98 var(--digits);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.062em;
+      white-space: nowrap;
+    }
+    .fraction {
+      color: var(--green);
+      font-size: .68em;
+      letter-spacing: -.045em;
+    }
+    .timer[data-state="holding"] .time, .timer[data-state="holding"] .fraction,
+    .timer[data-state="ready"] .time, .timer[data-state="ready"] .fraction { color: var(--state-ink); }
+    .touch-hint { color: var(--muted); font-size: 12px; }
+
+    .summary {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 104px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--rail);
+    }
+    .summary .section-head { justify-content: flex-start; }
+    .count { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .metrics .metric { display: grid; }
+    .metrics .metric dd { grid-row: 1; }
+    .metric dd {
+      color: var(--ink);
+      font: 650 clamp(16px, 5cqi, 21px)/1 var(--digits);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.04em;
+    }
+    .metric dt { margin-top: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .metric abbr { text-decoration: none; }
+    .preview { display: grid; place-items: center; border-left: 1px solid var(--line); }
+    .cube { position: relative; width: 100px; height: 86px; scale: .86; transform-origin: center top; isolation: isolate; }
+    .cube::before {
+      position: absolute;
+      z-index: -1;
+      inset: auto 13px -7px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--shadow);
+      filter: blur(5px);
+      content: "";
+    }
+    .face {
+      position: absolute;
+      inset: 0 auto auto 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      width: 50px;
+      height: 50px;
+      padding: 2px;
+      border-radius: 3px;
+      background: var(--ink);
+      transform-origin: 0 0;
+    }
+    .face[data-face="U"] { transform: matrix(.9, .44, -.9, .44, 50, 4); }
+    .face[data-face="F"] { transform: matrix(.9, .44, 0, .9, 5, 26); }
+    .face[data-face="R"] { transform: matrix(.9, -.44, 0, .9, 50, 48); }
+    .face i { border-radius: 1.5px; }
+    [data-sticker="U"] { background: var(--sticker-u); }
+    [data-sticker="R"] { background: var(--sticker-r); }
+    [data-sticker="F"] { background: var(--sticker-f); }
+    [data-sticker="D"] { background: var(--sticker-d); }
+    [data-sticker="L"] { background: var(--sticker-l); }
+    [data-sticker="B"] { background: var(--sticker-b); }
+
+    .nav {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      flex: none;
+      gap: 1px;
+      padding: 2px;
+      border: 1px solid var(--green);
+      border-radius: 28px;
+      background: var(--surface);
+    }
+    .nav-button {
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 22px;
+      background: transparent;
+      color: var(--muted);
+    }
+    .nav-button:focus-visible { outline-offset: -2px; }
+    .nav-button[aria-pressed="true"] { background: var(--active); color: var(--green); }
+    .nav-icon { position: relative; width: 14px; height: 14px; flex: none; }
+    .nav-icon::before, .nav-icon::after { position: absolute; content: ""; }
+    .nav-icon.timer-icon { border: 1.5px solid currentColor; border-radius: 50%; }
+    .timer-icon::before { top: -4px; left: 3px; width: 5px; border-top: 1.5px solid currentColor; }
+    .timer-icon::after { top: 2px; left: 5px; height: 4px; border-left: 1.5px solid currentColor; }
+    .nav-icon.list-icon { border: 1.5px solid currentColor; border-radius: 2px; }
+    .list-icon::before { top: 3px; left: 2px; right: 2px; border-top: 1.5px solid currentColor; }
+    .list-icon::after { top: 6px; left: 2px; right: 2px; border-top: 1.5px solid currentColor; }
+    .nav-icon.chart-icon { border-bottom: 1.5px solid currentColor; }
+    .chart-icon::before { bottom: 2px; left: 2px; width: 2px; height: 5px; background: currentColor; }
+    .chart-icon::after { bottom: 2px; left: 6px; width: 2px; height: 9px; background: currentColor; box-shadow: 4px 2px currentColor; }
+
+    .detail { padding: 18px 0 14px; border-top: 1px solid var(--line); }
+    .detail .section-head { margin-bottom: 12px; }
+    .detail .section-head h2 { font-size: 17px; }
+    .records { padding: 0; list-style: none; }
+    .record { display: flex; align-items: center; justify-content: space-between; min-height: 42px; border-bottom: 1px solid var(--line); }
+    .record span { color: var(--muted); font-size: 13px; }
+    .record strong { font: 650 19px/1 var(--digits); font-variant-numeric: tabular-nums; }
+    .stats-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .stats-cards .metric { padding: 15px; border-radius: 12px; background: var(--surface); }
+    .stats-cards .metric dd { font-size: 25px; }
+    .trend { margin-top: 16px; padding: 15px; border-radius: 12px; background: var(--rail); }
+    .trend h2 { margin-bottom: 8px; font-size: 13px; }
+    .chart { display: flex; align-items: end; gap: 5px; height: 104px; border-bottom: 1px solid var(--line); }
+    .chart i { flex: 1; height: var(--bar-height); border-radius: 4px 4px 0 0; background: var(--mid); }
+    .chart i:last-child { background: var(--green); }
+    .chart-caption { margin-top: 6px; color: var(--muted); font-size: 11px; }
+
+    @media (max-width: 350px) {
+      .phone { --gutter: 14px; }
+      .summary { grid-template-columns: minmax(0, 1fr) 79px; gap: 6px; }
+      .cube { scale: .70; transform-origin: center center; width: 83px; translate: -6px 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { .touch-area { transition: none; } }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <header class="toolbar">
+      <div>
+        <h1 class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>StarCube</h1>
+        <p class="mode"><strong>3×3</strong>自由练习</p>
+      </div>
+      <nav class="nav" aria-label="练习页面">
+        <button class="nav-button" type="button" aria-controls="timer-view" aria-pressed="true" aria-label="计时" title="计时"><span class="nav-icon timer-icon" aria-hidden="true"></span></button>
+        <button class="nav-button" type="button" aria-controls="history-view" aria-pressed="false" aria-label="记录" title="记录"><span class="nav-icon list-icon" aria-hidden="true"></span></button>
+        <button class="nav-button" type="button" aria-controls="stats-view" aria-pressed="false" aria-label="统计" title="统计"><span class="nav-icon chart-icon" aria-hidden="true"></span></button>
+      </nav>
+    </header>
+
+    <main id="workspace" class="workspace">
+      <section id="timer-view" class="timer-view" aria-label="计时">
+        <div class="scramble">
+          <div class="section-head">
+            <h2>当前打乱</h2>
+            <button class="refresh" id="refresh" type="button"><span class="refresh-icon" aria-hidden="true"></span>换一组</button>
+          </div>
+          <p class="moves" id="moves" aria-live="polite"></p>
+        </div>
+
+        <div class="timer" id="timer" data-state="idle">
+          <button class="touch-area" id="start" type="button" aria-labelledby="start-label">
+            <span class="status" id="status">上次成绩</span>
+            <span class="time"><span id="seconds">12</span><span class="fraction" id="fraction">.840</span></span>
+            <span class="touch-hint" id="start-label">长按计时区开始</span>
+          </button>
+        </div>
+
+        <div class="summary">
+          <div>
+            <div class="section-head"><h2>本组成绩</h2><p id="count" class="count" aria-live="polite"></p></div>
+            <dl class="metrics">
+              <div class="metric"><dt>最快</dt><dd id="best"></dd></div>
+              <div class="metric"><dt><abbr title="最近 5 次去掉最快和最慢后的平均">Ao5</abbr></dt><dd id="ao5"></dd></div>
+              <div class="metric"><dt><abbr title="最近 12 次去掉最快和最慢后的平均">Ao12</abbr></dt><dd id="ao12"></dd></div>
+            </dl>
+          </div>
+          <div class="preview" role="img" aria-label="当前打乱的魔方预览">
+            <div class="cube" aria-hidden="true">
+              <div class="face" data-face="U"></div>
+              <div class="face" data-face="F"></div>
+              <div class="face" data-face="R"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="history-view" class="detail" aria-labelledby="history-title" hidden>
+        <div class="section-head"><h2 id="history-title">复原记录</h2><p id="history-count" class="count"></p></div>
+        <ol class="records" id="records" reversed></ol>
+      </section>
+
+      <section id="stats-view" class="detail" aria-labelledby="stats-title" hidden>
+        <div class="section-head"><h2 id="stats-title">本组统计</h2><p id="stats-count" class="count"></p></div>
+        <dl class="stats-cards">
+          <div class="metric"><dt>最快单次</dt><dd id="stats-best"></dd></div>
+          <div class="metric"><dt>全组平均</dt><dd id="stats-mean"></dd></div>
+          <div class="metric"><dt>Ao5</dt><dd id="stats-ao5"></dd></div>
+          <div class="metric"><dt>Ao12</dt><dd id="stats-ao12"></dd></div>
+        </dl>
+        <div class="trend">
+          <h2>近 12 次</h2>
+          <div class="chart" id="chart" aria-hidden="true"></div>
+          <p class="chart-caption" id="chart-caption"></p>
+        </div>
+      </section>
+    </main>
+
+  </div>
+  <script>
+    'use strict';
+
+    // Fixed sample scrambles and their matching URFDLB facelets from StarCubePuzzles.
+    const scrambles = [
+      ["D B' U' R' F R U2 L2 R B2 D2 R' U R2 U' F' R2 D2 R2 B", 'URUDUBBUDFUFLRDFBLDLRRFFDUUBFLLDRLBUBBRDLUDDLRFRRBFBLF'],
+      ["U2 B' D L2 B' U B' L R F U2 D2 L2 B F' U D' R2 B' D'", 'DBRUUDDFLULUFRBRBRBUFRFDULDLFBBDLRRBLLLFLDFDBFUFRBRUUD'],
+      ["R' U2 D2 F U' R' B2 L2 R B2 D' R F2 D R' D F2 B' R2 F'", 'DRDFURLUURUBBRFRFUFLFFFLUBFLUDBDLLRRBRDDLUFDBRDLDBLBBU'],
+      ["D' L D F U' F U2 R U R2 L2 B' D B' L' D L2 R2 B R", 'LBULUFULDFRBRRRRULRBRDFBDFBBLUDDFDDFFUFDLLBFLLUDUBBURR']
+    ];
+    const results = [13770, 12470, 15230, 12600, 13180, 14620, 13860, 12920, 14310, 11970, 13510, 12840];
+
+    const element = id => document.getElementById(id);
+    const timer = element('timer');
+    const start = element('start');
+    const refresh = element('refresh');
+    const moves = element('moves');
+    const faces = document.querySelectorAll('[data-face]');
+    const navigation = document.querySelectorAll('.nav-button');
+    const status = element('status');
+    const startLabel = element('start-label');
+    const seconds = element('seconds');
+    const fraction = element('fraction');
+    const labels = {
+      idle: ['上次成绩', '长按计时区开始'],
+      holding: ['准备中', '继续按住，等数字变绿'],
+      ready: ['已就绪', '松手开始'],
+      running: ['计时中', '轻触计时区停止']
+    };
+    let scrambleIndex = 0;
+    let activePointer = null;
+    let holdTimeout;
+    let startedAt = 0;
+    let frame;
+
+    function renderScramble() {
+      const [algorithm, facelets] = scrambles[scrambleIndex];
+      moves.textContent = algorithm;
+      for (const face of faces) {
+        const offset = 'URFDLB'.indexOf(face.dataset.face) * 9;
+        face.replaceChildren(...Array.from(facelets.slice(offset, offset + 9), color => {
+          const sticker = document.createElement('i');
+          sticker.dataset.sticker = color;
+          return sticker;
+        }));
+      }
+    }
+
+    function nextScramble() {
+      scrambleIndex = (scrambleIndex + 1) % scrambles.length;
+      renderScramble();
+    }
+
+    function format(ms) {
+      return (Math.floor(ms) / 1000).toFixed(3);
+    }
+
+    function showTime(ms) {
+      const [whole, decimal] = format(ms).split('.');
+      if (seconds.textContent !== whole) seconds.textContent = whole;
+      if (fraction.textContent !== '.' + decimal) fraction.textContent = '.' + decimal;
+    }
+
+    function average(values) {
+      return values.reduce((sum, time) => sum + time, 0) / values.length;
+    }
+
+    function trimmedAverage(size) {
+      return average(results.slice(-size).sort((a, b) => a - b).slice(1, -1));
+    }
+
+    function renderResults() {
+      const count = results.length + ' 次';
+      for (const id of ['count', 'history-count', 'stats-count']) element(id).textContent = count;
+
+      const best = format(Math.min(...results));
+      const ao5 = format(trimmedAverage(5));
+      const ao12 = format(trimmedAverage(12));
+      for (const [id, value] of Object.entries({best, ao5, ao12})) {
+        element(id).textContent = value;
+        element('stats-' + id).textContent = value + ' 秒';
+      }
+      element('stats-mean').textContent = format(average(results)) + ' 秒';
+
+      element('records').replaceChildren(...results.slice().reverse().map((time, index) => {
+        const row = document.createElement('li');
+        const number = document.createElement('span');
+        const value = document.createElement('strong');
+        row.className = 'record';
+        number.textContent = '第 ' + (results.length - index) + ' 次';
+        value.textContent = format(time) + ' 秒';
+        row.append(number, value);
+        return row;
+      }));
+
+      const recent = results.slice(-12);
+      const max = Math.max(...recent, 1);
+      element('chart').replaceChildren(...recent.map(time => {
+        const bar = document.createElement('i');
+        bar.style.setProperty('--bar-height', (time / max) * 100 + '%');
+        return bar;
+      }));
+      element('chart-caption').textContent = '最近一次 ' + format(recent.at(-1)) + ' 秒';
+    }
+
+    function setState(state) {
+      timer.dataset.state = state;
+      [status.textContent, startLabel.textContent] = labels[state];
+      refresh.disabled = state !== 'idle';
+      for (const button of navigation) button.disabled = state !== 'idle';
+    }
+
+    function tick(now) {
+      showTime(now - startedAt);
+      frame = requestAnimationFrame(tick);
+    }
+
+    function begin() {
+      startedAt = performance.now();
+      showTime(0);
+      setState('running');
+      frame = requestAnimationFrame(tick);
+    }
+
+    function stop() {
+      const elapsed = performance.now() - startedAt;
+      cancelAnimationFrame(frame);
+      results.push(elapsed);
+      showTime(elapsed);
+      renderResults();
+      nextScramble();
+      setState('idle');
+    }
+
+    function finishHold(released) {
+      if (activePointer === null) return;
+      clearTimeout(holdTimeout);
+      activePointer = null;
+      if (released && timer.dataset.state === 'ready') begin();
+      else setState('idle');
+    }
+
+    for (const button of navigation) {
+      button.addEventListener('click', () => {
+        for (const item of navigation) {
+          const selected = item === button;
+          item.setAttribute('aria-pressed', String(selected));
+          element(item.getAttribute('aria-controls')).hidden = !selected;
+        }
+        element('workspace').scrollTop = 0;
+      });
+    }
+
+    refresh.addEventListener('click', nextScramble);
+    start.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || activePointer !== null) return;
+      if (timer.dataset.state === 'running') {
+        stop();
+        return;
+      }
+      activePointer = event.pointerId;
+      start.setPointerCapture(activePointer);
+      setState('holding');
+      holdTimeout = setTimeout(() => setState('ready'), 300);
+    });
+    start.addEventListener('pointerup', event => {
+      if (event.pointerId === activePointer) finishHold(true);
+    });
+    for (const eventName of ['pointercancel', 'lostpointercapture']) {
+      start.addEventListener(eventName, event => {
+        if (event.pointerId === activePointer) finishHold(false);
+      });
+    }
+    start.addEventListener('contextmenu', event => event.preventDefault());
+    start.addEventListener('click', event => {
+      if (event.detail !== 0 || activePointer !== null) return;
+      if (timer.dataset.state === 'running') stop();
+      else begin();
+    });
+    window.addEventListener('blur', () => finishHold(false));
+
+    renderScramble();
+    renderResults();
+  </script>
+</body>
+</html>

@@ -586,4 +586,34 @@ test('removeGroup enforces storage availability, read-only protection, partial q
   assert(damagedApi.backups().some(b => b.raw === '{broken'));
 });
 
+test('review tags and note validate cleanly, round-trip in v3 backup and preserve legacy content fingerprints', () => {
+  const st = storage();
+  const api = Store.create({ storage: st });
+  const saved = api.put(record(1, {
+    uid: 'tagged-1',
+    tags: [' Cross 卡顿 ', 'F2L 流畅', 'Cross 卡顿'],
+    note: '  这把绿十字没看清后方棱块 \r\n 需要放慢观察  '
+  }));
+  assert.deepStrictEqual(saved.tags, ['Cross 卡顿', 'F2L 流畅']);
+  assert.strictEqual(saved.note, '这把绿十字没看清后方棱块 \n 需要放慢观察');
+
+  const emptyMeta = api.put(record(2, { uid: 'empty-meta', tags: ['  '], note: '   ' }));
+  assert.strictEqual('tags' in emptyMeta, false);
+  assert.strictEqual('note' in emptyMeta, false);
+
+  assert.throws(() => Store.validateRecord(record(3, { tags: 'not-array' })));
+  assert.throws(() => Store.validateRecord(record(3, { tags: ['123456789012345678901'] })));
+  assert.throws(() => Store.validateRecord(record(3, { tags: Array.from({ length: 9 }, (_, i) => 't' + i) })));
+  assert.throws(() => Store.validateRecord(record(3, { note: 'x'.repeat(201) })));
+  assert.throws(() => Store.validateRecord(record(3, { note: 'bad\x00note' })));
+
+  const exported = api.exportData();
+  const target = Store.create({ storage: storage() });
+  const imported = target.importRecords(exported);
+  assert.strictEqual(imported.added, 2);
+  const reloaded = target.load().records.find(r => r.uid === 'tagged-1');
+  assert.deepStrictEqual(reloaded.tags, ['Cross 卡顿', 'F2L 流畅']);
+  assert.strictEqual(reloaded.note, '这把绿十字没看清后方棱块 \n 需要放慢观察');
+});
+
 console.log('\n' + passed + ' store regression groups passed.');

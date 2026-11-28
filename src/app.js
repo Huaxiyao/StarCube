@@ -17,6 +17,17 @@
     warm: { label: '复古暖纸', shortLabel: '暖纸', colorScheme: 'light', themeColor: '#efe6d5' },
     dark: { label: '极简曜黑', shortLabel: '曜黑', colorScheme: 'dark', themeColor: '#0c0f14' }
   };
+  var CUBE_SKINS = ['classic', 'stickerless', 'white', 'carbon', 'pastel', 'contrast'];
+  var CUBE_SKIN_LABELS = {
+    classic: '经典黑底',
+    stickerless: '炫彩无贴纸',
+    white: '纯净白底',
+    carbon: '极客碳纤',
+    pastel: '马卡龙粉彩',
+    contrast: '高对比色觉'
+  };
+  var VALID_REVIEW_RANGES = ['50', '100', 'today', '7days', '30days', 'all'];
+  var CrossSolver = window.StarCubeCrossSolver || null;
   var TOAST_MS = 2000;
   var TOAST_LEAVE_MS = 160;
   var SOLVED_COLORS = { U: '#F2F2F2', R: '#C62828', F: '#2E7D32', D: '#F2C230', L: '#E06C00', B: '#1565C0' };
@@ -60,6 +71,20 @@
     profileForm: $('profileForm'), profileNameInput: $('profileNameInput'), profileBioInput: $('profileBioInput'),
     profileTotalSolves: $('profileTotalSolves'), profileBestSingle: $('profileBestSingle'),
     profileTotalContests: $('profileTotalContests'), profileStreakDays: $('profileStreakDays'),
+    profileTotalHours: $('profileTotalHours'), profileTotalDays: $('profileTotalDays'),
+    profileHeadName: $('profileHeadName'), profileHeadBio: $('profileHeadBio'),
+    profileHeatmap: $('profileHeatmap'), profileHeatmapInfo: $('profileHeatmapInfo'),
+    profileOpenSettingsBtn: $('profileOpenSettingsBtn'),
+    timerMoreBtn: $('timerMoreBtn'), timerMoreMenu: $('timerMoreMenu'),
+    menuPrevScramble: $('menuPrevScramble'), menuNextScramble: $('menuNextScramble'),
+    menuManualScramble: $('menuManualScramble'), menuAddRecord: $('menuAddRecord'),
+    menuBluetoothInfo: $('menuBluetoothInfo'), menuOpenSettings: $('menuOpenSettings'),
+    manualScrambleDialog: $('manualScrambleDialog'), manualScrambleClose: $('manualScrambleClose'),
+    manualScrambleForm: $('manualScrambleForm'), manualScrambleInput: $('manualScrambleInput'),
+    manualScrambleError: $('manualScrambleError'),
+    manualRecordDialog: $('manualRecordDialog'), manualRecordClose: $('manualRecordClose'),
+    manualRecordForm: $('manualRecordForm'), manualRecordTime: $('manualRecordTime'),
+    manualRecordPenalty: $('manualRecordPenalty'), manualRecordError: $('manualRecordError'),
     recordsHeading: $('recordsHeading'), recSumCount: $('recSumCount'), recSumPb: $('recSumPb'), recSumMean: $('recSumMean'), recSumAo100: $('recSumAo100'),
     recordsFilters: $('recordsFilters'), recordsSortBtn: $('recordsSortBtn'), recordsCsvBtn: $('recordsCsvBtn'),
     recordsGrid: $('recordsGrid'), recordsEmpty: $('recordsEmpty'), recordsMoreBtn: $('recordsMoreBtn'),
@@ -70,7 +95,7 @@
     contestStartBtn: $('contestStartBtn'), contestHistoryCount: $('contestHistoryCount'),
     contestHistoryList: $('contestHistoryList'), contestHistoryEmpty: $('contestHistoryEmpty'),
     timerGroupName: $('timerGroupName'), coreAo5: $('coreAo5'), coreAo12: $('coreAo12'),
-    coreAo100: $('coreAo100'), coreMean: $('coreMean'),
+    coreAo50: $('coreAo50'), coreAo100: $('coreAo100'), coreMean: $('coreMean'),
     corePb: $('corePb'), coreCount: $('coreCount'), coreGlobalPb: $('coreGlobalPb'),
     recentList: $('recentList'), recentEmpty: $('recentEmpty'),
     themeToggle: $('themeToggle'), themeLabel: $('themeLabel'),
@@ -78,6 +103,7 @@
     puzzleBar: $('puzzleBar'), scramblePuzzleLabel: $('scramblePuzzleLabel'), reviewScopePills: $('reviewScopePills'),
     holdDelayGroup: $('holdDelayGroup'), precisionGroup: $('precisionGroup'), hideTimerToggle: $('hideTimerToggle'),
     hapticsToggle: $('hapticsToggle'), keepScreenToggle: $('keepScreenToggle'), themePickerGroup: $('themePickerGroup'), showNetToggle: $('showNetToggle'),
+    cubeSkinPickerGroup: $('cubeSkinPickerGroup'),
     trainingPanel: $('trainingPanel'), settingsPanel: $('settingsPanel'),
     groupSheetClose: $('groupSheetClose'), settingsSheetClose: $('settingsSheetClose'), mobileSheetBackdrop: $('mobileSheetBackdrop'),
     metaColorScheme: $('metaColorScheme'), metaThemeColor: $('metaThemeColor'),
@@ -94,7 +120,14 @@
     netPreviewTrigger: $('netPreviewTrigger'),
     netPreviewDialog: $('netPreviewDialog'),
     netPreviewClose: $('netPreviewClose'),
+    netPreviewToolbar: $('netPreviewToolbar'),
+    netPreviewModeGroup: $('netPreviewModeGroup'),
+    netPreview3dControls: $('netPreview3dControls'),
+    netPreviewSkinSelect: $('netPreviewSkinSelect'),
+    netPreviewResetCam: $('netPreviewResetCam'),
     netPreviewCanvas: $('netPreviewCanvas'),
+    netPreview3dHost: $('netPreview3dHost'),
+    netPreviewOrient: $('netPreviewOrient'),
     netPreviewScramble: $('netPreviewScramble'),
     exportBtn: $('exportData'),
     importBtn: $('importData'),
@@ -166,9 +199,19 @@
     compareStddevCurrent: $('compareStddevCurrent'), compareStddevPrevious: $('compareStddevPrevious'), compareStddevDelta: $('compareStddevDelta'),
     compareDnfCurrent: $('compareDnfCurrent'), compareDnfPrevious: $('compareDnfPrevious'), compareDnfDelta: $('compareDnfDelta'),
     reviewRecord: $('reviewRecord'), reviewInspect: $('reviewInspect'), reviewSelected: $('reviewSelected'),
+    reviewToggleAo12: $('reviewToggleAo12'), reviewToggleTarget: $('reviewToggleTarget'),
+    reviewDeepGrid: $('reviewDeepGrid'), reviewTargetBar: $('reviewTargetBar'), reviewTargetInput: $('reviewTargetInput'),
+    reviewTargetLabel: $('reviewTargetLabel'), reviewTargetRate: $('reviewTargetRate'), reviewTargetFill: $('reviewTargetFill'),
+    reviewHistogram: $('reviewHistogram'), reviewMedian: $('reviewMedian'), reviewStddev: $('reviewStddev'),
+    reviewSpread: $('reviewSpread'), reviewStreak: $('reviewStreak'), reviewPbBreaks: $('reviewPbBreaks'),
+    reviewCleanRate: $('reviewCleanRate'), reviewInsightsList: $('reviewInsightsList'), reviewTagStats: $('reviewTagStats'),
+    reviewHeatmap: $('reviewHeatmap'), reviewHeatmapInfo: $('reviewHeatmapInfo'),
     recordDialog: $('recordDialog'), recordClose: $('recordClose'), recordContinue: $('recordContinue'), recordTitle: $('recordTitle'),
     recordResult: $('recordResult'), recordRaw: $('recordRaw'), recordDate: $('recordDate'),
     recordScramble: $('recordScramble'), recordCopyScramble: $('recordCopyScramble'), recordReplayScramble: $('recordReplayScramble'),
+    recordCrossSection: $('recordCrossSection'), recordSolveCross: $('recordSolveCross'),
+    recordOpenCross3D: $('recordOpenCross3D'), recordCrossResult: $('recordCrossResult'),
+    recordReviewTags: $('recordReviewTags'), recordNoteInput: $('recordNoteInput'), recordNoteSave: $('recordNoteSave'),
     recordGroup: $('recordGroup'), recordAo5: $('recordAo5'),
     recordAo5Detail: $('recordAo5Detail'), recordDelete: $('recordDelete'),
     recordOk: $('recordOk'), recordPlus: $('recordPlus'), recordDnf: $('recordDnf'), recordFeedback: $('recordFeedback'),
@@ -187,6 +230,15 @@
   var deleteGroupFocus = null;
   var activeMobileSheet = null;
   var netPreviewOpen = false;
+  var netPreviewMode = '2d';
+  var netPreviewScene = null;
+  var timerMoreOpen = false;
+  var manualScrambleOpen = false;
+  var manualRecordOpen = false;
+  var scrambleHistory = [];
+  var scrambleHistoryIdx = -1;
+  var reviewAnalysis = null;
+  var recordCrossAnalyzedUid = null;
   var checkingUpdate = false;
   var downloadingUpdate = false;
   var pendingUpdateUrl = '';
@@ -201,12 +253,16 @@
     inspectionSound: false,
     reviewRange: '50',
     theme: 'light',
+    cubeSkin: 'classic',
     holdMs: 300,
     precision: 3,
     hideTimer: false,
     haptics: true,
     keepScreenOn: true,
-    showNet: true
+    showNet: true,
+    reviewTargetSec: null,
+    reviewShowAo12: false,
+    reviewShowTarget: false
   };
   var VALID_HOLD_MS = [0, 200, 300, 500];
   var profile = { name: '魔方手', bio: '', avatarType: 'emoji', avatar: '🧊' };
@@ -300,6 +356,22 @@
   var usedScramble = '';
   var runRaf = 0;
 
+  function normalizeCubeSkin(value) {
+    return typeof value === 'string' && CUBE_SKINS.includes(value) ? value : 'classic';
+  }
+
+  function applyCubeSkin(skin) {
+    var normalized = normalizeCubeSkin(skin);
+    settings.cubeSkin = normalized;
+    if (document.documentElement && document.documentElement.dataset) {
+      document.documentElement.dataset.cubeSkin = normalized;
+    }
+    if (el.netPreviewSkinSelect) el.netPreviewSkinSelect.value = normalized;
+    if (formulaPractice && typeof formulaPractice.syncSkin === 'function') {
+      formulaPractice.syncSkin(normalized);
+    }
+  }
+
   function normalizeTheme(value) {
     return typeof value === 'string' && THEMES.includes(value) ? value : 'light';
   }
@@ -368,19 +440,27 @@
       var parsedSettings = settingsRaw ? JSON.parse(settingsRaw) : null;
       if (parsedSettings && typeof parsedSettings.inspection === 'boolean') settings.inspection = parsedSettings.inspection;
       if (parsedSettings && typeof parsedSettings.inspectionSound === 'boolean') settings.inspectionSound = parsedSettings.inspectionSound;
-      if (parsedSettings && ['50', '100', 'today', '7days'].includes(parsedSettings.reviewRange)) settings.reviewRange = parsedSettings.reviewRange;
+      if (parsedSettings && VALID_REVIEW_RANGES.includes(parsedSettings.reviewRange)) settings.reviewRange = parsedSettings.reviewRange;
       if (parsedSettings && VALID_HOLD_MS.includes(parsedSettings.holdMs)) settings.holdMs = parsedSettings.holdMs;
       if (parsedSettings && (parsedSettings.precision === 2 || parsedSettings.precision === 3)) settings.precision = parsedSettings.precision;
       if (parsedSettings && typeof parsedSettings.hideTimer === 'boolean') settings.hideTimer = parsedSettings.hideTimer;
       if (parsedSettings && typeof parsedSettings.haptics === 'boolean') settings.haptics = parsedSettings.haptics;
       if (parsedSettings && typeof parsedSettings.keepScreenOn === 'boolean') settings.keepScreenOn = parsedSettings.keepScreenOn;
       if (parsedSettings && typeof parsedSettings.showNet === 'boolean') settings.showNet = parsedSettings.showNet;
+      if (parsedSettings && typeof parsedSettings.reviewTargetSec === 'number' && isFinite(parsedSettings.reviewTargetSec) && parsedSettings.reviewTargetSec > 0) {
+        settings.reviewTargetSec = parsedSettings.reviewTargetSec;
+      }
+      if (parsedSettings && typeof parsedSettings.reviewShowAo12 === 'boolean') settings.reviewShowAo12 = parsedSettings.reviewShowAo12;
+      if (parsedSettings && typeof parsedSettings.reviewShowTarget === 'boolean') settings.reviewShowTarget = parsedSettings.reviewShowTarget;
       settings.theme = normalizeTheme(parsedSettings && parsedSettings.theme);
+      settings.cubeSkin = normalizeCubeSkin(parsedSettings && parsedSettings.cubeSkin);
     } catch (err) {
       settings.theme = 'light';
+      settings.cubeSkin = 'classic';
       console.warn('设置读取失败，使用默认设置', err);
     }
     applyTheme(settings.theme);
+    applyCubeSkin(settings.cubeSkin);
     var initBridge = getNativeBridge();
     if (initBridge && typeof initBridge.setKeepScreenOn === 'function') {
       try { initBridge.setKeepScreenOn(settings.keepScreenOn); } catch (err) {}
@@ -546,16 +626,68 @@
     el.navFormulas.setAttribute('aria-pressed', String(currentView === 'formulas'));
   }
 
+  function copyPlainText(text, toastMsg) {
+    var normalized = normalizeScrambleText(text);
+    if (!normalized) return;
+    function ok() { showToast(toastMsg || '已复制'); }
+    function fail() { showToast('不支持自动复制，请手动选中复制'); }
+    var clipboard = typeof navigator !== 'undefined' && navigator && navigator.clipboard;
+    if (clipboard && typeof clipboard.writeText === 'function') {
+      try {
+        Promise.resolve(clipboard.writeText(normalized)).then(ok, function () {
+          if (fallbackCopyText(normalized, document.body)) ok(); else fail();
+        });
+        return;
+      } catch (err) {}
+    }
+    if (fallbackCopyText(normalized, document.body)) ok(); else fail();
+  }
+
+  function ensureFormulaPractice() {
+    if (formulaPractice) return formulaPractice;
+    if (!window.StarCubeFormulas || !el.formulasView) return null;
+    formulaPractice = window.StarCubeFormulas.create(el.formulasView, {
+      getCurrentScramble: function () {
+        var pid = currentPuzzleId();
+        if (pid !== '333' && pid !== '333oh') return '';
+        return currentCopyableScramble();
+      },
+      getCubeSkin: function () { return settings.cubeSkin; },
+      onCubeSkinChange: function (skin) {
+        applyCubeSkin(skin);
+        persistSettings();
+        render();
+        showToast('已切换 3D 魔方皮肤：' + CUBE_SKIN_LABELS[settings.cubeSkin]);
+      },
+      copyText: copyPlainText
+    });
+    return formulaPractice;
+  }
+
+  function openCrossInFormulas(scrambleText) {
+    if (el.navFormulas.hidden || !window.StarCubeFormulas) return;
+    if (selectedRecordUid || selectedAverage !== null) {
+      selectedRecordUid = null;
+      selectedAverage = null;
+      detailTrail = [];
+      detailRootFocus = null;
+      detailRootView = null;
+      detailRootScroll = null;
+      if (el.recordDialog && el.recordDialog.open) el.recordDialog.close();
+      if (el.averageDialog && el.averageDialog.open) el.averageDialog.close();
+    }
+    switchView('formulas');
+    var fp = ensureFormulaPractice();
+    if (fp && typeof fp.openCross === 'function') fp.openCross(scrambleText || '');
+  }
+
   function switchView(view) {
     if (!canChangeGroup() || editingGroup !== null || !['timer', 'records', 'contest', 'review', 'formulas'].includes(view)) return;
     if (view === 'formulas') {
       if (el.navFormulas.hidden || !window.StarCubeFormulas) return;
-      if (!formulaPractice) {
-        formulaPractice = window.StarCubeFormulas.create(el.formulasView, function (algorithm) {
-          return algorithm ? computeFacelets(algorithm) : SOLVED_FACELETS;
-        });
-      }
+      ensureFormulaPractice();
     }
+    closeTimerMoreMenu();
     closeMobileSheet();
     if (currentView !== view) {
       if (currentView === 'formulas') formulaPractice.pause();
@@ -860,12 +992,59 @@
     if (editingGroup !== null) closeGroupEditor();
   }
 
+  function canPreview3D() {
+    if (!currentScramble || !currentScramble.algorithm) return false;
+    var pid = currentScramble.puzzle || currentPuzzleId();
+    return (pid === '333' || pid === '333oh') && !!window.StarCubeFormulas &&
+      typeof window.StarCubeFormulas.createScene === 'function' && !!CrossSolver;
+  }
+
+  function renderNetPreviewStage() {
+    if (!currentScramble) return;
+    var pid = currentScramble.puzzle || currentPuzzleId();
+    var allow3d = canPreview3D();
+    if (!allow3d) netPreviewMode = '2d';
+    if (el.netPreviewToolbar) el.netPreviewToolbar.hidden = !allow3d;
+    if (el.netPreviewModeGroup && el.netPreviewModeGroup.querySelectorAll) {
+      el.netPreviewModeGroup.querySelectorAll('button').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-preview-mode') === netPreviewMode));
+      });
+    }
+    var is3d = allow3d && netPreviewMode === '3d';
+    if (el.netPreview3dControls) el.netPreview3dControls.hidden = !is3d;
+    if (el.netPreviewCanvas) {
+      el.netPreviewCanvas.hidden = is3d;
+      if (!is3d) el.netPreviewCanvas.replaceChildren(buildNetSvg(currentScramble.facelets, pid));
+    }
+    if (el.netPreview3dHost) el.netPreview3dHost.hidden = !is3d;
+    if (el.netPreviewSkinSelect) el.netPreviewSkinSelect.value = settings.cubeSkin;
+    if (el.netPreviewOrient) {
+      el.netPreviewOrient.textContent = is3d
+        ? '标准朝向：白顶（U）· 绿前（F） · 拖动旋转查看 3D 状态'
+        : '标准朝向：白顶（U）· 绿前（F）';
+    }
+    if (is3d && el.netPreview3dHost) {
+      var parsed = CrossSolver.parseScramble(currentScramble.algorithm);
+      if (parsed.ok) {
+        if (!netPreviewScene) {
+          netPreviewScene = window.StarCubeFormulas.createScene(el.netPreview3dHost);
+        }
+        var colors = CrossSolver.applyTokens(CrossSolver.WCA_SOLVED, parsed.moves);
+        netPreviewScene.show(colors, 'cubeColor');
+      } else {
+        netPreviewMode = '2d';
+        renderNetPreviewStage();
+      }
+    }
+  }
+
   function openNetPreview() {
     if (!el.netPreviewDialog || !currentScramble || !currentScramble.facelets) return;
     if (detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY') return;
+    closeTimerMoreMenu();
     closeMobileSheet();
     netPreviewOpen = true;
-    if (el.netPreviewCanvas) el.netPreviewCanvas.replaceChildren(buildNetSvg(currentScramble.facelets, currentScramble.puzzle || currentPuzzleId()));
+    renderNetPreviewStage();
     if (el.netPreviewScramble) el.netPreviewScramble.textContent = currentScramble.algorithm || '';
     if (!el.netPreviewDialog.open && typeof el.netPreviewDialog.showModal === 'function') {
       el.netPreviewDialog.showModal();
@@ -878,6 +1057,9 @@
   function closeNetPreview() {
     if (!netPreviewOpen && (!el.netPreviewDialog || !el.netPreviewDialog.open)) return;
     netPreviewOpen = false;
+    netPreviewMode = '2d';
+    if (el.netPreview3dHost) el.netPreview3dHost.hidden = true;
+    if (el.netPreviewCanvas) el.netPreviewCanvas.hidden = false;
     if (el.netPreviewDialog && el.netPreviewDialog.open) el.netPreviewDialog.close();
   }
 
@@ -1034,6 +1216,7 @@
     setStatValue(el.globalPb, globalBest ? globalBest.value : null);
     var corePairs = [[el.coreAo5, el.ao5], [el.coreAo12, el.ao12], [el.corePb, el.pb],
       [el.coreCount, el.count], [el.coreGlobalPb, el.globalPb]];
+    if (el.coreAo50) corePairs.push([el.coreAo50, el.ao50]);
     if (el.coreAo100) corePairs.push([el.coreAo100, el.ao100]);
     if (el.coreMean) corePairs.push([el.coreMean, el.avg]);
     corePairs.forEach(function (pair) {
@@ -1138,6 +1321,12 @@
         newest.textContent = '最新';
         top.appendChild(newest);
       }
+      if ((Array.isArray(record.tags) && record.tags.length) || record.note) {
+        var noteMark = document.createElement('span');
+        noteMark.className = 'history-note-mark';
+        noteMark.textContent = (Array.isArray(record.tags) && record.tags.length) ? record.tags[0] : '笔记';
+        top.appendChild(noteMark);
+      }
 
       var at = document.createElement('span');
       at.className = 'history-at';
@@ -1214,6 +1403,15 @@
     if (el.themeToggle) el.themeToggle.disabled = detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY';
     if (el.mobileGroupBtn) el.mobileGroupBtn.disabled = !canToggle;
     if (el.mobileSettingsBtn) el.mobileSettingsBtn.disabled = detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY';
+    if (el.timerMoreBtn) el.timerMoreBtn.disabled = !canToggle;
+    if (el.menuPrevScramble) el.menuPrevScramble.disabled = !canToggle || scrambleHistoryIdx <= 0;
+    if (el.menuNextScramble) {
+      var canNextMenu = canToggle && (scrambleHistoryIdx < scrambleHistory.length - 1 ||
+        (!generating && (!currentPuzzle().usesWorker || (engineReady && !engineDead))));
+      el.menuNextScramble.disabled = !canNextMenu;
+    }
+    if (el.menuManualScramble) el.menuManualScramble.disabled = !canToggle || !!activeContest;
+    if (el.menuAddRecord) el.menuAddRecord.disabled = !canToggle || !!activeContest;
     el.soundToggle.disabled = !canToggle;
     el.soundToggle.setAttribute('aria-checked', String(settings.inspectionSound));
     el.soundPreview.disabled = !canToggle;
@@ -1269,6 +1467,14 @@
         var t = btn.getAttribute('data-theme-pick');
         btn.setAttribute('aria-pressed', String(t === settings.theme));
         btn.disabled = themeDisabled;
+      });
+    }
+    if (el.cubeSkinPickerGroup && el.cubeSkinPickerGroup.querySelectorAll) {
+      var skinDisabled = detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY';
+      el.cubeSkinPickerGroup.querySelectorAll('button').forEach(function (btn) {
+        var sk = btn.getAttribute('data-cube-skin-pick');
+        btn.setAttribute('aria-pressed', String(sk === settings.cubeSkin));
+        btn.disabled = skinDisabled;
       });
     }
     if (el.reviewScopePills && el.reviewScopePills.querySelectorAll) {
@@ -1414,6 +1620,30 @@
     }
   }
 
+  function renderHeatmap(container, infoNode, activity) {
+    if (!container || !activity) return;
+    var fragment = document.createDocumentFragment();
+    var cells = activity.cells || [];
+    for (var i = 0; i < cells.length; i++) {
+      var cell = cells[i];
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'heatmap-cell';
+      btn.setAttribute('data-level', String(cell.level));
+      if (cell.isFuture) btn.setAttribute('data-future', 'true');
+      if (cell.isToday) btn.setAttribute('data-today', 'true');
+      var desc = cell.dateLabel + ' · ' + cell.count + ' 次复原';
+      btn.setAttribute('data-day-info', desc);
+      btn.setAttribute('aria-label', desc);
+      btn.title = desc;
+      fragment.appendChild(btn);
+    }
+    container.replaceChildren(fragment);
+    if (infoNode) {
+      infoNode.textContent = '近 ' + activity.weeks + ' 周 · 活跃 ' + activity.activeDays + ' 天 · 连续 ' + activity.streakDays + ' 天';
+    }
+  }
+
   function renderProfileUi() {
     renderAvatarInto(el.topbarAvatar, profile);
     if (el.topbarProfileName) el.topbarProfileName.textContent = profile.name || '魔方手';
@@ -1422,7 +1652,19 @@
     if (el.contestPlayerBio) {
       el.contestPlayerBio.textContent = profile.bio || '点击右上角头像可自定义昵称与头像';
     }
-    if (el.profileTotalSolves) el.profileTotalSolves.textContent = String(allRecords.length);
+    if (el.profileHeadName) el.profileHeadName.textContent = profile.name || '魔方手';
+    if (el.profileHeadBio) el.profileHeadBio.textContent = profile.bio || '点击下方可自定义昵称与目标';
+    var act = Review.activityStats ? Review.activityStats(allRecords, Date.now(), 16) : null;
+    if (el.profileTotalSolves) el.profileTotalSolves.textContent = String(act ? act.totalSolves : allRecords.length);
+    if (el.profileTotalHours && act) {
+      el.profileTotalHours.textContent = (act.totalEffectiveMs / 3600000).toFixed(1) + 'h';
+    }
+    if (el.profileTotalDays && act) {
+      el.profileTotalDays.textContent = String(act.activeDays);
+    }
+    if (el.profileStreakDays) {
+      el.profileStreakDays.textContent = act ? String(act.streakDays) : '0';
+    }
     if (el.profileBestSingle) {
       var bestAll = Stats.personalBest(allRecords);
       el.profileBestSingle.textContent = bestAll ? formatDisplayMs(bestAll.value) : '—';
@@ -1430,13 +1672,11 @@
     if (el.profileTotalContests && challengeStore) {
       el.profileTotalContests.textContent = String(challengeStore.totalCompleted());
     }
-    if (el.profileStreakDays && challengeStore) {
-      el.profileStreakDays.textContent = challengeStore.dailyStreak() + ' 天';
-    }
   }
 
   function openProfileDialog() {
     if (!el.profileDialog || detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY') return;
+    closeTimerMoreMenu();
     closeMobileSheet();
     profileOpen = true;
     profileDraftAvatar = { avatarType: profile.avatarType, avatar: profile.avatar };
@@ -1450,6 +1690,9 @@
       });
     }
     renderProfileUi();
+    if (el.profileHeatmap && Review.activityStats) {
+      renderHeatmap(el.profileHeatmap, el.profileHeatmapInfo, Review.activityStats(allRecords, Date.now(), 16));
+    }
     if (!el.profileDialog.open && typeof el.profileDialog.showModal === 'function') {
       el.profileDialog.showModal();
     }
@@ -1458,6 +1701,7 @@
   function closeProfileDialog() {
     if (!profileOpen && (!el.profileDialog || !el.profileDialog.open)) return;
     profileOpen = false;
+    if (el.profileHeatmap) el.profileHeatmap.replaceChildren();
     if (el.profileDialog && el.profileDialog.open) el.profileDialog.close();
   }
 
@@ -1836,7 +2080,10 @@
     if (!silent) showToast('已退出赛事模式');
   }
 
-  function detailsOpen() { return !!selectedRecordUid || selectedAverage !== null || deletingGroupId !== null || profileOpen; }
+  function detailsOpen() {
+    return !!selectedRecordUid || selectedAverage !== null || deletingGroupId !== null ||
+      profileOpen || manualScrambleOpen || manualRecordOpen;
+  }
 
   function renderBackup() {
     var status = backup.status();
@@ -2051,6 +2298,8 @@
     dataChanged();
     var nextPuzzle = currentPuzzleId();
     if (nextPuzzle !== prevPuzzle) {
+      scrambleHistory = [];
+      scrambleHistoryIdx = -1;
       if (genTimer) { clearTimeout(genTimer); genTimer = 0; }
       generating = false;
       pendingRequestId = null;
@@ -2249,7 +2498,7 @@
 
   function reviewValue(value) { return value === null ? '—' : value === 'DNF' ? 'DNF' : Stats.formatMs(value); }
 
-  function dateReview() { return reviewLimit === 'today' || reviewLimit === '7days'; }
+  function dateReview() { return reviewLimit === 'today' || reviewLimit === '7days' || reviewLimit === '30days'; }
 
   function reviewDate(ms) {
     var date = new Date(ms);
@@ -2325,7 +2574,16 @@
       clearTimeout(reviewRefreshTimer); reviewRefreshTimer = 0;
     }
     if (currentView !== 'review' || !reviewOpen) {
-      if (reviewVersion !== -1) { el.reviewChart.replaceChildren(); el.reviewRecord.replaceChildren(); reviewVersion = -1; }
+      if (reviewVersion !== -1) {
+        el.reviewChart.replaceChildren();
+        el.reviewRecord.replaceChildren();
+        if (el.reviewHistogram) el.reviewHistogram.replaceChildren();
+        if (el.reviewInsightsList) el.reviewInsightsList.replaceChildren();
+        if (el.reviewTagStats) el.reviewTagStats.replaceChildren();
+        if (el.reviewHeatmap) el.reviewHeatmap.replaceChildren();
+        if (el.reviewDeepGrid) el.reviewDeepGrid.hidden = true;
+        reviewVersion = -1;
+      }
       return;
     }
     var timeKey = dateReview() ? Math.floor(now / 60000) + ':' + new Date(now).getTimezoneOffset() : null;
@@ -2333,13 +2591,16 @@
     reviewVersion = dataVersion;
     reviewTimeKey = timeKey;
     reviewData = Review.build(records, reviewLimit, now);
+    reviewAnalysis = Review.analyze ? Review.analyze(records, reviewLimit, now, { targetSec: settings.reviewTargetSec }) : null;
     var data = reviewData;
     renderComparison(data);
     el.reviewContent.hidden = !data.shown;
     el.reviewEmpty.hidden = !!data.shown;
     el.reviewEmpty.textContent = data.dateRange ? data.dateRange.currentLabel + '还没有成绩，可换一个范围查看。' :
       '先完成一把，成绩就会出现在这里。练习满 5 次后可查看 Ao5 趋势。';
-    var scope = data.dateRange ? data.dateRange.currentLabel + ' · 共 ' + data.shown + ' 次' : '第 ' + (data.startIndex + 1) + '–' + data.total + ' 次';
+    var scope = data.dateRange ? data.dateRange.currentLabel + ' · 共 ' + data.shown + ' 次' :
+      reviewLimit === 'all' ? '全部 · 共 ' + data.shown + ' 次' :
+      '第 ' + (data.startIndex + 1) + '–' + data.total + ' 次';
     el.reviewSummary.textContent = data.shown ? scope + ' · 有效 ' + data.validCount + ' · DNF ' + data.dnfCount + ' · +2 ' + data.plus2Count :
       data.dateRange ? data.dateRange.currentLabel + ' · 共 0 次' : '本组还没有成绩';
     if (data.plotTruncated) el.reviewSummary.textContent += ' · 曲线仅显示最近 ' + data.points.length + ' 次，对比统计涵盖本期全部成绩';
@@ -2359,17 +2620,134 @@
     el.reviewRecord.value = reviewSelectedUid || '';
     el.reviewInspect.disabled = !canChangeGroup() || editingGroup !== null || !reviewSelectedUid;
     drawReviewChart();
+    renderReviewDeep(now);
+  }
+
+  function renderReviewDeep(now) {
+    if (!el.reviewDeepGrid) return;
+    if (currentView !== 'review' || !reviewOpen || !reviewAnalysis || !records.length) {
+      el.reviewDeepGrid.hidden = true;
+      if (el.reviewHistogram) el.reviewHistogram.replaceChildren();
+      if (el.reviewInsightsList) el.reviewInsightsList.replaceChildren();
+      if (el.reviewTagStats) el.reviewTagStats.replaceChildren();
+      if (el.reviewHeatmap) el.reviewHeatmap.replaceChildren();
+      return;
+    }
+    el.reviewDeepGrid.hidden = false;
+    var a = reviewAnalysis;
+    var sum = a.summary;
+    var tgt = a.target;
+
+    if (el.reviewTargetBar && el.reviewTargetBar.querySelectorAll) {
+      var activeTarget = settings.reviewTargetSec === null ? 'auto' : String(settings.reviewTargetSec);
+      el.reviewTargetBar.querySelectorAll('button').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-target-sec') === activeTarget));
+      });
+    }
+    if (el.reviewTargetInput) {
+      el.reviewTargetInput.value = settings.reviewTargetSec !== null ? String(settings.reviewTargetSec) : '';
+    }
+    if (el.reviewTargetLabel) {
+      el.reviewTargetLabel.textContent = '目标 Sub-' + tgt.targetSec + 's' + (tgt.autoRecommended ? '（自动）' : '');
+    }
+    if (el.reviewTargetRate) {
+      el.reviewTargetRate.textContent = tgt.metRate === null ? '—' :
+        (tgt.metRate * 100).toFixed(1) + '%（' + tgt.metCount + ' / ' + tgt.validTotal + '）';
+    }
+    if (el.reviewTargetFill && el.reviewTargetFill.style) {
+      el.reviewTargetFill.style.width = tgt.metRate === null ? '0%' : Math.round(tgt.metRate * 100) + '%';
+    }
+
+    if (el.reviewHistogram) {
+      var histFrag = document.createDocumentFragment();
+      if (!a.buckets.length) {
+        var emptyHist = document.createElement('p');
+        emptyHist.className = 'review-note';
+        emptyHist.textContent = '暂无有效用时，无法绘制分布直方图。';
+        histFrag.appendChild(emptyHist);
+      } else {
+        var maxCount = a.buckets.reduce(function (m, b) { return Math.max(m, b.count); }, 1);
+        a.buckets.forEach(function (b) {
+          var row = document.createElement('div');
+          row.className = 'review-bucket-row' + (b.isPeak ? ' is-peak' : '');
+          var lbl = document.createElement('span');
+          lbl.className = 'review-bucket-label';
+          lbl.textContent = b.label;
+          var track = document.createElement('div');
+          track.className = 'review-bucket-track';
+          var fill = document.createElement('div');
+          fill.className = 'review-bucket-fill';
+          fill.style.width = Math.max(6, Math.round(b.count / maxCount * 100)) + '%';
+          track.appendChild(fill);
+          var cnt = document.createElement('span');
+          cnt.className = 'review-bucket-count';
+          cnt.textContent = b.count + '次 · ' + Math.round(b.ratio * 100) + '%';
+          row.append(lbl, track, cnt);
+          histFrag.appendChild(row);
+        });
+      }
+      el.reviewHistogram.replaceChildren(histFrag);
+    }
+
+    if (el.reviewMedian) el.reviewMedian.textContent = reviewValue(sum.median);
+    if (el.reviewStddev) el.reviewStddev.textContent = reviewValue(sum.stddev);
+    if (el.reviewSpread) el.reviewSpread.textContent = reviewValue(sum.spread);
+    if (el.reviewStreak) el.reviewStreak.textContent = sum.currentCleanStreak + ' / 最佳 ' + sum.bestCleanStreak;
+    if (el.reviewPbBreaks) el.reviewPbBreaks.textContent = sum.pbBreakCount + ' 次';
+    if (el.reviewCleanRate) el.reviewCleanRate.textContent = reviewPercent(sum.cleanRate);
+
+    if (el.reviewInsightsList) {
+      var insFrag = document.createDocumentFragment();
+      a.insights.forEach(function (text) {
+        var li = document.createElement('li');
+        li.textContent = text;
+        insFrag.appendChild(li);
+      });
+      el.reviewInsightsList.replaceChildren(insFrag);
+    }
+
+    if (el.reviewTagStats) {
+      if (!a.tagStats.length) {
+        el.reviewTagStats.hidden = true;
+        el.reviewTagStats.replaceChildren();
+      } else {
+        el.reviewTagStats.hidden = false;
+        var tagFrag = document.createDocumentFragment();
+        a.tagStats.slice(0, 8).forEach(function (t) {
+          var pill = document.createElement('span');
+          pill.className = 'review-tag-pill';
+          pill.textContent = t.tag + ' ';
+          var num = document.createElement('strong');
+          num.textContent = '×' + t.count;
+          pill.appendChild(num);
+          tagFrag.appendChild(pill);
+        });
+        el.reviewTagStats.replaceChildren(tagFrag);
+      }
+    }
+
+    if (el.reviewHeatmap && Review.activityStats) {
+      renderHeatmap(el.reviewHeatmap, el.reviewHeatmapInfo, Review.activityStats(records, now || Date.now(), 16));
+    }
   }
 
   function drawReviewChart() {
     if (currentView !== 'review' || !reviewOpen) return;
     el.reviewChart.replaceChildren();
+    if (el.reviewToggleAo12) el.reviewToggleAo12.setAttribute('aria-pressed', String(settings.reviewShowAo12));
+    if (el.reviewToggleTarget) el.reviewToggleTarget.setAttribute('aria-pressed', String(settings.reviewShowTarget));
     if (!reviewData || !reviewData.shown) { el.reviewSelected.textContent = ''; return; }
     var points = reviewData.points;
+    var ao12Series = (settings.reviewShowAo12 && reviewAnalysis && Array.isArray(reviewAnalysis.ao12Series)) ? reviewAnalysis.ao12Series : null;
+    var pbUidSet = new Set(reviewAnalysis && reviewAnalysis.summary ? reviewAnalysis.summary.pbUids : []);
     var width = Math.max(280, el.reviewChart.clientWidth || 760), height = Math.max(236, el.reviewChart.clientHeight || 236);
     var left = 74, right = width - 14, top = 22, bottom = height - 62, dnfY = height - 38;
     var values = [];
-    points.forEach(function (p) { if (p.value !== null) values.push(p.value); if (typeof p.ao5 === 'number') values.push(p.ao5); });
+    points.forEach(function (p, i) {
+      if (p.value !== null) values.push(p.value);
+      if (typeof p.ao5 === 'number') values.push(p.ao5);
+      if (ao12Series && typeof ao12Series[i] === 'number') values.push(ao12Series[i]);
+    });
     var minimum = values.length ? Math.min.apply(null, values) : 0;
     var maximum = values.length ? Math.max.apply(null, values) : 1000;
     var padding = Math.max(500, (maximum - minimum) * 0.12);
@@ -2390,6 +2768,15 @@
       mark('line', { x1: left, x2: right, y1: yy, y2: yy, 'class': 'review-grid' });
       mark('text', { x: left - 8, y: yy + 4, 'text-anchor': 'end', 'class': 'review-axis' }, Stats.formatMs(value));
     }
+    if (settings.reviewShowTarget && reviewAnalysis && reviewAnalysis.target) {
+      var tMs = reviewAnalysis.target.targetMs;
+      var inRange = tMs >= minimum && tMs <= maximum;
+      var ty = inRange ? y(tMs) : (tMs < minimum ? bottom - 4 : top + 4);
+      mark('line', { x1: left, x2: right, y1: ty, y2: ty, 'class': 'review-target-line', 'data-series': 'target' });
+      var tSuffix = inRange ? '' : (tMs < minimum ? ' ↓' : ' ↑');
+      mark('text', { x: right - 2, y: Math.max(top + 10, ty - 4), 'text-anchor': 'end', 'class': 'review-target-label' },
+        'Sub-' + reviewAnalysis.target.targetSec + 's' + tSuffix);
+    }
     mark('text', { x: left - 8, y: dnfY + 4, 'text-anchor': 'end', 'class': 'review-axis' }, 'DNF');
     mark('text', { x: x(0), y: height - 8, 'text-anchor': points.length === 1 ? 'middle' : 'start', 'class': 'review-axis' }, '#' + points[0].number);
     if (points.length > 1) mark('text', { x: right, y: height - 8, 'text-anchor': 'end', 'class': 'review-axis' }, '#' + points[points.length - 1].number);
@@ -2401,11 +2788,22 @@
       });
       mark('path', { d: path.trim(), 'class': key === 'value' ? 'review-single' : 'review-ao5', 'data-series': key });
     });
+    if (ao12Series) {
+      var ao12Path = '', ao12Connected = false;
+      ao12Series.forEach(function (val, i) {
+        if (typeof val !== 'number') { ao12Connected = false; return; }
+        ao12Path += (ao12Connected ? ' L' : ' M') + x(i).toFixed(2) + ',' + y(val).toFixed(2); ao12Connected = true;
+      });
+      mark('path', { d: ao12Path.trim(), 'class': 'review-ao12', 'data-series': 'ao12' });
+    }
     points.forEach(function (p, i) {
       if (typeof p.ao5 === 'number') mark('circle', { cx: x(i), cy: y(p.ao5), r: 2.5, 'class': 'review-ao5-dot' });
       if (p.value === null) {
         mark('path', { d: 'M' + (x(i)-3) + ',' + (dnfY-3) + 'l6,6m-6,0l6,-6', 'class': 'review-dnf', 'data-dnf': p.uid });
-      } else mark('circle', { cx: x(i), cy: y(p.value), r: 2.5, 'class': 'review-dot' });
+      } else {
+        var isPb = pbUidSet.has(p.uid);
+        mark('circle', { cx: x(i), cy: y(p.value), r: isPb ? 3.8 : 2.5, 'class': isPb ? 'review-dot-pb' : 'review-dot' });
+      }
       if (p.uid === reviewSelectedUid) {
         var selectedY = p.value === null ? dnfY : y(p.value);
         mark('line', { x1: x(i), x2: x(i), y1: top, y2: dnfY + 8, 'class': 'review-cursor' });
@@ -2452,6 +2850,289 @@
       var active = record.penalty === ['ok', '+2', 'dnf'][i];
       button.setAttribute('aria-pressed', String(active)); button.classList.toggle('is-active', active);
     });
+    var groupPuzzle = Puzzles ? Puzzles.normalize(group && group.puzzle) : '333';
+    var showCrossBox = hasScramble && !!CrossSolver && (groupPuzzle === '333' || groupPuzzle === '333oh');
+    if (el.recordCrossSection) {
+      el.recordCrossSection.hidden = !showCrossBox;
+      if (el.recordOpenCross3D) el.recordOpenCross3D.hidden = !showCrossBox || !el.navFormulas || el.navFormulas.hidden || !window.StarCubeFormulas;
+      if (el.recordCrossResult && recordCrossAnalyzedUid !== record.uid) {
+        el.recordCrossResult.hidden = true;
+        el.recordCrossResult.replaceChildren();
+      }
+    }
+    var tags = Array.isArray(record.tags) ? record.tags : [];
+    if (el.recordReviewTags && el.recordReviewTags.querySelectorAll) {
+      el.recordReviewTags.querySelectorAll('button').forEach(function (btn) {
+        var t = btn.getAttribute('data-review-tag');
+        btn.setAttribute('aria-pressed', String(tags.includes(t)));
+        btn.disabled = !canEditRecords();
+      });
+    }
+    if (el.recordNoteInput && document.activeElement !== el.recordNoteInput) {
+      el.recordNoteInput.value = record.note || '';
+    }
+    if (el.recordNoteSave) el.recordNoteSave.disabled = !canEditRecords();
+  }
+
+  function analyzeRecordCross() {
+    if (!selectedRecordUid || !CrossSolver) return;
+    var record = allRecords.find(function (item) { return item.uid === selectedRecordUid; });
+    if (!record || !el.recordCrossResult) return;
+    var solved = CrossSolver.solveAll(record.scramble, { maxSolutions: 1 });
+    if (!solved.ok) {
+      el.recordCrossResult.hidden = false;
+      el.recordCrossResult.textContent = solved.error || '当前打乱暂无法分析 Cross';
+      return;
+    }
+    recordCrossAnalyzedUid = record.uid;
+    var best = solved.resultsByColor[solved.bestColor];
+    var sol = best.solutions && best.solutions[0];
+    var formulaText = ((best.setup ? best.setup + (sol && sol.text ? ' ' : '') : '') + (sol && sol.text ? sol.text : '')).trim() || '无需转动';
+    var head = document.createElement('div');
+    head.textContent = '推荐 ' + best.label + '十字（' + best.optimalMoves + ' 步最优' + (best.setup ? ' · ' + best.orientation : '') + '）';
+    var code = document.createElement('code');
+    code.textContent = formulaText;
+    el.recordCrossResult.replaceChildren(head, code);
+    el.recordCrossResult.hidden = false;
+  }
+
+  function toggleRecordReviewTag(tag) {
+    if (!selectedRecordUid || !canEditRecords() || !tag) return;
+    var uid = selectedRecordUid;
+    if (!memoryMode) readStore();
+    var record = allRecords.find(function (item) { return item.uid === uid; });
+    if (!record) { render(); return; }
+    var currentTags = Array.isArray(record.tags) ? record.tags.slice() : [];
+    var idx = currentTags.indexOf(tag);
+    if (idx >= 0) currentTags.splice(idx, 1);
+    else currentTags.push(tag);
+    var next = Object.assign({}, record);
+    if (currentTags.length) next.tags = currentTags; else delete next.tags;
+    try {
+      window.StarCubeStore.validateRecord(next);
+      saveRecord(next);
+      render();
+      if (selectedRecordUid) el.recordFeedback.textContent = '已更新复盘标签。';
+    } catch (err) {
+      if (el.recordFeedback) el.recordFeedback.textContent = err.message;
+    }
+  }
+
+  function saveRecordReviewNote() {
+    if (!selectedRecordUid || !canEditRecords() || !el.recordNoteInput) return;
+    var uid = selectedRecordUid;
+    if (!memoryMode) readStore();
+    var record = allRecords.find(function (item) { return item.uid === uid; });
+    if (!record) { render(); return; }
+    var text = el.recordNoteInput.value.trim();
+    var next = Object.assign({}, record);
+    if (text) next.note = text; else delete next.note;
+    try {
+      window.StarCubeStore.validateRecord(next);
+      saveRecord(next);
+      render();
+      if (selectedRecordUid) el.recordFeedback.textContent = text ? '已保存复盘笔记。' : '已清除复盘笔记。';
+      showToast(text ? '已保存复盘笔记' : '已清除复盘笔记');
+    } catch (err) {
+      if (el.recordFeedback) el.recordFeedback.textContent = err.message;
+    }
+  }
+
+  function pushScrambleHistory(entry) {
+    if (!entry || !entry.algorithm || entry.algorithm === '—') return;
+    var top = scrambleHistory[scrambleHistoryIdx];
+    if (top && top.algorithm === entry.algorithm && (top.puzzle || '') === (entry.puzzle || '')) return;
+    if (scrambleHistoryIdx < scrambleHistory.length - 1) {
+      scrambleHistory = scrambleHistory.slice(0, scrambleHistoryIdx + 1);
+    }
+    scrambleHistory.push({
+      algorithm: entry.algorithm,
+      facelets: entry.facelets || null,
+      puzzle: entry.puzzle || currentPuzzleId()
+    });
+    if (scrambleHistory.length > 30) scrambleHistory.shift();
+    scrambleHistoryIdx = scrambleHistory.length - 1;
+  }
+
+  function closeTimerMoreMenu() {
+    if (!timerMoreOpen) return;
+    timerMoreOpen = false;
+    if (el.timerMoreMenu) el.timerMoreMenu.hidden = true;
+    if (el.timerMoreBtn) el.timerMoreBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleTimerMoreMenu() {
+    if (!el.timerMoreMenu || !canChangeGroup() || editingGroup !== null) return;
+    timerMoreOpen = !timerMoreOpen;
+    el.timerMoreMenu.hidden = !timerMoreOpen;
+    if (el.timerMoreBtn) el.timerMoreBtn.setAttribute('aria-expanded', String(timerMoreOpen));
+  }
+
+  function prevScrambleInHistory() {
+    closeTimerMoreMenu();
+    if (!canChangeGroup() || editingGroup !== null || scrambleHistoryIdx <= 0) return;
+    var item = scrambleHistory[--scrambleHistoryIdx];
+    currentScramble = {
+      algorithm: item.algorithm,
+      facelets: item.facelets,
+      puzzle: item.puzzle,
+      requestId: ++requestSerial,
+      replayed: false
+    };
+    scrambleUsed = false;
+    if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
+    render();
+    showToast('已切回上一条打乱');
+  }
+
+  function nextScrambleInHistory() {
+    closeTimerMoreMenu();
+    if (!canChangeGroup() || editingGroup !== null) return;
+    if (scrambleHistoryIdx < scrambleHistory.length - 1) {
+      var item = scrambleHistory[++scrambleHistoryIdx];
+      currentScramble = {
+        algorithm: item.algorithm,
+        facelets: item.facelets,
+        puzzle: item.puzzle,
+        requestId: ++requestSerial,
+        replayed: false
+      };
+      scrambleUsed = false;
+      if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
+      render();
+      return;
+    }
+    newScramble();
+  }
+
+  function openManualScrambleDialog() {
+    closeTimerMoreMenu();
+    if (!el.manualScrambleDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null || activeContest) return;
+    closeMobileSheet();
+    manualScrambleOpen = true;
+    if (el.manualScrambleError) el.manualScrambleError.textContent = '';
+    if (el.manualScrambleInput) el.manualScrambleInput.value = currentCopyableScramble() || '';
+    if (!el.manualScrambleDialog.open && typeof el.manualScrambleDialog.showModal === 'function') {
+      el.manualScrambleDialog.showModal();
+    }
+    if (el.manualScrambleInput && typeof el.manualScrambleInput.focus === 'function') {
+      el.manualScrambleInput.focus({ preventScroll: true });
+    }
+  }
+
+  function closeManualScrambleDialog() {
+    if (!manualScrambleOpen && (!el.manualScrambleDialog || !el.manualScrambleDialog.open)) return;
+    manualScrambleOpen = false;
+    if (el.manualScrambleDialog && el.manualScrambleDialog.open) el.manualScrambleDialog.close();
+  }
+
+  function applyManualScramble(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    if (!el.manualScrambleInput) return;
+    var raw = el.manualScrambleInput.value;
+    var cleaned = normalizeScrambleText(raw);
+    if (!cleaned) {
+      if (el.manualScrambleError) el.manualScrambleError.textContent = '请输入打乱公式';
+      return;
+    }
+    var pid = currentPuzzleId();
+    var facelets = null;
+    if (pid === '333' || pid === '333oh') {
+      if (CrossSolver) {
+        var parsed = CrossSolver.parseScramble(cleaned);
+        if (!parsed.ok) {
+          if (el.manualScrambleError) el.manualScrambleError.textContent = parsed.error;
+          return;
+        }
+        cleaned = parsed.text;
+        facelets = computeFacelets(cleaned);
+      } else {
+        facelets = computeFacelets(cleaned);
+        if (!facelets) {
+          if (el.manualScrambleError) el.manualScrambleError.textContent = '无法识别该三阶打乱记号';
+          return;
+        }
+      }
+    }
+    if (genTimer) { clearTimeout(genTimer); genTimer = 0; }
+    generating = false;
+    genFailed = false;
+    pendingRequestId = null;
+    activeScramble = null;
+    currentScramble = {
+      algorithm: cleaned,
+      facelets: facelets,
+      puzzle: pid,
+      requestId: ++requestSerial,
+      replayed: true
+    };
+    pushScrambleHistory(currentScramble);
+    scrambleUsed = false;
+    if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
+    closeManualScrambleDialog();
+    render();
+    showToast('已载入自定义打乱');
+  }
+
+  function parseManualTimeMs(raw) {
+    var text = String(raw || '').trim();
+    if (!text) return null;
+    var m = /^(?:(\d+):)?(\d{1,2}(?:\.\d{1,3})?|\d+(?:\.\d{1,3})?)$/.exec(text);
+    if (!m) return null;
+    var mins = m[1] ? Number(m[1]) : 0;
+    var secs = Number(m[2]);
+    if (!isFinite(mins) || !isFinite(secs)) return null;
+    if (m[1] && secs >= 60) return null;
+    var ms = Math.round((mins * 60 + secs) * 1000);
+    if (!Number.isSafeInteger(ms) || ms < 0 || ms > 36000000) return null;
+    return ms;
+  }
+
+  function openManualRecordDialog() {
+    closeTimerMoreMenu();
+    if (!el.manualRecordDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null || activeContest) return;
+    closeMobileSheet();
+    manualRecordOpen = true;
+    if (el.manualRecordError) el.manualRecordError.textContent = '';
+    if (el.manualRecordTime) el.manualRecordTime.value = '';
+    if (el.manualRecordPenalty) el.manualRecordPenalty.value = 'ok';
+    if (!el.manualRecordDialog.open && typeof el.manualRecordDialog.showModal === 'function') {
+      el.manualRecordDialog.showModal();
+    }
+    if (el.manualRecordTime && typeof el.manualRecordTime.focus === 'function') {
+      el.manualRecordTime.focus({ preventScroll: true });
+    }
+  }
+
+  function closeManualRecordDialog() {
+    if (!manualRecordOpen && (!el.manualRecordDialog || !el.manualRecordDialog.open)) return;
+    manualRecordOpen = false;
+    if (el.manualRecordDialog && el.manualRecordDialog.open) el.manualRecordDialog.close();
+  }
+
+  function saveManualRecord(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    if (!el.manualRecordTime) return;
+    var ms = parseManualTimeMs(el.manualRecordTime.value);
+    if (ms === null) {
+      if (el.manualRecordError) el.manualRecordError.textContent = '请输入有效用时，例如 12.345 或 1:05.20';
+      return;
+    }
+    var penalty = el.manualRecordPenalty ? el.manualRecordPenalty.value : 'ok';
+    if (!['ok', '+2', 'dnf'].includes(penalty)) penalty = 'ok';
+    var record = {
+      id: nextId++,
+      groupId: currentGroupId,
+      ms: ms,
+      penalty: penalty,
+      scramble: currentCopyableScramble() || '—',
+      at: new Date().toISOString()
+    };
+    saveRecord(record);
+    if (state === 'BOOT' || state === 'IDLE') state = 'STOPPED';
+    closeManualRecordDialog();
+    render();
+    showToast('已添加成绩：' + formatDisplayResult(record));
   }
 
   function replayRecordScramble() {
@@ -2778,7 +3459,8 @@
     }
     generating = false;
     genFailed = false;
-    currentScramble = { algorithm: algorithm, facelets: facelets, requestId: pendingRequestId };
+    currentScramble = { algorithm: algorithm, facelets: facelets, puzzle: currentPuzzleId(), requestId: pendingRequestId };
+    pushScrambleHistory(currentScramble);
     pendingRequestId = null;
     scrambleUsed = false;
     if (state === 'BOOT') state = 'IDLE';
@@ -2817,6 +3499,7 @@
           puzzle: generated.puzzle,
           requestId: ++requestSerial
         };
+        pushScrambleHistory(currentScramble);
         scrambleUsed = false;
         if (state === 'BOOT') state = 'IDLE';
         render();
@@ -3482,7 +4165,7 @@
     var group = groups.find(function (item) { return item.id === currentGroupId; });
     var groupName = group ? group.name : '默认训练';
     var scopeLabel = filtered.range ? filtered.range.currentLabel : '全部历史';
-    var scopeFile = filtered.range ? (filtered.range.mode === 'today' ? '今天' : '最近7天') : '全部';
+    var scopeFile = filtered.range ? (filtered.range.mode === 'today' ? '今天' : filtered.range.mode === '30days' ? '最近30天' : '最近7天') : '全部';
     var csv = Review.historyCsv(filtered.entries);
     var filename = 'starcube-' + csvFilenamePart(groupName, '训练') + '-' + scopeFile + '-' + localDayKey(now) + '.csv';
     var count = filtered.entries.length;
@@ -3760,6 +4443,78 @@
       });
     }
     if (el.profileForm) el.profileForm.addEventListener('submit', saveProfile);
+    if (el.profileOpenSettingsBtn) el.profileOpenSettingsBtn.addEventListener('click', function () {
+      closeProfileDialog();
+      if (isTouchOnlyUi()) {
+        switchView('timer');
+        openMobileSheet('settings');
+      } else {
+        switchView('timer');
+        if (el.settingsPanel && typeof el.settingsPanel.scrollIntoView === 'function') {
+          el.settingsPanel.scrollIntoView({ behavior: 'auto', block: 'start' });
+        }
+        if (el.soundToggle && typeof el.soundToggle.focus === 'function') {
+          el.soundToggle.focus({ preventScroll: true });
+        }
+      }
+    });
+    if (el.profileHeatmap) el.profileHeatmap.addEventListener('click', function (event) {
+      var cell = event.target && event.target.closest ? event.target.closest('.heatmap-cell') : null;
+      if (cell && el.profileHeatmapInfo) {
+        el.profileHeatmapInfo.textContent = cell.getAttribute('data-day-info') || '';
+      }
+    });
+    if (el.reviewHeatmap) el.reviewHeatmap.addEventListener('click', function (event) {
+      var cell = event.target && event.target.closest ? event.target.closest('.heatmap-cell') : null;
+      if (cell && el.reviewHeatmapInfo) {
+        el.reviewHeatmapInfo.textContent = cell.getAttribute('data-day-info') || '';
+      }
+    });
+    if (el.timerMoreBtn) el.timerMoreBtn.addEventListener('click', function (event) {
+      if (event && event.stopPropagation) event.stopPropagation();
+      toggleTimerMoreMenu();
+    });
+    if (el.menuPrevScramble) el.menuPrevScramble.addEventListener('click', prevScrambleInHistory);
+    if (el.menuNextScramble) el.menuNextScramble.addEventListener('click', nextScrambleInHistory);
+    if (el.menuManualScramble) el.menuManualScramble.addEventListener('click', openManualScrambleDialog);
+    if (el.menuAddRecord) el.menuAddRecord.addEventListener('click', openManualRecordDialog);
+    if (el.menuBluetoothInfo) el.menuBluetoothInfo.addEventListener('click', function () {
+      closeTimerMoreMenu();
+      showToast('蓝牙智能魔方 / 计时器支持敬请期待');
+    });
+    if (el.menuOpenSettings) el.menuOpenSettings.addEventListener('click', function () {
+      closeTimerMoreMenu();
+      if (isTouchOnlyUi()) {
+        openMobileSheet('settings');
+      } else {
+        if (el.settingsPanel && typeof el.settingsPanel.scrollIntoView === 'function') {
+          el.settingsPanel.scrollIntoView({ behavior: 'auto', block: 'start' });
+        }
+        if (el.soundToggle && typeof el.soundToggle.focus === 'function') {
+          el.soundToggle.focus({ preventScroll: true });
+        }
+      }
+    });
+    document.addEventListener('click', function (event) {
+      if (!timerMoreOpen) return;
+      var target = event && event.target;
+      if (el.timerMoreMenu && target && target.closest && (target.closest('#timerMoreMenu') || target.closest('#timerMoreBtn'))) return;
+      closeTimerMoreMenu();
+    });
+    if (el.manualScrambleClose) el.manualScrambleClose.addEventListener('click', closeManualScrambleDialog);
+    if (el.manualScrambleForm) el.manualScrambleForm.addEventListener('submit', applyManualScramble);
+    if (el.manualScrambleDialog) {
+      el.manualScrambleDialog.addEventListener('cancel', function (event) { event.preventDefault(); closeManualScrambleDialog(); });
+      el.manualScrambleDialog.addEventListener('close', function () { if (!el.manualScrambleDialog.open && manualScrambleOpen) closeManualScrambleDialog(); });
+      el.manualScrambleDialog.addEventListener('click', function (event) { if (event.target === el.manualScrambleDialog) closeManualScrambleDialog(); });
+    }
+    if (el.manualRecordClose) el.manualRecordClose.addEventListener('click', closeManualRecordDialog);
+    if (el.manualRecordForm) el.manualRecordForm.addEventListener('submit', saveManualRecord);
+    if (el.manualRecordDialog) {
+      el.manualRecordDialog.addEventListener('cancel', function (event) { event.preventDefault(); closeManualRecordDialog(); });
+      el.manualRecordDialog.addEventListener('close', function () { if (!el.manualRecordDialog.open && manualRecordOpen) closeManualRecordDialog(); });
+      el.manualRecordDialog.addEventListener('click', function (event) { if (event.target === el.manualRecordDialog) closeManualRecordDialog(); });
+    }
     if (el.recordsFilters && el.recordsFilters.querySelectorAll) {
       el.recordsFilters.querySelectorAll('button').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -3923,7 +4678,7 @@
       renderReview();
     });
     function changeReviewRange(value) {
-      reviewLimit = value === 'today' || value === '7days' ? value : value === '100' ? 100 : 50;
+      reviewLimit = (value === 'today' || value === '7days' || value === '30days' || value === 'all') ? value : value === '100' ? 100 : 50;
       el.reviewRange.value = String(reviewLimit);
       settings.reviewRange = String(reviewLimit);
       persistSettings();
@@ -3932,6 +4687,38 @@
       el.historyBody.scrollTop = 0;
       reviewVersion = -1;
       render();
+    }
+    if (el.reviewToggleAo12) el.reviewToggleAo12.addEventListener('click', function () {
+      if (currentView !== 'review') return;
+      settings.reviewShowAo12 = !settings.reviewShowAo12;
+      persistSettings();
+      drawReviewChart();
+    });
+    if (el.reviewToggleTarget) el.reviewToggleTarget.addEventListener('click', function () {
+      if (currentView !== 'review') return;
+      settings.reviewShowTarget = !settings.reviewShowTarget;
+      persistSettings();
+      drawReviewChart();
+    });
+    if (el.reviewTargetBar && el.reviewTargetBar.querySelectorAll) {
+      el.reviewTargetBar.querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var val = btn.getAttribute('data-target-sec');
+          settings.reviewTargetSec = val === 'auto' ? null : Number(val);
+          persistSettings();
+          reviewVersion = -1;
+          renderReview();
+        });
+      });
+    }
+    if (el.reviewTargetInput) {
+      el.reviewTargetInput.addEventListener('change', function () {
+        var val = Number(el.reviewTargetInput.value);
+        settings.reviewTargetSec = isFinite(val) && val > 0 ? Math.min(600, Math.round(val)) : null;
+        persistSettings();
+        reviewVersion = -1;
+        renderReview();
+      });
     }
     el.reviewRange.addEventListener('change', function () {
       changeReviewRange(el.reviewRange.value);
@@ -3978,6 +4765,26 @@
       if (record) copyScramble(record.scramble, { inDialog: true });
     });
     el.recordReplayScramble.addEventListener('click', replayRecordScramble);
+    if (el.recordSolveCross) el.recordSolveCross.addEventListener('click', analyzeRecordCross);
+    if (el.recordOpenCross3D) el.recordOpenCross3D.addEventListener('click', function () {
+      if (!selectedRecordUid) return;
+      var record = allRecords.find(function (item) { return item.uid === selectedRecordUid; });
+      if (record) openCrossInFormulas(record.scramble);
+    });
+    if (el.recordReviewTags && el.recordReviewTags.querySelectorAll) {
+      el.recordReviewTags.querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          toggleRecordReviewTag(btn.getAttribute('data-review-tag'));
+        });
+      });
+    }
+    if (el.recordNoteSave) el.recordNoteSave.addEventListener('click', saveRecordReviewNote);
+    if (el.recordNoteInput) el.recordNoteInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        saveRecordReviewNote();
+      }
+    });
     el.recordDelete.addEventListener('click', function () { if (selectedRecordUid) deleteRecord(selectedRecordUid); });
     el.recordAo5Detail.addEventListener('click', function () {
       if (!selectedRecordUid) return;
@@ -4093,6 +4900,42 @@
         });
       });
     }
+    if (el.cubeSkinPickerGroup && el.cubeSkinPickerGroup.querySelectorAll) {
+      el.cubeSkinPickerGroup.querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (detailsOpen() || press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY') return;
+          var chosen = normalizeCubeSkin(btn.getAttribute('data-cube-skin-pick'));
+          applyCubeSkin(chosen);
+          persistSettings();
+          render();
+          showToast('已切换 3D 魔方皮肤：' + CUBE_SKIN_LABELS[chosen]);
+        });
+      });
+    }
+    if (el.netPreviewModeGroup && el.netPreviewModeGroup.querySelectorAll) {
+      el.netPreviewModeGroup.querySelectorAll('button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var mode = btn.getAttribute('data-preview-mode') === '3d' ? '3d' : '2d';
+          if (netPreviewMode === mode) return;
+          netPreviewMode = mode;
+          renderNetPreviewStage();
+        });
+      });
+    }
+    if (el.netPreviewSkinSelect) {
+      el.netPreviewSkinSelect.addEventListener('change', function () {
+        var chosen = normalizeCubeSkin(el.netPreviewSkinSelect.value);
+        applyCubeSkin(chosen);
+        persistSettings();
+        render();
+        showToast('已切换 3D 魔方皮肤：' + CUBE_SKIN_LABELS[chosen]);
+      });
+    }
+    if (el.netPreviewResetCam) {
+      el.netPreviewResetCam.addEventListener('click', function () {
+        if (netPreviewScene && typeof netPreviewScene.resetCamera === 'function') netPreviewScene.resetCamera();
+      });
+    }
     if (el.checkUpdateBtn) el.checkUpdateBtn.addEventListener('click', checkForAppUpdate);
     if (el.downloadUpdateBtn) el.downloadUpdateBtn.addEventListener('click', startAppUpdateDownload);
     if (el.openReleaseBtn) el.openReleaseBtn.addEventListener('click', function () {
@@ -4113,8 +4956,10 @@
         try {
           var nextSettings = JSON.parse(event.newValue || localStorage.getItem(SETTINGS_KEY) || 'null');
           applyTheme(nextSettings && nextSettings.theme);
+          applyCubeSkin(nextSettings && nextSettings.cubeSkin);
         } catch (err) {
           applyTheme('light');
+          applyCubeSkin('classic');
         }
         return;
       }
@@ -4129,6 +4974,18 @@
   }
 
   function handleNativeBack() {
+    if (timerMoreOpen) {
+      closeTimerMoreMenu();
+      return true;
+    }
+    if (manualScrambleOpen || (el.manualScrambleDialog && el.manualScrambleDialog.open)) {
+      closeManualScrambleDialog();
+      return true;
+    }
+    if (manualRecordOpen || (el.manualRecordDialog && el.manualRecordDialog.open)) {
+      closeManualRecordDialog();
+      return true;
+    }
     if (profileOpen || (el.profileDialog && el.profileDialog.open)) {
       closeProfileDialog();
       return true;

@@ -453,3 +453,96 @@ test('historyCsv 输出 UTF-8 BOM、CRLF、历史倒序、原始用时、中文�
   assert.equal(lines[3], "2026-11-14 08:05:09,12.345,正常,R U R' U'");
   assert.equal(lines[4], '');
 });
+
+test('30days 与 all 范围计算准确，all 超过 100 条保留全部统计并截断末端图表点', () => {
+  const now = new Date(2026, 10, 30, 12);
+  const start30 = new Date(2026, 10, 1).getTime();
+  const prior30Start = new Date(2026, 9, 2).getTime();
+  const rows = [
+    dated(1, 30000, prior30Start - 1),
+    dated(2, 20000, prior30Start),
+    dated(3, 18000, start30 - 1),
+    dated(4, 12000, start30),
+    dated(5, 10000, now)
+  ];
+  const month = Review.build(rows, '30days', now);
+  assert.equal(month.shown, 2);
+  assert.equal(month.average, 11000);
+  assert.equal(month.comparison.previous.count, 2);
+  assert.equal(month.comparison.previous.average, 19000);
+  assert.equal(month.comparison.delta.average, -8000);
+  assert.equal(month.dateRange.currentLabel, '最近 30 天');
+  assert.equal(month.dateRange.priorLabel, '前 30 天');
+
+  const many = sequence(120);
+  const all = Review.build(many, 'all', now);
+  assert.equal(all.total, 120);
+  assert.equal(all.shown, 120);
+  assert.equal(all.chartShown, 100);
+  assert.equal(all.plotTruncated, true);
+  assert.equal(all.best, 1000);
+  assert.equal(all.average, 60500);
+  assert.equal(all.points[0].number, 21);
+  assert.equal(all.points[99].number, 120);
+});
+
+test('Review.analyze 计算中位数、极差、干净连击、PB 突破、分桶、Ao12 与标签洞察', () => {
+  const now = new Date(2026, 10, 20, 12);
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    uid: 's-' + i,
+    id: i + 1,
+    ms: [16000, 15000, 14000, 15500, 13000, 14500, 13500, 12500, 14000, 13200, 11800, 13000][i],
+    penalty: i === 3 ? '+2' : 'ok',
+    scramble: 'R U',
+    at: new Date(2026, 10, 20, 10, i).toISOString(),
+    tags: i % 2 === 0 ? ['Cross 顺畅'] : ['F2L 卡顿']
+  }));
+  const analysis = Review.analyze(rows, 50, now, { targetSec: 15 });
+  assert.equal(analysis.summary.count, 12);
+  assert.equal(analysis.summary.validCount, 12);
+  assert.equal(analysis.summary.fastest, 11800);
+  assert.equal(analysis.summary.slowest, 17500);
+  assert.equal(analysis.summary.spread, 5700);
+  assert.equal(analysis.summary.median, 13750);
+  assert.equal(analysis.summary.plus2Count, 1);
+  assert.equal(analysis.summary.bestCleanStreak, 8);
+  assert.equal(analysis.summary.currentCleanStreak, 8);
+  assert.equal(analysis.summary.pbBreakCount, 5);
+  assert.deepEqual(analysis.summary.pbUids, ['s-1', 's-2', 's-4', 's-7', 's-10']);
+  assert.equal(analysis.target.targetSec, 15);
+  assert.equal(analysis.target.autoRecommended, false);
+  assert.equal(analysis.target.metCount, 10);
+  assert.equal(analysis.ao12Series.length, 12);
+  assert.equal(analysis.ao12Series[10], null);
+  assert.equal(typeof analysis.ao12Series[11], 'number');
+  const bucketTotal = analysis.buckets.reduce((s, b) => s + b.count, 0);
+  assert.equal(bucketTotal, 12);
+  assert.ok(analysis.buckets.some(b => b.isPeak));
+  assert.equal(analysis.tagStats.length, 2);
+  assert.ok(analysis.insights.length >= 2);
+});
+
+test('Review.activityStats 准确生成 7 行方格热力日历、连续天数与总时长', () => {
+  const now = new Date(2026, 10, 21, 18, 0, 0); // 2026-11-21 周六
+  const rows = [
+    dated(1, 10000, new Date(2026, 10, 19, 9)),
+    dated(2, 12000, new Date(2026, 10, 20, 9)),
+    dated(3, 14000, new Date(2026, 10, 20, 10)),
+    dated(4, 15000, new Date(2026, 10, 21, 11)),
+    dated(5, 99999, new Date(2026, 10, 21, 12), 'dnf'),
+    dated(6, 5000, new Date(2026, 10, 25, 12)) // 未来记录不计入日历与活跃天数
+  ];
+  const act = Review.activityStats(rows, now, 16);
+  assert.equal(act.totalSolves, 6);
+  assert.equal(act.totalEffectiveMs, 10000 + 12000 + 14000 + 15000 + 5000);
+  assert.equal(act.activeDays, 3);
+  assert.equal(act.streakDays, 3);
+  assert.equal(act.cells.length, 16 * 7);
+  const todayCell = act.cells.find(c => c.isToday);
+  assert.ok(todayCell);
+  assert.equal(todayCell.count, 2);
+  assert.equal(todayCell.level, 1);
+  // 周六之后应有 1 格未来周日
+  assert.equal(act.cells.at(-1).isFuture, true);
+  assert.equal(act.cells.at(-1).count, 0);
+});

@@ -259,3 +259,15 @@ test('允许测试阈值和独立命名空间', () => {
   assert.ok(store.values.has('isolated.backup'));
   assert.ok(!store.values.has(KEY));
 });
+
+test('记录复盘标签或笔记变更后正确触发导出变更检测', () => {
+  const store = storage();
+  const model = Backup.create({ storage: store });
+  const base = records(3);
+  model.observe(base, groups);
+  model.markExportRequested(1000);
+  assert.equal(model.status().changed, false);
+
+  const edited = base.map((item, idx) => idx === 0 ? { ...item, tags: ['Cross 顺畅'], note: '手感很好' } : item);
+  assert.equal(model.observe(edited, groups).changed, true);
+});

@@ -14,8 +14,13 @@
   function fingerprint(records, groups) {
     function row(record) {
       record = record || {};
-      return JSON.stringify([record.uid, record.id, record.ms, record.penalty,
-        record.scramble, record.at, record.groupId]);
+      var base = [record.uid, record.id, record.ms, record.penalty,
+        record.scramble, record.at, record.groupId];
+      if ((Array.isArray(record.tags) && record.tags.length) || (typeof record.note === 'string' && record.note)) {
+        base.push(record.tags || []);
+        base.push(record.note || '');
+      }
+      return JSON.stringify(base);
     }
     function groupRow(group) {
       group = group || {};

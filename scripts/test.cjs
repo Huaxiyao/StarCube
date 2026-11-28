@@ -19,6 +19,8 @@ const scripts = [
   'test-review.cjs',
   'test-store.cjs',
   'test-puzzles.cjs',
+  'test-formula-catalog.cjs',
+  'test-cross-solver.cjs',
   'test-challenge.cjs',
   'test-domain-regression.cjs',
   'test-app-regression.cjs',

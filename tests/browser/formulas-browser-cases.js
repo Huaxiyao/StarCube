@@ -21,6 +21,17 @@
     const settled = `document.querySelector('#formulaStepDetail').textContent.startsWith('下一步')`;
     const angleExpression = `Number.parseFloat(document.querySelector('.formula-rotating-layer').style.transform.match(/-?[0-9.]+/)?.[0])`;
     const coords = position => Array.from(position.matchAll(/\* (-?\d+)/g), match => Number(match[1]));
+    const caseCount = () => ev(`document.querySelector('#formulaCases').childElementCount`);
+    const selectGroup = value => ev(`(() => {
+      const select = document.querySelector('#formulaGroup');
+      select.value = ${JSON.stringify(value)};
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+    })()`);
+    const searchFor = value => ev(`(() => {
+      const input = document.querySelector('#formulaSearch');
+      input.value = ${JSON.stringify(value)};
+      input.dispatchEvent(new Event('input', {bubbles:true}));
+    })()`);
 
     function sceneState() {
       return ev(`Array.from(document.querySelectorAll('.formula-piece')).map(piece =>
@@ -32,17 +43,19 @@
     await check('offline-series-index-pll-library-and-animated-turn', async () => {
       await click('#navFormulas');
       const series = await ev(`Array.from(document.querySelectorAll('.formula-series-code'), node => node.textContent)`);
-      assert.deepEqual(series, ['F2L', 'OLL', 'PLL', 'COLL', 'ZBLL']);
+      assert.deepEqual(series, ['Cross', 'F2L', 'OLL', 'PLL', 'COLL', 'ZBLL']);
       assert.equal(await ev(`document.querySelector('#formulaLibrary').hidden`), true);
       await wait(180);
       await shot('desktop-series');
-      await click(seriesButton(3));
+      await click(seriesButton(4));
       assert.equal(await ev(`document.querySelector('#formulaLibraryTitle').textContent`), 'PLL · 顶层换位');
-      const entries = await ev(`Array.from(document.querySelectorAll('.formula-case-name'), node => node.textContent)`);
-      assert.deepEqual(entries, ['T Perm', 'Jb Perm', 'Y Perm', 'Ua Perm']);
+      assert.equal(await caseCount(), 21);
       assert.equal(await ev('navigator.onLine'), false);
       await wait(180);
       await shot('desktop-library');
+      await click('#formulaSearch');
+      await cdp('Input.insertText', {text:'T Perm'});
+      assert.equal(await caseCount(), 1);
       await click(caseButton(1));
       assert.equal(await ev(`document.querySelector('#formulaTitle').textContent`), 'T Perm');
       assert.equal(await ev(`document.querySelectorAll('.formula-sticker').length`), 54);
@@ -69,15 +82,30 @@
       assert.deepEqual(await sceneState(), paused);
       await click('#formulaBack');
       assert.equal(await ev('document.activeElement.className'), 'formula-case');
-      return { series, entries, sampledAngle: angle, stickers: 54 };
+      return { series, pllCount: 21, sampledAngle: angle, stickers: 54 };
+    });
+
+    await check('wide-slice-and-whole-cube-turns-animate-the-correct-layers', async () => {
+      for (const [query, pieceCount, mark] of [['Nb Perm', 17, 'Rw'], ['H Perm', 8, 'M'], ['Aa Perm', 26, 'x']]) {
+        await searchFor(query);
+        assert.equal(await caseCount(), 1);
+        await click(caseButton(1));
+        assert.match(await ev(`document.querySelector('#formulaStepDetail').textContent`), new RegExp(mark));
+        await click('#formulaNext');
+        await until(`document.querySelector('.formula-rotating-layer').childElementCount === ${pieceCount}`);
+        await until(settled);
+        await click('#formulaBack');
+      }
+      return { animatedPieces: [17, 8, 26] };
     });
 
     await check('four-pll-cases-solve-and-setup-matches-practice', async () => {
       if (await ev(`!document.querySelector('#formulaDetail').hidden`)) await click('#formulaBack');
       await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
       const counts = [];
-      for (let index = 1; index <= 4; index++) {
-        await click(caseButton(index));
+      for (const name of ['T Perm', 'Jb Perm', 'Y Perm', 'Ua Perm']) {
+        await searchFor(name);
+        await click(caseButton(1));
         const initial = await sceneState();
         const count = await ev(`document.querySelector('#formulaMoves').childElementCount`);
         counts.push(count);
@@ -123,11 +151,25 @@
     await check('each-series-has-a-practice-case-with-the-correct-goal', async () => {
       await click('#formulaLibraryBack');
       assert.equal(await ev(`document.activeElement.querySelector('.formula-series-code').textContent`), 'PLL');
-      const examples = [[1, 'F2L'], [2, 'OLL'], [4, 'COLL'], [5, 'ZBLL']];
-      for (const [index, name] of examples) {
+      const examples = [[2, 'F2L', '右前槽插入'], [3, 'OLL', 'OLL27'], [5, 'COLL', 'COLL H 1'], [6, 'ZBLL', 'ZBLL 472']];
+      for (const [index, name, query] of examples) {
         await click(seriesButton(index));
         assert.match(await ev(`document.querySelector('#formulaLibraryTitle').textContent`), new RegExp('^' + name));
-        assert.equal(await ev(`document.querySelector('#formulaCases').childElementCount`), 1);
+        if (name === 'ZBLL') {
+          assert.equal(await caseCount(), 24);
+          assert.match(await ev(`document.querySelector('#formulaCount').textContent`), /24 \/ 472/);
+          await click('#formulaMore');
+          assert.equal(await caseCount(), 48);
+          await selectGroup('T');
+          assert.match(await ev(`document.querySelector('#formulaCount').textContent`), /24 \/ 72/);
+          await searchFor(query);
+          assert.equal(await caseCount(), 0);
+          assert.equal(await ev(`document.querySelector('#formulaNoMatches').hidden`), false);
+          await selectGroup('');
+        } else {
+          await searchFor(query);
+        }
+        assert.equal(await caseCount(), 1);
         await click(caseButton(1));
         const start = await sceneState();
         const length = await ev(`document.querySelector('#formulaMoves').childElementCount`);
@@ -161,12 +203,41 @@
       return { checkedSeries: examples.map(([, name]) => name) };
     });
 
+    await check('cross-solver-3d-demonstration-and-cube-skin-switch', async () => {
+      await click('#navFormulas');
+      await click(seriesButton(1));
+      assert.equal(await ev(`document.querySelector('#formulaCrossBar').hidden`), false);
+      await ev(`(() => {
+        const input = document.querySelector('#crossScrambleInput');
+        input.value = "R U' F2 D L' B2 R2 U F";
+      })()`);
+      await click('#crossSolveBtn');
+      const colorCount = await ev(`document.querySelector('#crossColorBar').childElementCount`);
+      assert.equal(colorCount, 7);
+      assert.match(await ev(`document.querySelector('#formulaTitle').textContent`), /Cross · .*十字（\d+ 步最优）/);
+      assert.equal(await ev(`document.querySelectorAll('.formula-sticker[data-cube-color]').length`), 54);
+      await ev(`(() => {
+        const select = document.querySelector('#formulaSkinSelect');
+        select.value = 'stickerless';
+        select.dispatchEvent(new Event('change', {bubbles:true}));
+      })()`);
+      assert.equal(await ev(`document.documentElement.dataset.cubeSkin`), 'stickerless');
+      const moveCount = await ev(`document.querySelector('#formulaMoves').childElementCount`);
+      if (moveCount > 0) {
+        await click(moveButton(moveCount));
+        assert.match(await ev(`document.querySelector('#formulaStepDetail').textContent`), /底层十字已完成/);
+      }
+      await click('#formulaBack');
+      assert.equal(await ev(`document.querySelector('#formulaSeriesIndex').hidden`), false);
+      return { colorCount, skin: 'stickerless', moveCount };
+    });
+
     await check('touch-orbit-responsive-and-timer-isolation', async () => {
       if (await ev(`!document.querySelector('#formulaDetail').hidden`)) await click('#formulaBack');
       if (await ev(`!document.querySelector('#formulaLibrary').hidden`)) await click('#formulaLibraryBack');
       await viewport(390, 844);
       await shot('phone-series');
-      await touchTap(seriesButton(3));
+      await touchTap(seriesButton(4));
       await until(`!document.querySelector('#formulaLibrary').hidden`);
       await touchTap(caseButton(1));
       await until(`!document.querySelector('#formulaDetail').hidden`);

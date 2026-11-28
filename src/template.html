@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="light" data-cube-skin="classic">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta id="metaThemeColor" name="theme-color" content="#f3f4f6">
 <title>StarCube</title>
 <script>
-(function(){try{var raw=localStorage.getItem('starcube.settings.v1');var t=raw?JSON.parse(raw).theme:'light';var m={light:['light','#f3f4f6'],warm:['light','#efe6d5'],dark:['dark','#0c0f14']};var k=Object.prototype.hasOwnProperty.call(m,t)?t:'light';document.documentElement.dataset.theme=k;document.documentElement.style.colorScheme=m[k][0];var c=document.getElementById('metaColorScheme'),tc=document.getElementById('metaThemeColor');if(c)c.setAttribute('content',m[k][0]);if(tc)tc.setAttribute('content',m[k][1]);}catch(e){document.documentElement.dataset.theme='light';}})();
+(function(){try{var raw=localStorage.getItem('starcube.settings.v1');var p=raw?JSON.parse(raw):null;var t=p?p.theme:'light';var m={light:['light','#f3f4f6'],warm:['light','#efe6d5'],dark:['dark','#0c0f14']};var k=Object.prototype.hasOwnProperty.call(m,t)?t:'light';document.documentElement.dataset.theme=k;document.documentElement.style.colorScheme=m[k][0];var c=document.getElementById('metaColorScheme'),tc=document.getElementById('metaThemeColor');if(c)c.setAttribute('content',m[k][0]);if(tc)tc.setAttribute('content',m[k][1]);var s=p&&p.cubeSkin;var sk={classic:1,stickerless:1,white:1,carbon:1,pastel:1,contrast:1};document.documentElement.dataset.cubeSkin=Object.prototype.hasOwnProperty.call(sk,s)?s:'classic';}catch(e){document.documentElement.dataset.theme='light';document.documentElement.dataset.cubeSkin='classic';}})();
 </script>
 <style>
 /* Studio Light — 纯净纸白极简视觉设计（默认）
@@ -260,9 +260,13 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .net-wrap:active { transform:scale(.97); }
 .net svg { display:block; width:100%; height:auto; }
 .net svg rect { stroke:var(--net-stroke); stroke-width:.75; }
-.net-preview-dialog { width:min(440px,calc(100% - 28px)); }
-.net-preview-stage { margin:14px 0 12px; padding:18px 16px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
+.net-preview-dialog { width:min(480px,calc(100% - 28px)); }
+.net-preview-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; }
+.net-preview-3d-controls { display:inline-flex; align-items:center; gap:6px; margin-left:auto; }
+.net-preview-skin-select { min-height:32px; padding:0 8px; border:1px solid var(--control-border); border-radius:8px; background:var(--panel-subtle); color:var(--text); font-size:0.75rem; }
+.net-preview-stage { margin:12px 0; padding:18px 16px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
 .net-preview-stage .net svg { width:100%; max-width:320px; margin:0 auto; }
+.net-preview-orbit { --cube-unit:clamp(38px,10vw,54px); height:clamp(220px,54vw,290px); }
 .net-preview-orient { margin:0 0 10px; font-size:0.75rem; color:var(--muted); text-align:center; }
 .net-preview-scramble { margin:0; padding:10px 12px; border-radius:10px; background:var(--control); font:500 0.875rem/1.6 var(--mono); color:var(--text); text-align:center; overflow-wrap:anywhere; user-select:text; }
 
@@ -300,7 +304,7 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 
 /* 核心指标卡片网格 */
 .timer-metrics { display:flex; flex-direction:column; gap:12px; }
-.core-stats { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin:0; }
+.core-stats { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:10px; margin:0; }
 .core-stat { padding:14px 16px; background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius); box-shadow:var(--shadow-sm); min-width:0; }
 .core-stat dt { color:var(--muted); font-size:0.75rem; font-weight:500; display:flex; align-items:center; justify-content:space-between; gap:4px; }
 .core-stat dd { margin:4px 0 0; font:600 1.625rem/1.2 var(--digits); font-variant-numeric:tabular-nums; letter-spacing:-.025em; overflow-wrap:anywhere; }
@@ -328,7 +332,7 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .view-heading { display:flex; justify-content:space-between; align-items:baseline; gap:16px; margin:4px 0 16px; }
 .view-heading h2 { font-size:1.375rem; font-weight:700; letter-spacing:-.02em; }
 .view-heading p { color:var(--muted); font-size:0.8125rem; }
-.review-layout { display:grid; grid-template-columns:minmax(0,1fr) 332px; grid-template-areas:"stats stats" "chart history"; gap:18px; align-items:start; }
+.review-layout { display:grid; grid-template-columns:minmax(0,1fr) 332px; grid-template-areas:"stats stats" "chart history" "deep history"; gap:18px; align-items:start; }
 
 .stats { grid-area:stats; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 0; padding:18px 22px 4px; background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius); box-shadow:var(--shadow-sm); }
 .stats-scope { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--muted); font-size:0.8125rem; font-weight:500; }
@@ -370,21 +374,58 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .comparison-table .is-worse { color:var(--red-text); font-weight:600; }
 .comparison-unit { display:inline-block; white-space:nowrap; }
 .review-compare-note { margin:10px 0 0; }
-.review-legend { display:flex; gap:16px; color:var(--muted); font-size:0.75rem; font-weight:500; }
+.review-legend { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; color:var(--muted); font-size:0.75rem; font-weight:500; }
 .review-legend span { display:flex; align-items:center; gap:6px; }
 .review-legend i { width:16px; border-top:2px solid var(--green-bright); }
 .review-legend .ao5-key { border-color:var(--yellow); border-top-style:dashed; }
+.review-legend .ao12-key { border-color:var(--accent); border-top-style:dotted; }
+.review-legend .target-key { border-color:var(--muted); border-top-style:dashed; }
+.review-overlay-toggle { min-height:28px; min-width:0; padding:0 8px; border-radius:999px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--muted); font-size:0.72rem; font-weight:600; display:inline-flex; align-items:center; gap:5px; }
+.review-overlay-toggle[aria-pressed="true"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
 .review-chart { display:block; width:100%; height:280px; overflow:visible; cursor:crosshair; }
 .review-grid { stroke:var(--line); stroke-width:1; stroke-dasharray:3 6; }
 .review-axis { fill:var(--muted); font-size:0.75rem; font-family:var(--mono); }
-.review-single,.review-ao5,.review-dnf { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; }
+.review-single,.review-ao5,.review-ao12,.review-dnf,.review-target-line { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; }
 .review-single { stroke:var(--green-bright); }
 .review-ao5 { stroke:var(--yellow); stroke-dasharray:5 4; stroke-width:2; }
+.review-ao12 { stroke:var(--accent); stroke-dasharray:2 3; stroke-width:1.8; }
+.review-target-line { stroke:var(--muted); stroke-dasharray:6 4; stroke-width:1.5; opacity:.78; }
+.review-target-label { fill:var(--muted); font-size:0.7rem; font-family:var(--mono); }
 .review-dnf { stroke:var(--red-text); }
 .review-dot { fill:var(--green-bright); }
+.review-dot-pb { fill:var(--panel); stroke:var(--yellow); stroke-width:2; }
 .review-ao5-dot { fill:var(--panel); stroke:var(--yellow); stroke-width:1.75; }
 .review-cursor { stroke:var(--muted); stroke-dasharray:2 4; }
 .review-selection { fill:none; stroke:var(--accent); stroke-width:2.5; }
+.review-deep { grid-area:deep; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; min-width:0; }
+.review-card { padding:16px 18px; background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius); box-shadow:var(--shadow-sm); display:flex; flex-direction:column; gap:12px; min-width:0; }
+.review-card-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.review-card-head h3 { margin:0; font-size:0.9375rem; font-weight:700; }
+.review-target-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.review-target-chip { min-height:28px; min-width:0; padding:0 9px; border-radius:999px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--muted); font-size:0.72rem; font-weight:600; }
+.review-target-chip[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+.review-target-input { width:64px; min-height:28px; padding:0 6px; border:1px solid var(--control-border); border-radius:8px; background:var(--panel-subtle); color:var(--text); font:600 0.75rem var(--mono); text-align:center; }
+.review-target-progress { display:flex; flex-direction:column; gap:5px; }
+.review-target-meta { display:flex; justify-content:space-between; font-size:0.75rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+.review-target-meta strong { color:var(--text); }
+.review-progress-track { height:7px; border-radius:999px; background:var(--control); overflow:hidden; }
+.review-progress-fill { height:100%; border-radius:999px; background:var(--green-bright); width:0%; transition:width 180ms ease; }
+.review-histogram { display:flex; flex-direction:column; gap:8px; }
+.review-bucket-row { display:grid; grid-template-columns:82px minmax(0,1fr) auto; align-items:center; gap:8px; font-size:0.75rem; font-variant-numeric:tabular-nums; }
+.review-bucket-label { color:var(--muted); font-family:var(--mono); font-size:0.72rem; white-space:nowrap; }
+.review-bucket-track { height:14px; border-radius:999px; background:var(--control); overflow:hidden; }
+.review-bucket-fill { height:100%; border-radius:999px; background:var(--accent); opacity:.72; min-width:0; }
+.review-bucket-row.is-peak .review-bucket-fill { background:var(--green-bright); opacity:1; }
+.review-bucket-count { color:var(--text); font-weight:600; min-width:60px; text-align:right; font-size:0.72rem; }
+.review-diag-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.review-diag-item { padding:8px 10px; border-radius:10px; background:var(--panel-subtle); border:1px solid var(--line-soft); min-width:0; }
+.review-diag-item span { display:block; font-size:0.68rem; color:var(--muted); }
+.review-diag-item strong { display:block; margin-top:2px; font:600 0.95rem/1.25 var(--digits); font-variant-numeric:tabular-nums; color:var(--text); }
+.review-insights-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:0.78rem; line-height:1.55; color:var(--text); }
+.review-insights-list li { padding:8px 10px; border-radius:10px; background:var(--panel-subtle); border-left:3px solid var(--accent); }
+.review-tag-stats { display:flex; flex-wrap:wrap; gap:6px; }
+.review-tag-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:var(--control); color:var(--text); font-size:0.72rem; font-weight:500; }
+.review-tag-pill strong { color:var(--accent); font-family:var(--mono); }
 .review-picker { display:flex; align-items:center; gap:8px; margin-top:16px; }
 .review-picker select { flex:1; width:0; }
 .review-picker button { flex:none; }
@@ -453,6 +494,11 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .theme-swatch-light { background:#f3f4f6; }
 .theme-swatch-warm { background:#efe6d5; }
 .theme-swatch-dark { background:#0c0f14; border-color:rgb(255 255 255 / .24); }
+.cube-skin-cards { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }
+.cube-skin-card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:66px; padding:8px 6px; border-radius:12px; border:1.5px solid var(--line-soft); background:var(--panel); color:var(--text); font-size:0.74rem; font-weight:600; text-align:center; }
+.cube-skin-card[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+.cube-skin-preview { display:grid; grid-template-columns:repeat(2,1fr); gap:2px; width:26px; height:26px; padding:3px; border-radius:6px; background:var(--skin-body,#1d222b); border:1px solid rgb(15 23 42 / .18); }
+.cube-skin-preview i { display:block; border-radius:2px; }
 .desktop-hide-settings { display:none; }
 .about-card { grid-column:1/-1; display:flex; flex-direction:column; gap:10px; padding:12px 14px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
 .about-head { display:flex; align-items:center; gap:10px; }
@@ -509,6 +555,18 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .record-scramble-actions { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
 .detail-replay { color:var(--accent); border-color:var(--accent-border); background:var(--accent-soft); box-shadow:none; }
 .record-penalties { display:flex; gap:8px; margin-top:8px; }
+.record-cross-box { margin:0 0 18px; padding:12px 14px; border-radius:12px; border:1px solid var(--line-soft); background:var(--panel-subtle); display:flex; flex-direction:column; gap:8px; }
+.record-cross-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.record-cross-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.record-cross-result { font-size:0.8125rem; line-height:1.55; color:var(--text); }
+.record-cross-result code { display:inline-block; margin-top:4px; padding:3px 8px; border-radius:6px; background:var(--control); font:600 0.85rem/1.5 var(--mono); color:var(--accent); }
+.record-review-box { margin:16px 0 6px; display:flex; flex-direction:column; gap:10px; }
+.record-review-tags { display:flex; flex-wrap:wrap; gap:6px; }
+.record-tag-btn { min-height:32px; min-width:0; padding:0 10px; border-radius:999px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--muted); font-size:0.74rem; font-weight:600; }
+.record-tag-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+.record-note-row { display:flex; gap:8px; align-items:center; }
+.record-note-row input { flex:1; min-width:0; min-height:40px; padding:6px 10px; border:1px solid var(--control-border); border-radius:10px; background:var(--panel-subtle); color:var(--text); font-size:0.82rem; }
+.history-note-mark { padding:1px 6px; border-radius:999px; background:var(--control); color:var(--muted); font-size:0.65rem; font-weight:600; }
 .record-feedback { min-height:36px; margin-top:12px; color:var(--muted); font-size:0.75rem; line-height:1.7; }
 .group-delete-message { margin:14px 0 8px; font-size:0.9375rem; line-height:1.65; color:var(--text); overflow-wrap:anywhere; }
 .group-delete-tip { margin:0; font-size:0.8125rem; line-height:1.65; color:var(--muted); overflow-wrap:anywhere; }
@@ -552,6 +610,7 @@ button:active:not(:disabled) { background:var(--control-active); }
   .timer-help { display:none; }
   .timer-controls { justify-content:center; }
   .actions { width:min(100%,340px); }
+  .core-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .core-stat { padding:12px; }
   .core-stat dd { font-size:1.4375rem; }
   .review-layout { grid-template-columns:minmax(0,1fr) 292px; gap:16px; }
@@ -568,7 +627,8 @@ button:active:not(:disabled) { background:var(--control-active); }
   .recent-result { grid-template-columns:1fr; gap:4px; width:100%; margin:0; font-size:1.125rem; }
   .recent-at { grid-column:auto; font-size:0.6875rem; }
   .recent-item { border-bottom:0; }
-  .review-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"stats" "chart" "history"; }
+  .review-layout { grid-template-columns:minmax(0,1fr); grid-template-areas:"stats" "chart" "deep" "history"; }
+  .review-deep { grid-template-columns:minmax(0,1fr); }
   .stats { grid-column:auto; }
   .stats-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .history-body { max-height:480px; }
@@ -596,7 +656,7 @@ button:active:not(:disabled) { background:var(--control-active); }
   .topbar { position:static; min-height:44px; flex-wrap:nowrap; gap:6px; padding:2px 0 4px; margin-bottom:2px; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; transition:opacity 160ms ease; }
   .brand { display:none; }
   .status { display:none; }
-  .mobile-group-btn { display:inline-flex; align-items:center; gap:8px; min-height:40px; max-width:54vw; padding:0 6px 0 2px; border-radius:10px; background:transparent; border:0; color:var(--text); font-size:1.0625rem; font-weight:700; letter-spacing:-.02em; box-shadow:none; min-width:0; }
+  .mobile-group-btn { display:inline-flex; align-items:center; gap:8px; min-height:40px; flex:1 1 0; max-width:44vw; padding:0 6px 0 2px; border-radius:10px; background:transparent; border:0; color:var(--text); font-size:1.0625rem; font-weight:700; letter-spacing:-.02em; box-shadow:none; min-width:0; }
   .mobile-group-btn:active { opacity:.6; }
   .mobile-group-btn .brand-symbol { width:22px; height:22px; flex:none; }
   .mobile-group-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
@@ -682,8 +742,8 @@ button:active:not(:disabled) { background:var(--control-active); }
   .timer-controls { flex:none; min-height:0; padding:0 0 8px; border:0; border-radius:0; background:transparent; justify-content:center; transition:opacity 160ms ease; }
   .actions { width:auto; gap:8px; justify-content:center; }
   .actions[hidden] { display:none !important; }
-  .action-btn { flex:none; min-height:36px; min-width:68px; padding:0 14px; border:0; border-radius:var(--radius-pill); font-size:0.8125rem; font-weight:600; box-shadow:none; background:var(--control); color:var(--text); }
-  .action-btn.danger { background:var(--control); color:var(--muted); }
+  .timer-controls .action-btn { flex:none; min-height:36px; min-width:68px; padding:0 14px; border:0; border-radius:var(--radius-pill); font-size:0.8125rem; font-weight:600; box-shadow:none; background:var(--control); color:var(--text); }
+  .timer-controls .action-btn.danger { background:var(--control); color:var(--muted); }
   .timer-help,.keyboard-help,kbd { display:none; }
 
   /* 7. Twisty Timer 黄金底角：左下 6 行完整实时统计 + 右下 160px 大魔方展开图 */
@@ -728,10 +788,14 @@ button:active:not(:disabled) { background:var(--control-active); }
   .history-export { padding:0 12px; font-size:0.78rem; min-height:34px; border-radius:999px; }
   .review-toolbar { flex-direction:column; align-items:stretch; gap:10px; margin-bottom:10px; }
   .review-toolbar > label { display:none; }
-  .review-scope-pills { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:3px; border-radius:12px; background:var(--control); }
+  .review-scope-pills { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:3px; border-radius:12px; background:var(--control); }
   .review-scope-pill { min-height:34px; min-width:0; padding:0 4px; border-radius:9px; font-size:0.75rem; font-weight:600; color:var(--muted); background:transparent; }
   .review-scope-pill[aria-pressed="true"] { background:var(--panel); color:var(--text); box-shadow:0 1px 3px rgb(15 23 42 / .12); }
-  .review-legend { justify-content:flex-end; gap:12px; font-size:0.72rem; }
+  .review-legend { justify-content:flex-end; gap:8px 10px; font-size:0.72rem; }
+  .review-deep { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .review-card { padding:14px; border-radius:18px; box-shadow:none; }
+  .review-diag-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cube-skin-cards { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .review-summary { font-size:0.78rem; line-height:1.5; color:var(--muted); margin:0 0 8px; }
   .review-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
   .review-metrics > span { display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:12px; background:var(--panel-subtle); border:1px solid var(--line-soft); font-size:0.72rem; color:var(--muted); }
@@ -772,21 +836,18 @@ button:active:not(:disabled) { background:var(--control-active); }
 }
 
 @media (max-width:720px) and (max-height:660px) {
-  .scramble-text { font-size:1rem; min-height:2.5rem; }
-  .pad { min-height:126px; padding:4px; }
-  .timer { font-size:clamp(3.35rem,17.5vw,5rem); }
-  .net-wrap { width:126px; }
+  .scramble-text { font-size:0.95rem; line-height:1.4; min-height:2.2rem; }
+  .pad { min-height:84px; padding:2px 4px; }
+  .pad::after { margin-top:6px; }
+  .sub-status { min-height:18px; margin-top:4px; }
+  .timer { font-size:clamp(2.85rem,15.5vw,4.6rem); }
+  .timer-controls { padding:0 0 4px; }
+  .timer-controls .action-btn { min-height:32px; min-width:58px; padding:0 10px; font-size:0.75rem; }
+  .core-stat { min-height:18px; }
+  .core-stat dd { font-size:0.78rem; line-height:1.15; }
+  .core-stat .average-trigger { min-height:18px; }
+  .net-wrap { width:112px; padding:4px; }
   .toast { top:calc(52px + env(safe-area-inset-top)); bottom:auto; }
-}
-
-@media (max-width:360px) {
-  #app,#app[data-view="timer"] { padding-left:12px; padding-right:12px; }
-  .mobile-group-btn { max-width:52vw; font-size:0.95rem; }
-  .scramble-text { font-size:0.9375rem; }
-  .net-wrap { width:132px; }
-  .core-stat dt { width:42px; font-size:0.7rem; }
-  .core-stat dd { font-size:0.8125rem; }
-  .history-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 @media (max-height:500px) {
@@ -821,6 +882,14 @@ button:active:not(:disabled) { background:var(--control-active); }
 .formula-series-description { margin-top:4px; font-size:.84rem; line-height:1.45; color:var(--muted); }
 .formula-series-meta { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:.82rem; white-space:nowrap; }
 .formula-series-arrow { font-size:1.3rem; line-height:1; }
+.formula-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,auto); gap:8px; }
+.formula-filters input,.formula-filters select {
+  min-width:0; min-height:44px; padding:8px 10px; font:inherit; color:var(--text);
+  border:1px solid var(--line); border-radius:var(--radius-control); background:var(--panel);
+}
+.formula-filters input::placeholder { color:var(--muted); }
+.formula-count,.formula-empty { margin:10px 0; font-size:.84rem; color:var(--muted); }
+.formula-more { display:block; margin:16px auto 0; }
 .formula-cases { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .formula-case {
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:16px; align-items:center;
@@ -835,16 +904,121 @@ button:active:not(:disabled) { background:var(--control-active); }
 }
 .formula-slot-pattern { grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr); }
 .formula-case-pattern i { border-radius:2px; background:var(--sticker); }
-[data-formula-color="U"] { --sticker:#f8d746; }
-[data-formula-color="R"] { --sticker:#f68a32; }
-[data-formula-color="F"] { --sticker:#33c083; }
-[data-formula-color="D"] { --sticker:#f4f3ed; }
-[data-formula-color="L"] { --sticker:#ed5149; }
-[data-formula-color="B"] { --sticker:#4083ed; }
+:root, html[data-cube-skin="classic"] {
+  --cube-body-bg:#1d222b;
+  --cube-body-border:none;
+  --cube-face-radius:8%;
+  --cube-sticker-inset:8%;
+  --cube-sticker-radius:12%;
+  --cube-sticker-shadow:inset 0 0 0 1px rgb(29 34 43 / .16),inset 0 2px 2px rgb(250 252 255 / .21);
+  --cube-w:#f4f3ed;
+  --cube-y:#f8d746;
+  --cube-g:#33c083;
+  --cube-b:#4083ed;
+  --cube-r:#ed5149;
+  --cube-o:#f68a32;
+}
+html[data-cube-skin="stickerless"] {
+  --cube-body-bg:#262c38;
+  --cube-face-radius:10%;
+  --cube-sticker-inset:2.5%;
+  --cube-sticker-radius:14%;
+  --cube-sticker-shadow:inset 0 0 0 1px rgb(15 23 42 / .12),inset 0 2px 3px rgb(255 255 255 / .34),inset 0 -2px 3px rgb(15 23 42 / .12);
+  --cube-w:#fafafa;
+  --cube-y:#fde047;
+  --cube-g:#22c55e;
+  --cube-b:#3b82f6;
+  --cube-r:#ef4444;
+  --cube-o:#fb923c;
+}
+html[data-cube-skin="white"] {
+  --cube-body-bg:#f1f3f6;
+  --cube-body-border:1px solid rgb(15 23 42 / .12);
+  --cube-face-radius:8%;
+  --cube-sticker-inset:8.5%;
+  --cube-sticker-radius:12%;
+  --cube-sticker-shadow:inset 0 0 0 1px rgb(15 23 42 / .18),inset 0 1px 2px rgb(255 255 255 / .3);
+  --cube-w:#ffffff;
+  --cube-y:#f5c518;
+  --cube-g:#16a34a;
+  --cube-b:#2563eb;
+  --cube-r:#dc2626;
+  --cube-o:#ea580c;
+}
+html[data-cube-skin="carbon"] {
+  --cube-body-bg:repeating-linear-gradient(45deg,#181c24 0 3px,#262d3a 3px 6px);
+  --cube-body-border:1px solid rgb(255 255 255 / .08);
+  --cube-face-radius:8%;
+  --cube-sticker-inset:9.5%;
+  --cube-sticker-radius:11%;
+  --cube-sticker-shadow:inset 0 0 0 1px rgb(255 255 255 / .22),0 0 0 1px rgb(0 0 0 / .45);
+  --cube-w:#e2e8f0;
+  --cube-y:#facc15;
+  --cube-g:#10b981;
+  --cube-b:#38bdf8;
+  --cube-r:#f43f5e;
+  --cube-o:#fb923c;
+}
+html[data-cube-skin="pastel"] {
+  --cube-body-bg:#f4efe6;
+  --cube-body-border:1px solid rgb(44 36 27 / .12);
+  --cube-face-radius:10%;
+  --cube-sticker-inset:6%;
+  --cube-sticker-radius:16%;
+  --cube-sticker-shadow:inset 0 0 0 1px rgb(44 36 27 / .1),inset 0 2px 3px rgb(255 255 255 / .4);
+  --cube-w:#fffdf9;
+  --cube-y:#fde68a;
+  --cube-g:#6ee7b7;
+  --cube-b:#93c5fd;
+  --cube-r:#fda4af;
+  --cube-o:#fdba74;
+}
+html[data-cube-skin="contrast"] {
+  --cube-body-bg:#0f1117;
+  --cube-body-border:1px solid rgb(255 255 255 / .12);
+  --cube-face-radius:7%;
+  --cube-sticker-inset:7.5%;
+  --cube-sticker-radius:10%;
+  --cube-sticker-shadow:inset 0 0 0 1.5px rgb(0 0 0 / .35),inset 0 2px 0 rgb(255 255 255 / .24);
+  --cube-w:#ffffff;
+  --cube-y:#ffe600;
+  --cube-g:#00d084;
+  --cube-b:#0057ff;
+  --cube-r:#d90429;
+  --cube-o:#ff7a00;
+}
+[data-formula-color="U"] { --sticker:var(--cube-y); }
+[data-formula-color="R"] { --sticker:var(--cube-o); }
+[data-formula-color="F"] { --sticker:var(--cube-g); }
+[data-formula-color="D"] { --sticker:var(--cube-w); }
+[data-formula-color="L"] { --sticker:var(--cube-r); }
+[data-formula-color="B"] { --sticker:var(--cube-b); }
+[data-cube-color="W"] { --sticker:var(--cube-w); }
+[data-cube-color="Y"] { --sticker:var(--cube-y); }
+[data-cube-color="G"] { --sticker:var(--cube-g); }
+[data-cube-color="B"] { --sticker:var(--cube-b); }
+[data-cube-color="R"] { --sticker:var(--cube-r); }
+[data-cube-color="O"] { --sticker:var(--cube-o); }
 .formula-case-name,.formula-case-meta { display:block; }
 .formula-case-name { font-weight:750; font-size:1.125rem; margin-bottom:4px; }
 .formula-case-meta { color:var(--muted); font-size:.84rem; line-height:1.45; }
 .formula-back-button { margin-bottom:8px; }
+.formula-cross-bar { margin:0 0 16px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel); display:flex; flex-direction:column; gap:10px; }
+.cross-input-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.cross-input-row input { flex:1 1 240px; min-width:0; min-height:42px; padding:8px 12px; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); font:500 0.88rem var(--mono); }
+.cross-input-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-input-actions .small-btn { min-height:42px; padding:0 12px; }
+.cross-solve-btn { background:var(--accent-fill) !important; color:var(--on-accent) !important; border-color:transparent !important; }
+.cross-status { margin:0; font-size:0.82rem; color:var(--muted); }
+.cross-status.is-error { color:var(--red-text); font-weight:600; }
+.cross-color-bar { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-color-btn { min-height:36px; min-width:0; padding:0 10px; border-radius:999px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--text); font-size:0.78rem; font-weight:600; display:inline-flex; align-items:center; gap:6px; }
+.cross-color-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+.cross-color-dot { width:11px; height:11px; border-radius:999px; border:1px solid rgb(15 23 42 / .24); flex:none; }
+.cross-solutions-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.cross-solution-btn { min-height:36px; min-width:0; padding:5px 10px; border-radius:10px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--text); font:500 0.82rem var(--mono); display:inline-flex; align-items:center; gap:6px; text-align:left; }
+.cross-solution-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700; }
+.cross-solution-len { font:600 0.7rem var(--ui); padding:1px 6px; border-radius:999px; background:var(--control); color:var(--muted); }
 .formula-workspace { display:grid; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr); gap:16px; align-items:start; }
 .formula-stage { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel-subtle); }
 .formula-orbit {
@@ -867,13 +1041,15 @@ button:active:not(:disabled) { background:var(--control-active); }
   position:absolute; left:calc(-1 * var(--piece-half)); top:calc(-1 * var(--piece-half));
   width:calc(2 * var(--piece-half)); height:calc(2 * var(--piece-half));
   transform:var(--face-tilt) translateZ(var(--piece-half)); backface-visibility:hidden;
-  background:#1d222b; border-radius:8%;
+  background:var(--cube-body-bg); border:var(--cube-body-border); border-radius:var(--cube-face-radius);
 }
 .formula-sticker {
-  position:absolute; inset:8%; border-radius:12%; background:var(--sticker); transform:translateZ(.2px);
-  box-shadow:inset 0 0 0 1px rgb(29 34 43 / .16),inset 0 2px 2px rgb(250 252 255 / .21);
+  position:absolute; inset:var(--cube-sticker-inset); border-radius:var(--cube-sticker-radius); background:var(--sticker); transform:translateZ(.2px);
+  box-shadow:var(--cube-sticker-shadow);
 }
-.formula-stage-caption { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 12px; border-top:1px solid var(--line-soft); color:var(--muted); font-size:.8rem; }
+.formula-stage-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:5px 12px; border-top:1px solid var(--line-soft); color:var(--muted); font-size:.8rem; }
+.formula-stage-tools { display:inline-flex; align-items:center; gap:6px; margin-left:auto; }
+.formula-skin-select { min-height:32px; padding:0 8px; border:1px solid var(--control-border); border-radius:8px; background:var(--panel); color:var(--text); font-size:.78rem; }
 .formula-stage-caption button { padding:0 8px; white-space:nowrap; }
 .formula-panel { padding:16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel); }
 .formula-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:4px; background:var(--control); border-radius:var(--radius-control); }
@@ -916,9 +1092,14 @@ button:active:not(:disabled) { background:var(--control-active); }
   .formula-case { min-height:88px; padding:8px 12px; }
   .formula-case-pattern { width:62px; }
   .formula-panel { padding:12px; }
+  .formula-cross-bar { padding:12px; }
+  .cross-input-actions { width:100%; }
+  .cross-input-actions .small-btn { flex:1 1 auto; padding:0 8px; font-size:0.78rem; }
+  .formula-stage-caption { gap:6px; padding:6px 10px; }
 }
 @media (max-width:420px) {
   .view-nav:has(#navFormulas:not([hidden])) .nav-button { padding-inline:6px; }
+  .review-diag-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 /* ==================== v2.1 新特性：PB 庆祝动画、个人账号、独立记录页、日赛/周赛 ==================== */
@@ -930,11 +1111,11 @@ button:active:not(:disabled) { background:var(--control-active); }
   100% { transform:scale(1); }
 }
 @keyframes pb-banner-in {
-  from { opacity:0; transform:translateY(8px) scale(.94); }
-  to { opacity:1; transform:translateY(0) scale(1); }
+  from { opacity:0; transform:translate(-50%,6px) scale(.94); }
+  to { opacity:1; transform:translate(-50%,0) scale(1); }
 }
 .timer.is-pb-pop { animation:pb-pop 520ms cubic-bezier(.22,1,.36,1); }
-.pb-celebrate { display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:4px 12px; border-radius:var(--radius-pill); background:linear-gradient(135deg,#f59e0b,#ea580c); color:#ffffff; font-size:0.78rem; font-weight:700; letter-spacing:.01em; box-shadow:0 6px 18px rgb(245 158 11 / .32); animation:pb-banner-in 260ms cubic-bezier(.22,1,.36,1) both; }
+.pb-celebrate { position:absolute; left:50%; top:46px; transform:translateX(-50%); margin-top:0; pointer-events:none; z-index:2; display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:var(--radius-pill); background:linear-gradient(135deg,#f59e0b,#ea580c); color:#ffffff; font-size:0.78rem; font-weight:700; letter-spacing:.01em; box-shadow:0 6px 18px rgb(245 158 11 / .32); animation:pb-banner-in 260ms cubic-bezier(.22,1,.36,1) both; }
 
 /* 顶栏个人头像按钮 */
 .profile-trigger { display:inline-flex; align-items:center; gap:7px; min-height:38px; min-width:38px; padding:2px 10px 2px 3px; border-radius:999px; border:1px solid var(--line-soft); background:var(--panel-subtle); color:var(--text); font-size:0.78rem; font-weight:600; flex:none; }
@@ -1005,33 +1186,105 @@ button:active:not(:disabled) { background:var(--control-active); }
 .contest-history-sub { font-size:0.72rem; color:var(--muted); }
 .contest-history-score { font:700 1.05rem/1.2 var(--digits); color:var(--accent); font-variant-numeric:tabular-nums; }
 
-/* 个人账号资料弹窗 */
-.profile-dialog { width:min(440px,calc(100% - 24px)); }
-.profile-editor-head { display:flex; align-items:center; gap:14px; margin:12px 0 14px; }
-.profile-avatar-lg { width:68px; height:68px; font-size:1.65rem; border-width:2px; }
+/* 个人账号左侧滑出抽屉与 7 行方格热力日历 */
+@keyframes drawer-left-in {
+  from { opacity:.4; transform:translateX(-28px); }
+  to { opacity:1; transform:translateX(0); }
+}
+.more-menu-wrap { position:relative; flex:none; }
+.more-icon-btn { display:inline-flex; align-items:center; justify-content:center; width:38px; min-width:38px; min-height:38px; padding:0; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); }
+.more-icon-btn svg { width:18px; height:18px; }
+.more-menu-popover { position:absolute; top:calc(100% + 8px); right:0; z-index:45; min-width:210px; padding:6px; border:1px solid var(--line); border-radius:14px; background:var(--panel); box-shadow:var(--shadow-lg); display:flex; flex-direction:column; gap:2px; }
+.more-menu-item { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:40px; padding:0 10px; border-radius:10px; text-align:left; font-size:0.82rem; font-weight:600; color:var(--text); }
+.more-menu-item:hover:not(:disabled) { background:var(--control-hover); }
+.more-menu-badge { font-size:0.68rem; font-weight:600; color:var(--muted); padding:1px 6px; border-radius:999px; background:var(--control); }
+.more-menu-divider { height:1px; margin:4px 6px; background:var(--line-soft); }
+
+.profile-dialog[open] { width:min(400px,90vw); height:100dvh; max-height:100dvh; margin:0 auto 0 0; padding:18px 18px calc(20px + env(safe-area-inset-bottom)); border-radius:0 22px 22px 0; border-left:0; display:flex; flex-direction:column; gap:12px; animation:drawer-left-in 190ms cubic-bezier(.2,.8,.2,1) both; }
+.profile-drawer-head { display:flex; align-items:center; gap:12px; }
+.profile-avatar-square { width:56px; height:56px; border-radius:14px; font-size:1.55rem; border-width:2px; }
+.profile-head-meta { min-width:0; flex:1; }
+.profile-head-name { font-size:1.05rem; font-weight:700; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.profile-head-bio { font-size:0.75rem; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.profile-career-stats4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.profile-stat4-item { padding:8px 6px; border-radius:12px; background:var(--panel-subtle); border:1px solid var(--line-soft); text-align:center; min-width:0; }
+.profile-stat4-item strong { display:block; font:700 1.05rem/1.2 var(--digits); font-variant-numeric:tabular-nums; color:var(--text); }
+.profile-stat4-item span { display:block; margin-top:2px; font-size:0.68rem; font-weight:600; color:var(--text); }
+.profile-stat4-item small { display:block; font-size:0.58rem; letter-spacing:.04em; color:var(--muted); font-family:var(--mono); }
+.heatmap-card { padding:10px 12px; border-radius:14px; background:var(--panel-subtle); border:1px solid var(--line-soft); display:flex; flex-direction:column; gap:6px; }
+.heatmap-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:0.74rem; font-weight:600; color:var(--muted); }
+.heatmap-grid { display:grid; grid-template-rows:repeat(7,12px); grid-auto-flow:column; grid-auto-columns:12px; gap:3px; overflow-x:auto; padding:2px 0; }
+.heatmap-cell { width:12px; height:12px; min-width:12px; min-height:12px; padding:0; border-radius:3px; background:var(--control); border:1px solid rgb(15 23 42 / .06); }
+.heatmap-cell[data-level="1"] { background:rgb(16 185 129 / .28); }
+.heatmap-cell[data-level="2"] { background:rgb(16 185 129 / .52); }
+.heatmap-cell[data-level="3"] { background:rgb(16 185 129 / .76); }
+.heatmap-cell[data-level="4"] { background:var(--green-bright); }
+.heatmap-cell[data-future="true"] { opacity:.26; }
+.heatmap-cell[data-today="true"] { outline:1.5px solid var(--accent); outline-offset:1px; }
+.heatmap-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:0.7rem; color:var(--muted); }
+.heatmap-legend { display:inline-flex; align-items:center; gap:3px; }
+.heatmap-legend i { display:inline-block; width:9px; height:9px; border-radius:2px; background:var(--control); }
+.heatmap-legend i[data-level="1"] { background:rgb(16 185 129 / .28); }
+.heatmap-legend i[data-level="2"] { background:rgb(16 185 129 / .52); }
+.heatmap-legend i[data-level="3"] { background:rgb(16 185 129 / .76); }
+.heatmap-legend i[data-level="4"] { background:var(--green-bright); }
+.profile-edit-details { border-radius:14px; background:var(--panel-subtle); border:1px solid var(--line-soft); padding:8px 12px; }
+.profile-edit-details summary { cursor:pointer; font-size:0.8rem; font-weight:600; color:var(--text); min-height:34px; display:flex; align-items:center; justify-content:space-between; list-style:none; }
+.profile-edit-details summary::-webkit-details-marker { display:none; }
+.profile-edit-details[open] summary { margin-bottom:8px; border-bottom:1px solid var(--line-soft); padding-bottom:6px; }
+.profile-drawer-footer { margin-top:auto; padding-top:8px; border-top:1px solid var(--line-soft); display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.profile-settings-btn { display:inline-flex; align-items:center; gap:6px; padding:0 12px; min-height:40px; border-radius:10px; background:var(--control); color:var(--text); font-size:0.82rem; font-weight:600; }
+.profile-settings-btn svg { width:16px; height:16px; }
+.profile-editor-head { display:flex; align-items:center; gap:12px; margin:6px 0 10px; }
+.profile-avatar-lg { width:56px; height:56px; font-size:1.5rem; border-width:2px; }
 .profile-avatar-actions { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
-.profile-presets { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:8px 0 14px; }
-.profile-preset-btn { min-height:42px; min-width:0; padding:0; border-radius:999px; border:2px solid transparent; display:inline-flex; align-items:center; justify-content:center; font-size:1.15rem; background:var(--panel-subtle); }
+.profile-presets { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:8px 0 12px; }
+.profile-preset-btn { min-height:40px; min-width:0; padding:0; border-radius:999px; border:2px solid transparent; display:inline-flex; align-items:center; justify-content:center; font-size:1.15rem; background:var(--panel); }
 .profile-preset-btn[aria-pressed="true"] { border-color:var(--accent); transform:scale(1.06); }
-.profile-fields { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
+.profile-fields { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
 .profile-fields label { display:flex; flex-direction:column; gap:4px; font-size:0.78rem; font-weight:600; color:var(--muted); }
-.profile-fields input { min-height:42px; padding:8px 12px; border-radius:11px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--text); font-size:0.9rem; }
-.profile-career-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
-.profile-career-item { padding:10px 12px; border-radius:12px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
-.profile-career-item span { display:block; font-size:0.72rem; color:var(--muted); }
-.profile-career-item strong { display:block; margin-top:2px; font:700 1.05rem/1.2 var(--digits); color:var(--text); }
-.profile-save-btn { width:100%; min-height:44px; border-radius:12px; background:var(--accent-fill); color:var(--on-accent); font-size:0.9rem; font-weight:700; }
+.profile-fields input { min-height:40px; padding:6px 10px; border-radius:10px; border:1px solid var(--control-border); background:var(--panel); color:var(--text); font-size:0.88rem; }
+.profile-career-sub { display:flex; align-items:center; justify-content:space-between; font-size:0.74rem; color:var(--muted); margin-bottom:8px; }
+.profile-save-btn { width:100%; min-height:42px; border-radius:12px; background:var(--accent-fill); color:var(--on-accent); font-size:0.88rem; font-weight:700; }
+.manual-dialog-fields { display:flex; flex-direction:column; gap:10px; margin:12px 0; }
+.manual-dialog-fields label { display:flex; flex-direction:column; gap:4px; font-size:0.8rem; font-weight:600; color:var(--muted); }
+.manual-dialog-fields input,.manual-dialog-fields textarea,.manual-dialog-fields select { width:100%; min-height:42px; padding:8px 12px; border:1px solid var(--control-border); border-radius:10px; background:var(--panel-subtle); color:var(--text); font:500 0.9rem var(--mono); }
+.manual-dialog-error { margin:0; min-height:20px; color:var(--red-text); font-size:0.78rem; }
 
 @media (max-width:720px) {
-  .profile-trigger { padding:0; width:36px; min-width:36px; min-height:36px; border:0; background:transparent; justify-content:center; }
+  .topbar-right { display:contents; }
+  .pb-celebrate { top:26px; font-size:0.72rem; }
+  .profile-trigger { order:1; padding:0; width:36px; min-width:36px; min-height:36px; border:0; background:transparent; justify-content:center; flex:none; }
+  .mobile-group-btn { order:2; margin-right:auto; }
+  #app[data-view="formulas"] .brand { order:2; margin-right:auto; }
+  .topbar-right .switch { order:3; }
+  .theme-btn { order:4; }
+  .mobile-icon-btn { order:5; }
+  .more-menu-wrap { order:6; }
+  .more-icon-btn { width:38px; min-width:38px; min-height:38px; border:0; border-radius:999px; background:transparent; color:var(--muted); }
   .profile-name-short { display:none; }
   .profile-avatar { width:30px; height:30px; }
+  .profile-career-stats4 { gap:4px; }
   .view-nav { left:12px; right:12px; transform:none; max-width:440px; width:auto; min-width:0; margin:0 auto; padding:4px; border-radius:20px; gap:2px; }
   .nav-button { flex:1; flex-direction:column; min-height:46px; min-width:0; gap:2px; padding:4px 2px; border-radius:15px; font-size:0.68rem; }
   .nav-button svg { width:18px; height:18px; }
   .records-summary-bar { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .records-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
   #app[data-focus="true"] .contest-banner { opacity:0; pointer-events:none; }
+}
+
+@media (max-width:360px) {
+  #app,#app[data-view="timer"] { padding-left:12px; padding-right:12px; }
+  .topbar { gap:2px; }
+  .profile-trigger,.topbar-right .switch,.theme-btn,.mobile-icon-btn,.more-icon-btn { width:32px; min-width:32px; min-height:32px; }
+  .profile-avatar { width:26px; height:26px; }
+  .mobile-group-btn { gap:4px; max-width:none; padding:0 4px 0 2px; font-size:0.92rem; }
+  .mobile-group-btn .brand-symbol { width:18px; height:18px; }
+  .scramble-text { font-size:0.9375rem; }
+  .net-wrap { width:116px; }
+  .core-stat dt { width:40px; font-size:0.68rem; }
+  .core-stat dd { font-size:0.78rem; }
+  .history-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; } }
@@ -1050,7 +1303,7 @@ button:active:not(:disabled) { background:var(--control-active); }
       <button id="navReview" class="nav-button" type="button" aria-pressed="false" aria-controls="reviewView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v17h17M7 15l4-5 4 2 6-7"/></svg>复盘</button>
       <button id="navFormulas" class="nav-button" type="button" aria-pressed="false" aria-controls="formulasView" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9"/></svg>公式</button>
     </nav>
-    <div class="topbar-right"><button id="inspectionToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="15 秒观察" title="15 秒观察"><svg class="switch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M19 5l1.5 1.5"/></svg><span class="switch-label">观察</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button><button id="themeToggle" class="theme-btn" type="button" data-theme="light" aria-label="切换主题，当前：纯净纸白，点击切换为复古暖纸" title="当前主题：纯净纸白（点击切换为复古暖纸）"><svg class="theme-icon theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><svg class="theme-icon theme-icon-warm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"/><path d="M9.5 7h5.5M9.5 11h4"/></svg><svg class="theme-icon theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.7 6.7 0 0 0 11 11Z"/></svg><span id="themeLabel" class="theme-label">纸白</span></button><button id="profileTrigger" class="profile-trigger" type="button" aria-label="个人账号资料"><span id="topbarAvatar" class="profile-avatar" aria-hidden="true">🧊</span><span id="topbarProfileName" class="profile-name-short">魔方手</span></button><button id="mobileSettingsBtn" class="mobile-icon-btn" type="button" aria-label="练习设置与数据备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button><span id="status" class="status" role="status">初始化中…</span></div>
+    <div class="topbar-right"><button id="inspectionToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="15 秒观察" title="15 秒观察"><svg class="switch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M19 5l1.5 1.5"/></svg><span class="switch-label">观察</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button><button id="themeToggle" class="theme-btn" type="button" data-theme="light" aria-label="切换主题，当前：纯净纸白，点击切换为复古暖纸" title="当前主题：纯净纸白（点击切换为复古暖纸）"><svg class="theme-icon theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><svg class="theme-icon theme-icon-warm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"/><path d="M9.5 7h5.5M9.5 11h4"/></svg><svg class="theme-icon theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.7 6.7 0 0 0 11 11Z"/></svg><span id="themeLabel" class="theme-label">纸白</span></button><button id="profileTrigger" class="profile-trigger" type="button" aria-label="个人账号资料"><span id="topbarAvatar" class="profile-avatar" aria-hidden="true">🧊</span><span id="topbarProfileName" class="profile-name-short">魔方手</span></button><button id="mobileSettingsBtn" class="mobile-icon-btn" type="button" aria-label="练习设置与数据备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button><div class="more-menu-wrap"><button id="timerMoreBtn" class="more-icon-btn" type="button" aria-label="更多计时工具" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div id="timerMoreMenu" class="more-menu-popover" role="menu" aria-label="更多操作" hidden><button id="menuPrevScramble" class="more-menu-item" type="button" role="menuitem"><span>上一个打乱</span><span class="more-menu-badge">|◀</span></button><button id="menuNextScramble" class="more-menu-item" type="button" role="menuitem"><span>下一个打乱</span><span class="more-menu-badge">▶|</span></button><button id="menuManualScramble" class="more-menu-item" type="button" role="menuitem"><span>手动输入打乱</span></button><button id="menuAddRecord" class="more-menu-item" type="button" role="menuitem"><span>添加记录</span><span class="more-menu-badge">＋</span></button><div class="more-menu-divider" role="separator"></div><button id="menuBluetoothInfo" class="more-menu-item" type="button" role="menuitem"><span>蓝牙计时器</span><span class="more-menu-badge">敬请期待</span></button><button id="menuOpenSettings" class="more-menu-item" type="button" role="menuitem"><span>设置</span><span class="more-menu-badge">⚙</span></button></div></div><span id="status" class="status" role="status">初始化中…</span></div>
   </header>
   <div id="storageBanner" class="banner" hidden>成绩不会被保存：浏览器存储不可用</div>
   <main>
@@ -1123,6 +1376,7 @@ button:active:not(:disabled) { background:var(--control-active); }
         <dl class="core-stats">
           <div class="core-stat"><dt>Ao5 <span class="average-hint">明细</span></dt><dd><button id="coreAo5Detail" class="average-trigger" type="button" aria-label="查看 Ao5 明细" aria-haspopup="dialog" disabled><span id="coreAo5">—</span></button></dd></div>
           <div class="core-stat"><dt>Ao12 <span class="average-hint">明细</span></dt><dd><button id="coreAo12Detail" class="average-trigger" type="button" aria-label="查看 Ao12 明细" aria-haspopup="dialog" disabled><span id="coreAo12">—</span></button></dd></div>
+          <div class="core-stat"><dt>Ao50</dt><dd id="coreAo50">—</dd></div>
           <div class="core-stat"><dt>Ao100</dt><dd id="coreAo100">—</dd></div>
           <div class="core-stat"><dt>Mean</dt><dd id="coreMean">—</dd></div>
           <div class="core-stat"><dt>PB</dt><dd><button id="corePbDetail" class="average-trigger" type="button" aria-label="查看本组最佳成绩" aria-haspopup="dialog" disabled><span id="corePb">—</span></button></dd></div>
@@ -1215,14 +1469,21 @@ button:active:not(:disabled) { background:var(--control-active); }
       </button>
       <div id="reviewBody" class="review-body" hidden>
         <div class="review-toolbar">
-          <label>范围 <select id="reviewRange" aria-label="复盘范围"><option value="50">最近 50 次</option><option value="100">最近 100 次</option><option value="today">今天</option><option value="7days">最近 7 天</option></select></label>
+          <label>范围 <select id="reviewRange" aria-label="复盘范围"><option value="50">最近 50 次</option><option value="100">最近 100 次</option><option value="today">今天</option><option value="7days">最近 7 天</option><option value="30days">最近 30 天</option><option value="all">全部成绩</option></select></label>
           <div id="reviewScopePills" class="review-scope-pills" role="group" aria-label="复盘范围快捷切换">
             <button class="review-scope-pill" type="button" data-range="50" aria-pressed="true">近 50 次</button>
             <button class="review-scope-pill" type="button" data-range="100" aria-pressed="false">近 100 次</button>
             <button class="review-scope-pill" type="button" data-range="today" aria-pressed="false">今天</button>
             <button class="review-scope-pill" type="button" data-range="7days" aria-pressed="false">近 7 天</button>
+            <button class="review-scope-pill" type="button" data-range="30days" aria-pressed="false">近 30 天</button>
+            <button class="review-scope-pill" type="button" data-range="all" aria-pressed="false">全部</button>
           </div>
-          <div class="review-legend" aria-hidden="true"><span><i></i>单次</span><span><i class="ao5-key"></i>Ao5</span></div>
+          <div class="review-legend">
+            <span><i aria-hidden="true"></i>单次</span>
+            <span><i class="ao5-key" aria-hidden="true"></i>Ao5</span>
+            <button id="reviewToggleAo12" class="review-overlay-toggle" type="button" aria-pressed="false"><i class="ao12-key" aria-hidden="true"></i>Ao12</button>
+            <button id="reviewToggleTarget" class="review-overlay-toggle" type="button" aria-pressed="false"><i class="target-key" aria-hidden="true"></i>目标线</button>
+          </div>
         </div>
         <p id="reviewSummary" class="review-summary"></p>
         <button id="reviewHistory" class="text-btn review-history" type="button" hidden>查看这段时间的成绩 →</button>
@@ -1250,6 +1511,45 @@ button:active:not(:disabled) { background:var(--control-active); }
         </div>
       </div>
     </section>
+
+    <div id="reviewDeepGrid" class="review-deep" hidden>
+      <section id="reviewDistributionCard" class="review-card" aria-label="成绩分布与 Sub-X 目标">
+        <div class="review-card-head">
+          <h3>成绩分布 &amp; Sub-X 目标</h3>
+          <div id="reviewTargetBar" class="review-target-bar" role="group" aria-label="Sub-X 目标秒数">
+            <button class="review-target-chip" type="button" data-target-sec="auto" aria-pressed="true">自动</button>
+            <button class="review-target-chip" type="button" data-target-sec="10" aria-pressed="false">10s</button>
+            <button class="review-target-chip" type="button" data-target-sec="12" aria-pressed="false">12s</button>
+            <button class="review-target-chip" type="button" data-target-sec="15" aria-pressed="false">15s</button>
+            <button class="review-target-chip" type="button" data-target-sec="20" aria-pressed="false">20s</button>
+            <button class="review-target-chip" type="button" data-target-sec="30" aria-pressed="false">30s</button>
+            <input id="reviewTargetInput" class="review-target-input" type="number" min="1" max="600" step="1" aria-label="自定义目标秒数" placeholder="自定义">
+          </div>
+        </div>
+        <div class="review-target-progress">
+          <div class="review-target-meta"><span id="reviewTargetLabel">目标 Sub-15s</span><strong id="reviewTargetRate">—</strong></div>
+          <div class="review-progress-track"><div id="reviewTargetFill" class="review-progress-fill"></div></div>
+        </div>
+        <div id="reviewHistogram" class="review-histogram"></div>
+      </section>
+      <section id="reviewInsightsCard" class="review-card" aria-label="稳定性与复盘洞察">
+        <div class="review-card-head"><h3>稳定性与复盘洞察</h3></div>
+        <div class="review-diag-grid">
+          <div class="review-diag-item"><span>中位数</span><strong id="reviewMedian">—</strong></div>
+          <div class="review-diag-item"><span>成绩波动 (σ)</span><strong id="reviewStddev">—</strong></div>
+          <div class="review-diag-item"><span>极差</span><strong id="reviewSpread">—</strong></div>
+          <div class="review-diag-item"><span>无失误连击</span><strong id="reviewStreak">—</strong></div>
+          <div class="review-diag-item"><span>PB 突破</span><strong id="reviewPbBreaks">—</strong></div>
+          <div class="review-diag-item"><span>干净完成率</span><strong id="reviewCleanRate">—</strong></div>
+        </div>
+        <ul id="reviewInsightsList" class="review-insights-list"></ul>
+        <div id="reviewTagStats" class="review-tag-stats" hidden></div>
+        <div class="heatmap-card">
+          <div class="heatmap-head"><span>近 16 周练习日历</span><span id="reviewHeatmapInfo">点击方格查看当日次数</span></div>
+          <div id="reviewHeatmap" class="heatmap-grid" role="group" aria-label="本组近 16 周 7 行练习日历"></div>
+        </div>
+      </section>
+    </div>
 
 
 
@@ -1303,7 +1603,14 @@ button:active:not(:disabled) { background:var(--control-active); }
           <h2 id="formulaLibraryTitle" tabindex="-1"></h2>
           <p id="formulaLibraryDescription"></p>
         </header>
+        <div class="formula-filters">
+          <input id="formulaSearch" type="search" aria-label="搜索公式" placeholder="搜索编号、名称或分组" autocomplete="off">
+          <select id="formulaGroup" aria-label="公式分组"></select>
+        </div>
+        <p id="formulaCount" class="formula-count" role="status"></p>
         <div id="formulaCases" class="formula-cases"></div>
+        <p id="formulaNoMatches" class="formula-empty" hidden>没有匹配的公式。可以换个关键词或分组。</p>
+        <button id="formulaMore" class="small-btn formula-more" type="button" hidden>再显示 24 条</button>
       </div>
       <div id="formulaDetail" hidden>
         <button id="formulaBack" class="text-btn formula-back-button" type="button">← 返回公式库</button>
@@ -1311,12 +1618,38 @@ button:active:not(:disabled) { background:var(--control-active); }
           <h2 id="formulaTitle" tabindex="-1"></h2>
           <p id="formulaDescription" class="formula-case-description"></p>
         </header>
+        <section id="formulaCrossBar" class="formula-cross-bar" aria-label="Cross 一键求解设置" hidden>
+          <div class="cross-input-row">
+            <input id="crossScrambleInput" type="text" aria-label="三阶打乱公式" placeholder="输入或粘贴三阶打乱，如 R U' F2 D L'..." autocomplete="off">
+            <div class="cross-input-actions">
+              <button id="crossSolveBtn" class="small-btn cross-solve-btn" type="button">一键补全</button>
+              <button id="crossUseCurrentBtn" class="small-btn" type="button">导入当前打乱</button>
+              <button id="crossRandomBtn" class="small-btn" type="button">随机打乱</button>
+            </div>
+          </div>
+          <p id="crossStatus" class="cross-status" role="status"></p>
+          <div id="crossColorBar" class="cross-color-bar" role="group" aria-label="选择 Cross 底色"></div>
+          <div class="cross-solutions-row">
+            <div id="crossSolutions" class="cross-solutions-row" role="group" aria-label="最优 Cross 解法候选"></div>
+            <button id="crossCopyBtn" class="small-btn" type="button">复制解法</button>
+          </div>
+        </section>
         <div class="formula-workspace">
           <div class="formula-stage">
             <div id="formulaOrbit" class="formula-orbit" tabindex="0" role="group" aria-label="3D 魔方视角" aria-describedby="formulaOrbitHelp"></div>
             <div class="formula-stage-caption">
-              <span id="formulaOrbitHelp">顶黄 · 前绿<br>拖动或按方向键查看</span>
-              <button id="formulaCameraReset" class="text-btn" type="button">复位视角</button>
+              <span id="formulaOrbitHelp">起始朝向 · 顶黄 / 前绿<br>拖动或按方向键查看</span>
+              <div class="formula-stage-tools">
+                <select id="formulaSkinSelect" class="formula-skin-select" aria-label="3D 魔方皮肤">
+                  <option value="classic">经典黑底</option>
+                  <option value="stickerless">炫彩无贴纸</option>
+                  <option value="white">纯净白底</option>
+                  <option value="carbon">极客碳纤</option>
+                  <option value="pastel">马卡龙粉彩</option>
+                  <option value="contrast">高对比色觉</option>
+                </select>
+                <button id="formulaCameraReset" class="text-btn" type="button">复位视角</button>
+              </div>
             </div>
           </div>
           <div class="formula-panel">
@@ -1394,6 +1727,17 @@ button:active:not(:disabled) { background:var(--control-active); }
           <button id="showNetToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="主屏显示魔方展开图"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
       </section>
+      <section class="settings-group" aria-label="3D 魔方皮肤">
+        <h4 class="settings-group-title">3D 魔方皮肤</h4>
+        <div id="cubeSkinPickerGroup" class="cube-skin-cards" role="group" aria-label="选择 3D 魔方皮肤">
+          <button class="cube-skin-card" type="button" data-cube-skin-pick="classic" aria-pressed="true"><span class="cube-skin-preview" style="--skin-body:#1d222b;" aria-hidden="true"><i style="background:#f8d746"></i><i style="background:#33c083"></i><i style="background:#ed5149"></i><i style="background:#4083ed"></i></span><span>经典黑底</span></button>
+          <button class="cube-skin-card" type="button" data-cube-skin-pick="stickerless" aria-pressed="false"><span class="cube-skin-preview" style="--skin-body:#262c38;padding:1.5px;gap:1px;" aria-hidden="true"><i style="background:#fde047"></i><i style="background:#22c55e"></i><i style="background:#ef4444"></i><i style="background:#3b82f6"></i></span><span>炫彩无贴纸</span></button>
+          <button class="cube-skin-card" type="button" data-cube-skin-pick="white" aria-pressed="false"><span class="cube-skin-preview" style="--skin-body:#f1f3f6;" aria-hidden="true"><i style="background:#f5c518"></i><i style="background:#16a34a"></i><i style="background:#dc2626"></i><i style="background:#2563eb"></i></span><span>纯净白底</span></button>
+          <button class="cube-skin-card" type="button" data-cube-skin-pick="carbon" aria-pressed="false"><span class="cube-skin-preview" style="--skin-body:#1f2430;" aria-hidden="true"><i style="background:#facc15"></i><i style="background:#10b981"></i><i style="background:#f43f5e"></i><i style="background:#38bdf8"></i></span><span>极客碳纤</span></button>
+          <button class="cube-skin-card" type="button" data-cube-skin-pick="pastel" aria-pressed="false"><span class="cube-skin-preview" style="--skin-body:#f4efe6;" aria-hidden="true"><i style="background:#fde68a"></i><i style="background:#6ee7b7"></i><i style="background:#fda4af"></i><i style="background:#93c5fd"></i></span><span>马卡龙粉彩</span></button>
+          <button class="cube-skin-card" type="button" data-cube-skin-pick="contrast" aria-pressed="false"><span class="cube-skin-preview" style="--skin-body:#0f1117;" aria-hidden="true"><i style="background:#ffe600"></i><i style="background:#00d084"></i><i style="background:#d90429"></i><i style="background:#0057ff"></i></span><span>高对比色觉</span></button>
+        </div>
+      </section>
       <section class="practice-tools" aria-label="观察提示音设置">
         <button id="soundToggle" class="switch" type="button" role="switch" aria-checked="false" aria-describedby="soundFeedback"><span class="switch-label">观察提示音</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         <button id="soundPreview" class="small-btn" type="button" aria-describedby="soundFeedback">试听</button>
@@ -1435,43 +1779,82 @@ button:active:not(:disabled) { background:var(--control-active); }
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
 <dialog id="profileDialog" class="record-dialog profile-dialog" aria-labelledby="profileDialogTitle">
-  <div class="record-heading"><h2 id="profileDialogTitle">我的魔方名片</h2><button id="profileClose" class="small-btn" type="button" autofocus>关闭</button></div>
-  <div class="profile-editor-head">
-    <span id="profilePreviewAvatar" class="profile-avatar profile-avatar-lg" aria-hidden="true">🧊</span>
-    <div class="profile-avatar-actions">
-      <button id="profileUploadBtn" class="small-btn" type="button">从相册选择头像</button>
-      <input id="profileAvatarFile" type="file" accept="image/*" hidden>
-      <span class="setting-desc">离线保存于本机，也可随 JSON 备份迁移</span>
+  <div class="record-heading"><h2 id="profileDialogTitle">我的魔方档案</h2><button id="profileClose" class="small-btn" type="button" autofocus>关闭</button></div>
+  <div class="profile-drawer-head">
+    <span id="profilePreviewAvatar" class="profile-avatar profile-avatar-square" aria-hidden="true">🧊</span>
+    <div class="profile-head-meta">
+      <div id="profileHeadName" class="profile-head-name">魔方手</div>
+      <div id="profileHeadBio" class="profile-head-bio">点击下方可自定义昵称与目标</div>
     </div>
   </div>
-  <div class="label">快捷预设头像</div>
-  <div id="profilePresets" class="profile-presets" role="group" aria-label="选择预设头像">
-    <button class="profile-preset-btn" type="button" data-avatar="🧊" aria-pressed="true">🧊</button>
-    <button class="profile-preset-btn" type="button" data-avatar="⚡" aria-pressed="false">⚡</button>
-    <button class="profile-preset-btn" type="button" data-avatar="🚀" aria-pressed="false">🚀</button>
-    <button class="profile-preset-btn" type="button" data-avatar="🌟" aria-pressed="false">🌟</button>
-    <button class="profile-preset-btn" type="button" data-avatar="🦊" aria-pressed="false">🦊</button>
-    <button class="profile-preset-btn" type="button" data-avatar="🏆" aria-pressed="false">🏆</button>
+  <div class="profile-career-stats4">
+    <div class="profile-stat4-item"><strong id="profileTotalSolves">0</strong><span>复原次数</span><small>SOLVES</small></div>
+    <div class="profile-stat4-item"><strong id="profileTotalHours">0.0h</strong><span>使用时长</span><small>HOURS</small></div>
+    <div class="profile-stat4-item"><strong id="profileTotalDays">0</strong><span>使用天数</span><small>DAYS</small></div>
+    <div class="profile-stat4-item"><strong id="profileStreakDays">0</strong><span>连续练习</span><small>STREAK</small></div>
   </div>
-  <form id="profileForm">
-    <div class="profile-fields">
-      <label>昵称（1–20 字）<input id="profileNameInput" type="text" maxlength="20" placeholder="例如：星际魔方手" autocomplete="off"></label>
-      <label>个人目标 / 签名（可选）<input id="profileBioInput" type="text" maxlength="40" placeholder="例如：今年冲进 Sub-10！" autocomplete="off"></label>
+  <div class="heatmap-card">
+    <div class="heatmap-head"><span>7 行练习日历 · 近 16 周</span><div class="heatmap-legend" aria-hidden="true">少 <i></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> 多</div></div>
+    <div id="profileHeatmap" class="heatmap-grid" role="group" aria-label="7 行练习方格日历"></div>
+    <div class="heatmap-foot"><span id="profileHeatmapInfo">点击任意方格查看每日复原数</span></div>
+  </div>
+  <details id="profileEditDetails" class="profile-edit-details" open>
+    <summary><span>编辑昵称、头像与目标</span><span class="label">▾</span></summary>
+    <div class="profile-editor-head">
+      <div class="profile-avatar-actions">
+        <button id="profileUploadBtn" class="small-btn" type="button">从相册选择头像</button>
+        <input id="profileAvatarFile" type="file" accept="image/*" hidden>
+        <span class="setting-desc">离线保存于本机，也可随 JSON 备份迁移</span>
+      </div>
     </div>
-    <div class="profile-career-grid">
-      <div class="profile-career-item"><span>全项目总复原</span><strong id="profileTotalSolves">0</strong></div>
-      <div class="profile-career-item"><span>历史最快单次</span><strong id="profileBestSingle">—</strong></div>
-      <div class="profile-career-item"><span>完赛场次</span><strong id="profileTotalContests">0</strong></div>
-      <div class="profile-career-item"><span>连续日赛打卡</span><strong id="profileStreakDays">0 天</strong></div>
+    <div class="label">快捷预设头像</div>
+    <div id="profilePresets" class="profile-presets" role="group" aria-label="选择预设头像">
+      <button class="profile-preset-btn" type="button" data-avatar="🧊" aria-pressed="true">🧊</button>
+      <button class="profile-preset-btn" type="button" data-avatar="⚡" aria-pressed="false">⚡</button>
+      <button class="profile-preset-btn" type="button" data-avatar="🚀" aria-pressed="false">🚀</button>
+      <button class="profile-preset-btn" type="button" data-avatar="🌟" aria-pressed="false">🌟</button>
+      <button class="profile-preset-btn" type="button" data-avatar="🦊" aria-pressed="false">🦊</button>
+      <button class="profile-preset-btn" type="button" data-avatar="🏆" aria-pressed="false">🏆</button>
     </div>
-    <button id="profileSaveBtn" class="profile-save-btn" type="submit">保存个人资料</button>
-  </form>
+    <form id="profileForm">
+      <div class="profile-fields">
+        <label>昵称（1–20 字）<input id="profileNameInput" type="text" maxlength="20" placeholder="例如：星际魔方手" autocomplete="off"></label>
+        <label>个人目标 / 签名（可选）<input id="profileBioInput" type="text" maxlength="40" placeholder="例如：今年冲进 Sub-10！" autocomplete="off"></label>
+      </div>
+      <div class="profile-career-sub"><span>最快单次 <strong id="profileBestSingle">—</strong></span><span>赛事完赛 <strong id="profileTotalContests">0</strong> 场</span></div>
+      <button id="profileSaveBtn" class="profile-save-btn" type="submit">保存个人资料</button>
+    </form>
+  </details>
+  <div class="profile-drawer-footer">
+    <button id="profileOpenSettingsBtn" class="profile-settings-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>设置</button>
+    <span class="setting-desc">本地离线存档</span>
+  </div>
 </dialog>
 
 <dialog id="netPreviewDialog" class="record-dialog net-preview-dialog" aria-labelledby="netPreviewTitle">
   <div class="record-heading"><h2 id="netPreviewTitle">魔方打乱展开图</h2><button id="netPreviewClose" class="small-btn" type="button" autofocus>关闭</button></div>
-  <div class="net-preview-stage"><div id="netPreviewCanvas" class="net" aria-hidden="true"></div></div>
-  <p class="net-preview-orient">标准朝向：白顶（U）· 绿前（F）</p>
+  <div id="netPreviewToolbar" class="net-preview-toolbar" hidden>
+    <div id="netPreviewModeGroup" class="seg-group" role="group" aria-label="预览模式">
+      <button class="seg-btn" type="button" data-preview-mode="2d" aria-pressed="true">2D 展开图</button>
+      <button class="seg-btn" type="button" data-preview-mode="3d" aria-pressed="false">3D 立体</button>
+    </div>
+    <div id="netPreview3dControls" class="net-preview-3d-controls" hidden>
+      <select id="netPreviewSkinSelect" class="net-preview-skin-select" aria-label="3D 魔方皮肤">
+        <option value="classic">经典黑底</option>
+        <option value="stickerless">炫彩无贴纸</option>
+        <option value="white">纯净白底</option>
+        <option value="carbon">极客碳纤</option>
+        <option value="pastel">马卡龙粉彩</option>
+        <option value="contrast">高对比色觉</option>
+      </select>
+      <button id="netPreviewResetCam" class="text-btn" type="button">复位视角</button>
+    </div>
+  </div>
+  <div class="net-preview-stage">
+    <div id="netPreviewCanvas" class="net" aria-hidden="true"></div>
+    <div id="netPreview3dHost" class="formula-orbit net-preview-orbit" tabindex="0" role="group" aria-label="3D 打乱状态预览" hidden></div>
+  </div>
+  <p id="netPreviewOrient" class="net-preview-orient">标准朝向：白顶（U）· 绿前（F）</p>
   <p id="netPreviewScramble" class="net-preview-scramble"></p>
 </dialog>
 
@@ -1482,6 +1865,33 @@ button:active:not(:disabled) { background:var(--control-active); }
   <dl class="record-meta"><dt>原始用时</dt><dd id="recordRaw"></dd><dt>记录时间</dt><dd id="recordDate"></dd><dt>截至该次 Ao5</dt><dd><button id="recordAo5Detail" class="metric-link" type="button" aria-label="查看截至该次 Ao5 明细" disabled><span id="recordAo5"></span></button></dd></dl>
   <div class="label">该次打乱</div><p id="recordScramble" class="record-scramble"></p>
   <div class="record-scramble-actions"><button id="recordCopyScramble" class="small-btn" type="button">复制打乱</button><button id="recordReplayScramble" class="small-btn detail-replay" type="button">用这条打乱再测一次</button></div>
+  <section id="recordCrossSection" class="record-cross-box" aria-label="Cross 解法复盘" hidden>
+    <div class="record-cross-head">
+      <span class="label">三阶 Cross 解法复盘</span>
+      <div class="record-cross-actions">
+        <button id="recordSolveCross" class="small-btn" type="button">一键分析 Cross 解法</button>
+        <button id="recordOpenCross3D" class="small-btn detail-replay" type="button" hidden>在 3D 魔方中演示</button>
+      </div>
+    </div>
+    <div id="recordCrossResult" class="record-cross-result" hidden></div>
+  </section>
+  <section class="record-review-box" aria-label="复盘标签与笔记">
+    <div class="label">复盘标签 · 点选即保存</div>
+    <div id="recordReviewTags" class="record-review-tags" role="group" aria-label="复盘标签">
+      <button class="record-tag-btn" type="button" data-review-tag="Cross 顺畅" aria-pressed="false">Cross 顺畅</button>
+      <button class="record-tag-btn" type="button" data-review-tag="Cross 卡顿" aria-pressed="false">Cross 卡顿</button>
+      <button class="record-tag-btn" type="button" data-review-tag="F2L 流畅" aria-pressed="false">F2L 流畅</button>
+      <button class="record-tag-btn" type="button" data-review-tag="F2L 卡顿" aria-pressed="false">F2L 卡顿</button>
+      <button class="record-tag-btn" type="button" data-review-tag="OLL 迟疑" aria-pressed="false">OLL 迟疑</button>
+      <button class="record-tag-btn" type="button" data-review-tag="PLL 翻车" aria-pressed="false">PLL 翻车</button>
+      <button class="record-tag-btn" type="button" data-review-tag="观察失误" aria-pressed="false">观察失误</button>
+      <button class="record-tag-btn" type="button" data-review-tag="跳步幸运" aria-pressed="false">跳步幸运</button>
+    </div>
+    <div class="record-note-row">
+      <input id="recordNoteInput" type="text" maxlength="200" aria-label="复盘笔记" placeholder="记录这把的思路或卡点（最多 200 字）" autocomplete="off">
+      <button id="recordNoteSave" class="small-btn" type="button">保存笔记</button>
+    </div>
+  </section>
   <div class="label" id="penaltyLabel">罚时 · 点选后立即保存</div>
   <div class="record-penalties" role="group" aria-labelledby="penaltyLabel"><button id="recordOk" class="action-btn" type="button" aria-pressed="false">正常</button><button id="recordPlus" class="action-btn" type="button" aria-pressed="false">+2</button><button id="recordDnf" class="action-btn dnf" type="button" aria-pressed="false">DNF</button></div>
   <button id="recordDelete" class="text-btn record-delete" type="button">删除这条成绩</button>
@@ -1505,6 +1915,39 @@ button:active:not(:disabled) { background:var(--control-active); }
   <p id="groupDeleteTip" class="group-delete-tip">删除后将自动切回默认训练组，且无法通过「撤销删除」恢复该组内的成绩。</p>
   <p id="groupDeleteFeedback" class="record-feedback" role="status" aria-live="polite"></p>
   <div class="group-delete-actions"><button id="groupDeleteExport" class="small-btn" type="button">先导出备份</button><button id="groupDeleteConfirm" class="action-btn danger-confirm" type="button">确认删除</button></div>
+</dialog>
+
+<dialog id="manualScrambleDialog" class="record-dialog" aria-labelledby="manualScrambleTitle">
+  <div class="record-heading"><h2 id="manualScrambleTitle">手动输入打乱</h2><button id="manualScrambleClose" class="small-btn" type="button" autofocus>取消</button></div>
+  <form id="manualScrambleForm">
+    <div class="manual-dialog-fields">
+      <label>打乱公式（支持空格分隔，如 R U R' U'）
+        <textarea id="manualScrambleInput" rows="3" maxlength="400" placeholder="请输入打乱公式" required></textarea>
+      </label>
+      <p id="manualScrambleError" class="manual-dialog-error" role="alert"></p>
+    </div>
+    <button id="manualScrambleApply" class="profile-save-btn" type="submit">载入打乱</button>
+  </form>
+</dialog>
+
+<dialog id="manualRecordDialog" class="record-dialog" aria-labelledby="manualRecordTitle">
+  <div class="record-heading"><h2 id="manualRecordTitle">添加单次记录</h2><button id="manualRecordClose" class="small-btn" type="button" autofocus>取消</button></div>
+  <form id="manualRecordForm">
+    <div class="manual-dialog-fields">
+      <label>成绩用时（秒，如 12.345 或 1:05.20）
+        <input id="manualRecordTime" type="text" placeholder="12.345" autocomplete="off" required>
+      </label>
+      <label>判罚状态
+        <select id="manualRecordPenalty">
+          <option value="ok">正常</option>
+          <option value="+2">+2 罚时</option>
+          <option value="dnf">DNF</option>
+        </select>
+      </label>
+      <p id="manualRecordError" class="manual-dialog-error" role="alert"></p>
+    </div>
+    <button id="manualRecordSave" class="profile-save-btn" type="submit">保存到当前训练</button>
+  </form>
 </dialog>
 
 <!--

@@ -86,7 +86,7 @@ function harness(options = {}) {
     requestAnimationFrame(callback){const id=sequence++;rafs.set(id,callback);return id;},cancelAnimationFrame(id){rafs.delete(id);},
     Blob:class{constructor(parts,settings){this.parts=parts;this.type=settings&&settings.type;}},URL:{createObjectURL(blob){const url='blob:test-app-regression-'+(++urlSequence);blobUrls.set(url,blob);return url;},revokeObjectURL(url){blobUrls.delete(url);}},Date:HarnessDate,Math,JSON,String,Array,Object,Number,Map,Set,Infinity,isFinite};
   vm.createContext(context);
-  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','challenge.js','formulas.js','app.js']) {
+  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','challenge.js','formula-catalog.js','formula-moves.js','cross-solver.js','formulas.js','app.js']) {
     const file=path.join(__dirname,'../src',name);
     if(name==='store.js'&&!fs.existsSync(file))continue;
     if(name==='app.js'&&options.audioFactory)window.StarCubeAudio={create:options.audioFactory};
@@ -2113,6 +2113,101 @@ test('PB celebration banner, dedicated records menu, local profile card, and dai
   h.advance(11200);
   h.key('keydown');h.key('keyup');
   assert.match(h.text('contestBannerText'),/日赛 · 第 2 \/ 5 把/);
+});
+
+test('3D cube skin persistence, coreAo50, extended review analytics/overlays, Cross solve & notes, profile heatmap and more-menu tools',()=>{
+  // 1. 皮肤读取恢复与非法回退
+  const customEntries=new Map([['starcube.settings.v1',JSON.stringify({inspection:false,cubeSkin:'carbon'})]]);
+  const hSkin=harness({storageEntries:customEntries});
+  assert.equal(hSkin.document.documentElement.dataset.cubeSkin,'carbon');
+  const badSkin=harness({storageEntries:new Map([['starcube.settings.v1',JSON.stringify({cubeSkin:'unknown-skin'})]])});
+  assert.equal(badSkin.document.documentElement.dataset.cubeSkin,'classic');
+
+  // 2. coreAo50、新复盘范围、Ao12/目标线叠加、直方图/洞察/热力日历渲染与折叠清理
+  const now=new Date(2026,10,21,15,0,0);
+  const rows=Array.from({length:55},(_,i)=>({
+    id:i+1,
+    ms:12000+(i%7)*600,
+    penalty:i===5?'+2':'ok',
+    scramble:"R U F2 D L' B2",
+    at:new Date(now.getTime()-(55-i)*3600000).toISOString(),
+    tags:i%3===0?['Cross 顺畅']:undefined
+  }));
+  const h=harness({width:1280,now,inspection:false,records:rows});
+  assert.equal(h.text('coreAo50'),h.text('ao50'));
+  assert.notEqual(h.text('coreAo50'),'—');
+
+  h.click('navReview');
+  const range=h.document.getElementById('reviewRange');
+  range.value='30days';range.dispatch('change');
+  assert.match(h.text('reviewSummary'),/最近 30 天/);
+  range.value='all';range.dispatch('change');
+  assert.match(h.text('reviewSummary'),/全部 · 共 55 次/);
+  assert.equal(h.document.getElementById('reviewDeepGrid').hidden,false);
+  assert.ok(h.document.getElementById('reviewHistogram').children.length>=1);
+  assert.ok(h.document.getElementById('reviewInsightsList').children.length>=2);
+  assert.equal(h.document.getElementById('reviewHeatmap').children.length,16*7);
+
+  h.click('reviewToggleAo12');
+  h.click('reviewToggleTarget');
+  const chart=h.document.getElementById('reviewChart');
+  assert.ok(chart.children.some(n=>n.getAttribute('data-series')==='ao12'));
+  assert.ok(chart.children.some(n=>n.getAttribute('data-series')==='target'));
+
+  h.click('reviewToggle');
+  assert.equal(chart.children.length,0);
+  assert.equal(h.document.getElementById('reviewHistogram').children.length,0);
+  assert.equal(h.document.getElementById('reviewHeatmap').children.length,0);
+  assert.equal(h.document.getElementById('reviewDeepGrid').hidden,true);
+  h.click('reviewToggle');
+
+  // 3. 单次详情：一键 Cross 解法分析与复盘笔记保存
+  h.click('reviewInspect');
+  assert.equal(h.document.getElementById('recordDialog').open,true);
+  assert.equal(h.document.getElementById('recordCrossSection').hidden,false);
+  h.click('recordSolveCross');
+  assert.equal(h.document.getElementById('recordCrossResult').hidden,false);
+  assert.match(h.text('recordCrossResult'),/十字（\d+ 步最优/);
+  h.document.getElementById('recordNoteInput').value='前两层很顺，留意观察';
+  h.click('recordNoteSave');
+  assert.equal(h.readRecords().at(-1).note,'前两层很顺，留意观察');
+  h.click('recordClose');
+
+  // 4. 账号左侧抽屉 4 项生涯指标与 7 行 16 周热力日历
+  h.click('profileTrigger');
+  assert.equal(h.document.getElementById('profileDialog').open,true);
+  assert.equal(h.text('profileTotalSolves'),'55');
+  assert.notEqual(h.text('profileTotalHours'),'0.0h');
+  assert.ok(Number(h.text('profileTotalDays'))>=1);
+  assert.ok(Number(h.text('profileStreakDays'))>=1);
+  assert.equal(h.document.getElementById('profileHeatmap').children.length,16*7);
+  h.click('profileClose');
+
+  // 5. 「更多」菜单：上/下一条打乱历史回退 + 手动添加记录
+  h.click('navTimer');
+  const firstScr=h.text('scrambleText');
+  h.click('newScramble');
+  h.respond(h.requests().at(-1),ALGORITHMS[1]);
+  assert.equal(h.text('scrambleText'),ALGORITHMS[1]);
+  h.click('menuPrevScramble');
+  assert.equal(h.text('scrambleText'),firstScr);
+  h.click('menuAddRecord');
+  assert.equal(h.document.getElementById('manualRecordDialog').open,true);
+  h.document.getElementById('manualRecordTime').value='11.250';
+  h.document.getElementById('manualRecordForm').dispatch('submit');
+  assert.equal(h.document.getElementById('manualRecordDialog').open,false);
+  assert.equal(h.readRecords().length,56);
+  assert.equal(h.readRecords().at(-1).ms,11250);
+
+  // 6. 安卓桥接契约：隐藏公式入口与 3D 跳转按钮，但弹窗 Cross 文本解法可用
+  const android=harness({nativeBridge:{getVersion:()=>'2.1.0'},records:[{id:1,ms:12000,penalty:'ok',scramble:"R U F2",at:now.toISOString()}]});
+  assert.equal(android.nodes.get('navFormulas').hidden,true);
+  android.click('navReview');
+  android.click('reviewInspect');
+  assert.equal(android.document.getElementById('recordCrossSection').hidden,false);
+  assert.equal(android.document.getElementById('recordOpenCross3D').hidden,true);
+  android.click('recordSolveCross');
+  assert.equal(android.document.getElementById('recordCrossResult').hidden,false);
 });
 
 Promise.all(pendingTests).then(()=>{

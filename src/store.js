@@ -45,6 +45,37 @@
   }
   function recoveredGroup(id) { return { id: id, origin: 'recovered-' + hash(id), name: '恢复的训练 · ' + id.slice(0, 12) }; }
 
+  function normalizeTags(tags) {
+    if (tags === undefined || tags === null) return undefined;
+    if (!Array.isArray(tags)) throw error('复盘标签格式无效', 'INVALID_RECORD');
+    var seen = new Set();
+    var out = [];
+    for (var i = 0; i < tags.length; i++) {
+      if (typeof tags[i] !== 'string') throw error('复盘标签必须是文本', 'INVALID_RECORD');
+      if (/[\u0000-\u001f\u007f]/.test(tags[i])) throw error('复盘标签不能包含控制字符', 'INVALID_RECORD');
+      var trimmed = tags[i].trim();
+      if (!trimmed) continue;
+      if (trimmed.length > 20) throw error('单个复盘标签不能超过 20 个字符', 'INVALID_RECORD');
+      if (!seen.has(trimmed)) {
+        seen.add(trimmed);
+        out.push(trimmed);
+        if (out.length > 8) throw error('单次成绩最多保留 8 个复盘标签', 'INVALID_RECORD');
+      }
+    }
+    return out.length ? out : undefined;
+  }
+
+  function normalizeNote(note) {
+    if (note === undefined || note === null) return undefined;
+    if (typeof note !== 'string') throw error('复盘笔记必须是文本', 'INVALID_RECORD');
+    if (/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/.test(note)) {
+      throw error('复盘笔记不能包含控制字符', 'INVALID_RECORD');
+    }
+    var trimmed = note.replace(/\r\n?/g, '\n').trim();
+    if (trimmed.length > 200) throw error('复盘笔记最多 200 个字符', 'INVALID_RECORD');
+    return trimmed ? trimmed : undefined;
+  }
+
   function validateRecord(record, options) {
     options = options || {};
     if (!record || typeof record !== 'object' || Array.isArray(record)) throw error('成绩必须是对象', 'INVALID_RECORD');
@@ -66,9 +97,13 @@
     if (record.uid !== undefined && !validUid(record.uid)) throw error('成绩 uid 无效', 'INVALID_RECORD');
     if (options.allowMissingUid === false && !validUid(record.uid)) throw error('成绩缺少 uid', 'INVALID_RECORD');
     if (record.groupId !== undefined && !validUid(record.groupId)) throw error('成绩分组 ID 无效', 'INVALID_RECORD');
+    var cleanTags = normalizeTags(record.tags);
+    var cleanNote = normalizeNote(record.note);
     var normalized = { id: record.id, ms: record.ms, penalty: record.penalty, scramble: record.scramble, at: date.toISOString() };
     normalized.groupId = record.groupId === undefined ? DEFAULT_GROUP : record.groupId;
     if (record.uid !== undefined) normalized.uid = record.uid;
+    if (cleanTags !== undefined) normalized.tags = cleanTags;
+    if (cleanNote !== undefined) normalized.note = cleanNote;
     return normalized;
   }
 
@@ -94,6 +129,10 @@
       [record.ms, record.penalty, record.scramble, record.at];
     // Keep default-group fingerprints byte-compatible with v2 migration IDs.
     if (record.groupId && record.groupId !== DEFAULT_GROUP) fields.push(record.groupId);
+    if ((record.tags && record.tags.length) || record.note) {
+      fields.push(record.tags || []);
+      fields.push(record.note || '');
+    }
     return JSON.stringify(fields);
   }
 
