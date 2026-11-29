@@ -153,6 +153,8 @@ test('prepare-web.cjs builds offline Android index.html with inline native bridg
   assert.match(html, /align-items:stretch/);
   assert.match(html, /\.review-diag-item/);
   assert.match(html, /\.records-toolbar/);
+  assert.match(html, /\.formula-controls\s*\{[\s\S]*order:8/);
+  assert.match(html, /position:sticky;\s*bottom:calc\(74px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(html, /<script data-starcube-native="android">/);
   assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:src|href)\s*=\s*["']https?:\/\//i);
 

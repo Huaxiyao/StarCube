@@ -8,6 +8,7 @@
   var RESTORED_PREFIX = PREFIX + 'restored.';
   var BACKUP_PREFIX = PREFIX + 'backup.';
   var GROUP_PREFIX = 'starcube.groups.v1.item.';
+  var FORMULA_STUDY_KEY = 'starcube.formula-study.v1';
   var DEFAULT_GROUP = 'default';
   var MAX_SAFE = 9007199254740991;
   var serial = 0;
@@ -146,10 +147,97 @@
     return 'local-' + Date.now().toString(36) + '-' + serial.toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
   }
 
+  function validStudyId(id) {
+    return typeof id === 'string' && /^[A-Z0-9]+:[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$/.test(id);
+  }
+
+  function validateStudyEntry(entry) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw error('公式学习记录格式无效', 'INVALID_FORMULA_STUDY');
+    var clean = {};
+    for (var field of Object.keys(entry)) {
+      var value = entry[field];
+      if (field === 'favorite' && typeof value === 'boolean') clean.favorite = value;
+      else if (field === 'status' && ['unlearned', 'practicing', 'mastered'].includes(value)) clean.status = value;
+      else if (field === 'custom' && value === null) clean.custom = null;
+      else if (field === 'custom' && value && typeof value.active === 'boolean') {
+        var moves = root.StarCubeFormulaMoves || (typeof module !== 'undefined' && module.exports && require('./formula-moves.js'));
+        try {
+          clean.custom = Object.freeze({ algorithm: moves.parseAlgorithm(value.algorithm).join(' '), active: value.active });
+        } catch (err) { throw error(err.message, 'INVALID_FORMULA_STUDY'); }
+      } else throw error('公式学习记录包含无效字段', 'INVALID_FORMULA_STUDY');
+    }
+    return Object.freeze(clean);
+  }
+
+  function validateFormulaStudy(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw error('备份的公式学习数据格式无效', 'INVALID_FORMULA_STUDY');
+    var clean = Object.create(null);
+    for (var id of Object.keys(value)) {
+      if (!validStudyId(id)) throw error('公式编号无效', 'INVALID_FORMULA_STUDY');
+      var entry = validateStudyEntry(value[id]);
+      if (Object.keys(entry).length) clean[id] = entry;
+    }
+    return Object.freeze(clean);
+  }
+
+  function createFormulaStudy(storage) {
+    var empty = Object.freeze(Object.create(null));
+    var rawSnapshot = null;
+    var snapshot = empty;
+
+    function read() {
+      if (!storage) throw error('本地存储不可用', 'STORAGE_UNAVAILABLE');
+      var raw = storage.getItem(FORMULA_STUDY_KEY);
+      if (raw !== rawSnapshot) {
+        snapshot = raw === null ? empty : validateFormulaStudy(JSON.parse(raw));
+        rawSnapshot = raw;
+      }
+      return snapshot;
+    }
+
+    function load() {
+      try { return read(); } catch (err) { return snapshot; }
+    }
+
+    function save(entries) {
+      var raw = JSON.stringify(entries);
+      if (raw !== rawSnapshot) storage.setItem(FORMULA_STUDY_KEY, raw);
+      snapshot = Object.freeze(entries);
+      rawSnapshot = raw;
+    }
+
+    function update(id, changes) {
+      if (!validStudyId(id)) throw error('公式编号无效', 'INVALID_FORMULA_STUDY');
+      var clean = validateStudyEntry(changes);
+      var current = read();
+      var entry = Object.freeze(Object.assign({}, current[id], clean));
+      save(Object.assign(Object.create(null), current, { [id]: entry }));
+      return entry;
+    }
+
+    function merge(incoming) {
+      var current = read();
+      var merged = Object.assign(Object.create(null), current);
+      var added = 0;
+      for (var id of Object.keys(incoming)) {
+        var local = current[id] || {};
+        if (Object.keys(incoming[id]).every(field => Object.hasOwn(local, field))) continue;
+        // Local choices take precedence, including explicit unlearned, unstarred and reset values.
+        merged[id] = Object.freeze(Object.assign({}, incoming[id], local));
+        added++;
+      }
+      if (added) save(merged);
+      return added;
+    }
+
+    return { model: { load: load, update: update }, merge: merge };
+  }
+
   function create(options) {
     options = options || {};
     var storage = options.storage || null;
     var memoryBackups = new Map();
+    var formulaStudy = createFormulaStudy(storage);
 
     function requireStorage() {
       if (!storage) throw error('浏览器存储不可用', 'STORAGE_UNAVAILABLE');
@@ -445,6 +533,7 @@
       }
       var inputBackups = [];
       var inputGroups = [];
+      var inputStudy;
       var rawRecords = input;
       if (!Array.isArray(input)) {
         if (!input || input.format !== 'starcube' || (input.version !== 2 && input.version !== 3) || !Array.isArray(input.records)) throw error('导入文件格式或版本不受支持', 'INVALID_IMPORT');
@@ -463,6 +552,7 @@
           if (!Array.isArray(input.backups)) throw error('导入备份格式无效', 'INVALID_IMPORT');
           inputBackups = input.backups;
         }
+        if (Object.hasOwn(input, 'formulaStudy')) inputStudy = validateFormulaStudy(input.formulaStudy);
       }
       // Complete validation precedes every import write.
       var incoming = rawRecords.map(function (value, index) {
@@ -538,6 +628,7 @@
         inputBackups.forEach(function (backup) {
           rememberBackup(backup.sourceKey, backup.raw, backup.reason || '导入的原始备份', true);
         });
+        if (inputStudy && Object.keys(inputStudy).length) progress.formulaStudyAdded = formulaStudy.merge(inputStudy);
       } catch (err) {
         err.partial = Object.assign({}, progress);
         err.message = '导入中断：已写入 ' + progress.added + ' 条成绩、' + progress.groupsAdded + ' 个训练，可重试去重；' + err.message;
@@ -548,9 +639,12 @@
       return progress;
     }
 
-    function exportData() {
-      var result = load();
-      return { format: 'starcube', version: 3, groups: result.groups, records: result.records, backups: backups() };
+    function exportData(snapshot) {
+      var result = snapshot || load();
+      var payload = { format: 'starcube', version: 3, groups: result.groups, records: result.records, backups: backups() };
+      var study = formulaStudy.model.load();
+      if (Object.keys(study).length) payload.formulaStudy = study;
+      return payload;
     }
 
     function readRaw(key) {
@@ -563,12 +657,12 @@
       return result;
     }
 
-    return { load: load, put: put, putGroup: putGroup, removeGroup: removeGroup, remove: remove, restore: restore, importRecords: importRecords, backups: backups, exportData: exportData, readRaw: readRaw };
+    return { load: load, put: put, putGroup: putGroup, removeGroup: removeGroup, remove: remove, restore: restore, importRecords: importRecords, backups: backups, exportData: exportData, readRaw: readRaw, formulaStudy: formulaStudy.model };
   }
 
   var api = { create: create, validateRecord: validateRecord, isValidRecord: isValidRecord,
     validateGroup: validateGroup, validateName: validateName, newUid: newUid, defaultGroup: defaultGroup, defaultGroupId: DEFAULT_GROUP,
-    compareRecords: compareRecords, keys: { legacy: LEGACY_KEY, itemPrefix: ITEM_PREFIX, deletedPrefix: DELETED_PREFIX, restoredPrefix: RESTORED_PREFIX, backupPrefix: BACKUP_PREFIX, groupPrefix: GROUP_PREFIX } };
+    compareRecords: compareRecords, keys: { legacy: LEGACY_KEY, itemPrefix: ITEM_PREFIX, deletedPrefix: DELETED_PREFIX, restoredPrefix: RESTORED_PREFIX, backupPrefix: BACKUP_PREFIX, groupPrefix: GROUP_PREFIX, formulaStudy: FORMULA_STUDY_KEY } };
   root.StarCubeStore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

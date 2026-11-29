@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict'),cryp
 const read=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../starcube.html'),'utf8');
 const escapeInline=source=>source.replace(/<\/script/gi,'<\\/script');
-const appFiles=['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','challenge.js','formula-catalog.js','formula-moves.js','cross-solver.js','formulas.js','app.js'];
+const appFiles=['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','challenge.js','formula-catalog.js','formula-moves.js','cube3d.js','cross-solver.js','formulas.js','app.js'];
 const expected=read('template.html').replace('__SOLVER_SOURCE__',()=>escapeInline(read('solver.bundle.js'))).replace('//__APP_SCRIPTS__',()=>escapeInline(appFiles.map(read).join('\n')));
 assert.equal(html,expected,'Shipping single file must contain the current store, timer, stats and solver');
 assert.doesNotMatch(html,/<(?:script|link)\b[^>]*(?:src|href)\s*=/i,'No external script or stylesheet dependencies');

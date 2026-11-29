@@ -266,7 +266,7 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .net-preview-skin-select { min-height:32px; padding:0 8px; border:1px solid var(--control-border); border-radius:8px; background:var(--panel-subtle); color:var(--text); font-size:0.75rem; }
 .net-preview-stage { margin:12px 0; padding:18px 16px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
 .net-preview-stage .net svg { width:100%; max-width:320px; margin:0 auto; }
-.net-preview-orbit { --cube-unit:clamp(38px,10vw,54px); height:clamp(220px,54vw,290px); }
+.net-preview-orbit { height:clamp(220px,54vw,290px); }
 .net-preview-orient { margin:0 0 10px; font-size:0.75rem; color:var(--muted); text-align:center; }
 .net-preview-scramble { margin:0; padding:10px 12px; border-radius:10px; background:var(--control); font:500 0.875rem/1.6 var(--mono); color:var(--text); text-align:center; overflow-wrap:anywhere; user-select:text; }
 
@@ -881,11 +881,17 @@ button:active:not(:disabled) { background:var(--control-active); }
 .formula-series-name { font-size:1rem; line-height:1.3; }
 .formula-series-description { margin-top:4px; font-size:.84rem; line-height:1.45; color:var(--muted); }
 .formula-series-meta { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:.82rem; white-space:nowrap; }
+.formula-series-progress { display:grid; justify-items:end; gap:3px; font-variant-numeric:tabular-nums; }
+.formula-series-progress progress { width:100%; height:5px; accent-color:var(--accent); }
 .formula-series-arrow { font-size:1.3rem; line-height:1; }
-.formula-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,auto); gap:8px; }
-.formula-filters input,.formula-filters select {
+.formula-filters { display:grid; grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) auto; gap:8px; }
+.formula-filters input,.formula-filters select,.formula-study select,.formula-study textarea {
   min-width:0; min-height:44px; padding:8px 10px; font:inherit; color:var(--text);
   border:1px solid var(--line); border-radius:var(--radius-control); background:var(--panel);
+}
+.formula-filters .small-btn,.formula-study button { min-height:44px; padding-inline:10px; }
+.formula-filters button[aria-pressed="true"],.formula-study button[aria-pressed="true"] {
+  border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent);
 }
 .formula-filters input::placeholder { color:var(--muted); }
 .formula-count,.formula-empty { margin:10px 0; font-size:.84rem; color:var(--muted); }
@@ -907,7 +913,6 @@ button:active:not(:disabled) { background:var(--control-active); }
 :root, html[data-cube-skin="classic"] {
   --cube-body-bg:#1d222b;
   --cube-body-border:none;
-  --cube-face-radius:8%;
   --cube-sticker-inset:8%;
   --cube-sticker-radius:12%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(29 34 43 / .16),inset 0 2px 2px rgb(250 252 255 / .21);
@@ -920,7 +925,6 @@ button:active:not(:disabled) { background:var(--control-active); }
 }
 html[data-cube-skin="stickerless"] {
   --cube-body-bg:#262c38;
-  --cube-face-radius:10%;
   --cube-sticker-inset:2.5%;
   --cube-sticker-radius:14%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(15 23 42 / .12),inset 0 2px 3px rgb(255 255 255 / .34),inset 0 -2px 3px rgb(15 23 42 / .12);
@@ -934,7 +938,6 @@ html[data-cube-skin="stickerless"] {
 html[data-cube-skin="white"] {
   --cube-body-bg:#f1f3f6;
   --cube-body-border:1px solid rgb(15 23 42 / .12);
-  --cube-face-radius:8%;
   --cube-sticker-inset:8.5%;
   --cube-sticker-radius:12%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(15 23 42 / .18),inset 0 1px 2px rgb(255 255 255 / .3);
@@ -948,7 +951,6 @@ html[data-cube-skin="white"] {
 html[data-cube-skin="carbon"] {
   --cube-body-bg:repeating-linear-gradient(45deg,#181c24 0 3px,#262d3a 3px 6px);
   --cube-body-border:1px solid rgb(255 255 255 / .08);
-  --cube-face-radius:8%;
   --cube-sticker-inset:9.5%;
   --cube-sticker-radius:11%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(255 255 255 / .22),0 0 0 1px rgb(0 0 0 / .45);
@@ -962,7 +964,6 @@ html[data-cube-skin="carbon"] {
 html[data-cube-skin="pastel"] {
   --cube-body-bg:#f4efe6;
   --cube-body-border:1px solid rgb(44 36 27 / .12);
-  --cube-face-radius:10%;
   --cube-sticker-inset:6%;
   --cube-sticker-radius:16%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(44 36 27 / .1),inset 0 2px 3px rgb(255 255 255 / .4);
@@ -976,7 +977,6 @@ html[data-cube-skin="pastel"] {
 html[data-cube-skin="contrast"] {
   --cube-body-bg:#0f1117;
   --cube-body-border:1px solid rgb(255 255 255 / .12);
-  --cube-face-radius:7%;
   --cube-sticker-inset:7.5%;
   --cube-sticker-radius:10%;
   --cube-sticker-shadow:inset 0 0 0 1.5px rgb(0 0 0 / .35),inset 0 2px 0 rgb(255 255 255 / .24);
@@ -1002,7 +1002,19 @@ html[data-cube-skin="contrast"] {
 .formula-case-name,.formula-case-meta { display:block; }
 .formula-case-name { font-weight:750; font-size:1.125rem; margin-bottom:4px; }
 .formula-case-meta { color:var(--muted); font-size:.84rem; line-height:1.45; }
+.formula-case-favorite { color:var(--accent); }
 .formula-back-button { margin-bottom:8px; }
+.formula-study { display:grid; gap:8px; margin:0 0 16px; }
+.formula-study-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.formula-study .formula-edit-button { margin-left:auto; }
+.formula-study-form {
+  display:grid; gap:8px; padding:12px; border:1px solid var(--line);
+  border-radius:var(--radius); background:var(--panel-subtle);
+}
+.formula-study textarea { width:100%; min-height:64px; resize:vertical; font-family:var(--mono); }
+.formula-study-help,.formula-study-feedback { margin:0; color:var(--muted); font-size:.84rem; line-height:1.45; }
+.formula-study-feedback:empty { display:none; }
+.formula-study-feedback.is-error { color:var(--red-text); }
 .formula-cross-bar { margin:0 0 16px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel); display:flex; flex-direction:column; gap:10px; }
 .cross-input-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .cross-input-row input { flex:1 1 240px; min-width:0; min-height:42px; padding:8px 12px; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); font:500 0.88rem var(--mono); }
@@ -1021,32 +1033,24 @@ html[data-cube-skin="contrast"] {
 .cross-solution-len { font:600 0.7rem var(--ui); padding:1px 6px; border-radius:999px; background:var(--control); color:var(--muted); }
 .formula-workspace { display:grid; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr); gap:16px; align-items:start; }
 .formula-stage { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel-subtle); }
+/* cube3d.js paints the cube on the canvas below. touch-action:none hands every drag on the stage
+   to the orbit, so it can never start a page scroll; the page still scrolls everywhere else. */
 .formula-orbit {
-  --cube-unit:clamp(39px,12vw,69px);
-  --piece-half:calc(var(--cube-unit) / 2 - .65px);
   position:relative; isolation:isolate; height:clamp(312px,31vw,438px); overflow:clip;
-  perspective:780px; touch-action:none; cursor:grab;
-  background:radial-gradient(ellipse at 50% 35%,var(--panel),transparent 72%);
+  touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  background:radial-gradient(ellipse at 50% 38%,var(--panel),transparent 72%);
 }
 .formula-orbit:active { cursor:grabbing; }
 .formula-orbit:focus-visible { outline-offset:-4px; }
-.formula-orbit::before {
-  content:""; position:absolute; left:50%; top:77%; transform:translateX(-50%);
-  width:44%; height:32px; background:radial-gradient(ellipse, rgb(15 23 42 / .24), transparent 70%);
-  filter:blur(5px); pointer-events:none;
+.formula-cube-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; }
+.formula-turn-badge {
+  position:absolute; left:10px; top:10px; display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:0 10px 0 11px;
+  border:1px solid var(--line); border-radius:var(--radius-pill); background:var(--panel); color:var(--text);
+  box-shadow:var(--shadow-sm); font:750 .95rem/1 var(--mono); pointer-events:none; opacity:0; transform:translateY(-4px);
+  transition:opacity 160ms ease,transform 160ms ease;
 }
-.formula-cube,.formula-rotating-layer,.formula-piece { position:absolute; top:0; left:0; width:0; height:0; transform-style:preserve-3d; }
-.formula-cube { top:48%; left:50%; }
-.formula-face {
-  position:absolute; left:calc(-1 * var(--piece-half)); top:calc(-1 * var(--piece-half));
-  width:calc(2 * var(--piece-half)); height:calc(2 * var(--piece-half));
-  transform:var(--face-tilt) translateZ(var(--piece-half)); backface-visibility:hidden;
-  background:var(--cube-body-bg); border:var(--cube-body-border); border-radius:var(--cube-face-radius);
-}
-.formula-sticker {
-  position:absolute; inset:var(--cube-sticker-inset); border-radius:var(--cube-sticker-radius); background:var(--sticker); transform:translateZ(.2px);
-  box-shadow:var(--cube-sticker-shadow);
-}
+.formula-turn-badge.is-visible { opacity:1; transform:none; }
+.formula-turn-badge svg { width:16px; height:16px; flex:none; color:var(--accent); }
 .formula-stage-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:5px 12px; border-top:1px solid var(--line-soft); color:var(--muted); font-size:.8rem; }
 .formula-stage-tools { display:inline-flex; align-items:center; gap:6px; margin-left:auto; }
 .formula-skin-select { min-height:32px; padding:0 8px; border:1px solid var(--control-border); border-radius:8px; background:var(--panel); color:var(--text); font-size:.78rem; }
@@ -1079,23 +1083,69 @@ html[data-cube-skin="contrast"] {
 @media (min-width:721px) and (max-width:1000px) {
   #app[data-view="formulas"] .topbar { flex-wrap:wrap; }
   #app[data-view="formulas"] .view-nav .nav-button { padding-inline:10px; }
-  .formula-orbit { --cube-unit:clamp(45px,6.5vw,64px); }
 }
 @media (max-width:720px) {
+  #app[data-view="formulas"] { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
   #app[data-view="formulas"] .brand { display:flex; }
-  .formula-series-card { gap:10px; padding:10px 11px; }
-  .formula-series-code { min-width:51px; font-size:.88rem; }
-  .formula-series-meta { gap:6px; }
-  .formula-workspace { grid-template-columns:minmax(0,1fr); gap:10px; }
-  .formula-orbit { height:clamp(245px,72vw,340px); }
-  .formula-cases { grid-template-columns:minmax(0,1fr); gap:8px; }
-  .formula-case { min-height:88px; padding:8px 12px; }
-  .formula-case-pattern { width:62px; }
-  .formula-panel { padding:12px; }
-  .formula-cross-bar { padding:12px; }
+  #formulasView h2 { font-size:1.28rem; }
+  .formula-heading { margin:2px 0 10px; }
+  .formula-heading p,.formula-case-description { margin-top:4px; font-size:.82rem; line-height:1.42; }
+  .formula-back-button { min-height:36px; margin-bottom:2px; padding:0 2px; font-size:.84rem; }
+  .formula-series-list { gap:7px; }
+  .formula-series-card { min-height:66px; gap:10px; padding:9px 11px; }
+  .formula-series-code { min-width:48px; padding:8px 4px; font-size:.84rem; }
+  .formula-series-name { font-size:.94rem; }
+  .formula-series-description { margin-top:2px; font-size:.78rem; line-height:1.38; }
+  .formula-series-meta { gap:6px; font-size:.75rem; }
+  .formula-series-progress progress { width:56px; height:4px; }
+  .formula-filters { grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:6px; }
+  #formulaSearch { grid-column:1/-1; }
+  .formula-filters input,.formula-filters select,.formula-filters .small-btn { min-height:40px; padding:6px 9px; font-size:.84rem; }
+  .formula-count,.formula-empty { margin:7px 0 6px; font-size:.78rem; }
+  .formula-cases { grid-template-columns:minmax(0,1fr); gap:7px; }
+  .formula-case { min-height:70px; padding:8px 11px; gap:11px; }
+  .formula-case-pattern { width:54px; padding:5px; gap:1.5px; border-radius:8px; }
+  .formula-case-name { font-size:.96rem; margin-bottom:2px; }
+  .formula-case-meta { font-size:.78rem; line-height:1.35; }
+  .formula-case > span:last-child { font-size:1.2rem; }
+  .formula-study { gap:6px; margin:0 0 10px; }
+  .formula-study-row { gap:6px; }
+  .formula-study select,.formula-study button { min-height:38px; padding-block:5px; font-size:.82rem; }
+  .formula-cross-bar { margin-bottom:10px; padding:10px 12px; gap:8px; }
+  .cross-input-row input { min-height:38px; font-size:.84rem; }
   .cross-input-actions { width:100%; }
-  .cross-input-actions .small-btn { flex:1 1 auto; padding:0 8px; font-size:0.78rem; }
-  .formula-stage-caption { gap:6px; padding:6px 10px; }
+  .cross-input-actions .small-btn { flex:1 1 auto; min-height:38px; padding:0 8px; font-size:.78rem; }
+  .cross-color-btn,.cross-solution-btn { min-height:34px; font-size:.76rem; }
+  .formula-workspace { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .formula-orbit { height:clamp(212px,56vw,276px); }
+  .formula-stage-caption { gap:4px 8px; padding:5px 10px; font-size:.75rem; line-height:1.35; }
+  .formula-skin-select { min-height:30px; font-size:.75rem; }
+  .formula-stage-caption button { min-height:32px; font-size:.78rem; }
+  .formula-panel { display:flex; flex-direction:column; padding:10px 11px 11px; }
+  .formula-modes { order:1; padding:3px; }
+  .formula-modes button { min-height:36px; font-size:.84rem; }
+  .formula-mode-help { order:2; margin-top:6px; font-size:.78rem; line-height:1.4; }
+  .formula-step-status { order:3; margin:8px 0 2px; font-size:.88rem; }
+  .formula-step-detail { order:4; min-height:2.3em; margin:0 0 6px; font-size:.82rem; line-height:1.38; }
+  .formula-hint { order:5; margin:0 0 8px; min-height:38px; }
+  .formula-moves { order:6; margin-top:4px; gap:4px; }
+  .formula-move { min-height:36px; min-width:36px; padding:0 8px; font-size:.86rem; }
+  .formula-secondary { order:7; margin-top:6px; }
+  .formula-secondary .text-btn { min-height:36px; font-size:.82rem; }
+  .formula-speed { font-size:.82rem; gap:6px; }
+  .formula-speed select { min-height:36px; font-size:.82rem; }
+  /* 手机竖屏下将播放与单步核心操作区置底，方便大拇指单手点击 */
+  .formula-controls {
+    order:8; gap:8px; margin-top:10px; padding:6px;
+    border:1px solid var(--line-soft); border-radius:15px;
+    background:var(--mobile-nav-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 6px 20px rgb(15 23 42 / .10);
+  }
+  .formula-controls .small-btn { min-height:46px; border-radius:11px; font-size:.92rem; font-weight:700; }
+  .formula-controls .small-btn:active:not(:disabled) { transform:scale(.97); }
+}
+@media (max-width:720px) and (min-height:560px) {
+  .formula-controls { position:sticky; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:9; }
 }
 @media (max-width:420px) {
   .view-nav:has(#navFormulas:not([hidden])) .nav-button { padding-inline:6px; }
@@ -1606,10 +1656,17 @@ html[data-cube-skin="contrast"] {
         <div class="formula-filters">
           <input id="formulaSearch" type="search" aria-label="搜索公式" placeholder="搜索编号、名称或分组" autocomplete="off">
           <select id="formulaGroup" aria-label="公式分组"></select>
+          <select id="formulaStatusFilter" aria-label="筛选学习状态">
+            <option value="">全部状态</option>
+            <option value="unlearned">未学</option>
+            <option value="practicing">练习中</option>
+            <option value="mastered">已掌握</option>
+          </select>
+          <button id="formulaFavoritesFilter" class="small-btn" type="button" aria-pressed="false">仅收藏</button>
         </div>
         <p id="formulaCount" class="formula-count" role="status"></p>
         <div id="formulaCases" class="formula-cases"></div>
-        <p id="formulaNoMatches" class="formula-empty" hidden>没有匹配的公式。可以换个关键词或分组。</p>
+        <p id="formulaNoMatches" class="formula-empty" hidden>没有匹配的公式。可以调整搜索或筛选条件。</p>
         <button id="formulaMore" class="small-btn formula-more" type="button" hidden>再显示 24 条</button>
       </div>
       <div id="formulaDetail" hidden>
@@ -1618,6 +1675,34 @@ html[data-cube-skin="contrast"] {
           <h2 id="formulaTitle" tabindex="-1"></h2>
           <p id="formulaDescription" class="formula-case-description"></p>
         </header>
+        <section id="formulaStudy" class="formula-study" aria-label="公式学习" hidden>
+          <div class="formula-study-row">
+            <select id="formulaStudyStatus" aria-label="学习状态">
+              <option value="unlearned">未学</option>
+              <option value="practicing">练习中</option>
+              <option value="mastered">已掌握</option>
+            </select>
+            <button id="formulaFavorite" class="small-btn" type="button" aria-label="收藏公式" aria-pressed="false">☆ 收藏</button>
+            <button id="formulaEditCustom" class="text-btn formula-edit-button" type="button" aria-controls="formulaCustomForm" aria-expanded="false">自定义公式</button>
+          </div>
+          <div id="formulaSourceRow" class="formula-study-row" hidden>
+            <select id="formulaSource" aria-label="当前播放公式">
+              <option value="default">默认公式</option>
+              <option value="custom">自定义公式</option>
+            </select>
+            <button id="formulaResetCustom" class="text-btn" type="button" aria-label="清除自定义公式并恢复默认">恢复默认</button>
+          </div>
+          <form id="formulaCustomForm" class="formula-study-form" hidden>
+            <label for="formulaCustomInput">自定义步法</label>
+            <p id="formulaCustomHelp" class="formula-study-help">用空格分隔步法，例如 R U R'。练习局面按选中的公式生成。</p>
+            <textarea id="formulaCustomInput" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="formulaCustomHelp formulaStudyFeedback"></textarea>
+            <div class="formula-study-row">
+              <button class="small-btn" type="submit">保存并使用</button>
+              <button id="formulaCancelCustom" class="text-btn" type="button">取消</button>
+            </div>
+          </form>
+          <p id="formulaStudyFeedback" class="formula-study-feedback" role="status"></p>
+        </section>
         <section id="formulaCrossBar" class="formula-cross-bar" aria-label="Cross 一键求解设置" hidden>
           <div class="cross-input-row">
             <input id="crossScrambleInput" type="text" aria-label="三阶打乱公式" placeholder="输入或粘贴三阶打乱，如 R U' F2 D L'..." autocomplete="off">
@@ -1638,7 +1723,7 @@ html[data-cube-skin="contrast"] {
           <div class="formula-stage">
             <div id="formulaOrbit" class="formula-orbit" tabindex="0" role="group" aria-label="3D 魔方视角" aria-describedby="formulaOrbitHelp"></div>
             <div class="formula-stage-caption">
-              <span id="formulaOrbitHelp">起始朝向 · 顶黄 / 前绿<br>拖动或按方向键查看</span>
+              <span id="formulaOrbitHelp">起始朝向 · 顶黄 / 前绿<br>拖动或轻扫旋转 · 方向键微调</span>
               <div class="formula-stage-tools">
                 <select id="formulaSkinSelect" class="formula-skin-select" aria-label="3D 魔方皮肤">
                   <option value="classic">经典黑底</option>

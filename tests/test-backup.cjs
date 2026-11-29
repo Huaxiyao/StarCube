@@ -271,3 +271,19 @@ test('记录复盘标签或笔记变更后正确触发导出变更检测', () =>
   const edited = base.map((item, idx) => idx === 0 ? { ...item, tags: ['Cross 顺畅'], note: '手感很好' } : item);
   assert.equal(model.observe(edited, groups).changed, true);
 });
+
+test('公式学习会标记备份有变化，延迟完成的导出按当时的内容记录', () => {
+  const model = Backup.create({ storage: storage() });
+  const rows = records(3);
+  const id = 'F2L:F2L 1';
+  model.observe(rows, groups);
+  model.markExportRequested(1000);
+  assert.equal(model.observe(rows, groups, {}).changed, false);
+  const learned = { [id]: { status: 'mastered', favorite: true, custom: { algorithm: "U R'", active: true } } };
+  assert.equal(model.observe(rows, groups, learned).changed, true);
+  const finishExport = model.captureExport();
+  const reset = { [id]: { ...learned[id], custom: null } };
+  model.observe(rows, groups, reset);
+  assert.equal(finishExport().changed, true);
+  assert.equal(model.observe(rows, groups, { [id]: { custom: learned[id].custom, favorite: true, status: 'mastered' } }).changed, false);
+});

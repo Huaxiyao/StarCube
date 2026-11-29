@@ -482,7 +482,7 @@
 
   function dataChanged() {
     dataVersion++;
-    if (backup) backup.observe(allRecords, groups);
+    if (backup) backup.observe(allRecords, groups, store.formulaStudy.load());
     records = allRecords.filter(function (record) { return record.groupId === currentGroupId; });
     historyLimit = Math.max(50, historyLimit);
     nextId = allRecords.reduce(function (max, record) {
@@ -647,6 +647,12 @@
     if (formulaPractice) return formulaPractice;
     if (!window.StarCubeFormulas || !el.formulasView) return null;
     formulaPractice = window.StarCubeFormulas.create(el.formulasView, {
+      study: store.formulaStudy,
+      onStudyChange: function (message) {
+        backup.observe(allRecords, groups, store.formulaStudy.load());
+        renderBackup();
+        showToast(message);
+      },
       getCurrentScramble: function () {
         var pid = currentPuzzleId();
         if (pid !== '333' && pid !== '333oh') return '';
@@ -659,7 +665,8 @@
         render();
         showToast('已切换 3D 魔方皮肤：' + CUBE_SKIN_LABELS[settings.cubeSkin]);
       },
-      copyText: copyPlainText
+      copyText: copyPlainText,
+      haptic: triggerNativeHaptic
     });
     return formulaPractice;
   }
@@ -4216,8 +4223,8 @@
   function exportData() {
     if (el.exportBtn.disabled) return;
     if (!memoryMode) readStore();
-    var payload = { format: 'starcube', version: 3, exportedAt: new Date().toISOString(),
-      groups: groups, records: allRecords, backups: store.backups() };
+    var payload = store.exportData({ groups: groups, records: allRecords });
+    payload.exportedAt = new Date().toISOString();
     var hasCustomProfile = profile.name !== '魔方手' || !!profile.bio || profile.avatarType !== 'emoji' || profile.avatar !== '🧊';
     if (hasCustomProfile) payload.profile = profile;
     if (challengeStore) {
@@ -4228,6 +4235,8 @@
     var filename = 'starcube-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     var groupCount = groups.length;
     var recordCount = allRecords.length;
+    backup.observe(payload.records, payload.groups, payload.formulaStudy);
+    var markExported = backup.captureExport();
     var nativeBridge = getNativeBridge();
     if (nativeBridge && typeof nativeBridge.exportFile === 'function') {
       el.feedback.textContent = '请选择备份文件保存位置…';
@@ -4239,7 +4248,7 @@
         return nativeBridge.exportFile({ filename: filename, mimeType: 'application/json', content: jsonText });
       }).then(function (result) {
         if (result && result.status === 'saved') {
-          backup.markExportRequested();
+          markExported();
           el.feedback.textContent = '已保存备份：全部 ' + groupCount + ' 个训练、' + recordCount + ' 条成绩及可恢复的原始备份。';
           if (deletingGroupId && el.groupDeleteFeedback) {
             el.groupDeleteFeedback.textContent = '已保存全量 JSON 备份，现在可以放心确认删除。';
@@ -4279,7 +4288,7 @@
       document.body.appendChild(link);
       link.click();
       link.remove();
-      backup.markExportRequested();
+      markExported();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       el.feedback.textContent = '已发起下载：全部 ' + groupCount + ' 个训练、' + recordCount + ' 条成绩及可恢复的原始备份。请确认文件已保存。';
       if (deletingGroupId && el.groupDeleteFeedback) {
@@ -4330,11 +4339,13 @@
         }
       } catch (err) {}
       readStore();
+      if (result.formulaStudyAdded && formulaPractice) formulaPractice.refreshStudy();
       el.feedback.textContent = '已导入 ' + result.added + ' 条，跳过 ' + result.skipped + ' 条重复或已删除成绩' +
         (result.conflicts ? '，保留 ' + result.conflicts + ' 条编号冲突成绩' : '') +
         '；新增 ' + result.groupsAdded + ' 个训练' +
         (result.groupConflicts ? '，另存 ' + result.groupConflicts + ' 个 ID 冲突训练' : '') +
-        (result.recoveredGroups ? '，恢复 ' + result.recoveredGroups + ' 个缺失分组' : '') + '（同名训练保留独立身份）。';
+        (result.recoveredGroups ? '，恢复 ' + result.recoveredGroups + ' 个缺失分组' : '') + '（同名训练保留独立身份）。' +
+        (result.formulaStudyAdded ? '已补充 ' + result.formulaStudyAdded + ' 条公式的学习数据。' : '');
       showToast('已导入 ' + result.added + ' 条成绩');
     }).catch(function (err) {
       if (err.partial) readStore();
@@ -4552,7 +4563,7 @@
       });
     }
     if (el.contestStartBtn) el.contestStartBtn.addEventListener('click', startContestSession);
-    el.navFormulas.hidden = !!getNativeBridge() || !window.StarCubeFormulas;
+    el.navFormulas.hidden = !window.StarCubeFormulas;
     el.navFormulas.addEventListener('click', function () { switchView('formulas'); });
     el.recentReview.addEventListener('click', function () { switchView('review'); });
     el.recentList.addEventListener('click', function (event) {
@@ -4964,6 +4975,12 @@
         return;
       }
       if (key === 'starcube.backup.v1') { backup.refresh(); renderBackup(); return; }
+      if (!key || key === window.StarCubeStore.keys.formulaStudy) {
+        if (formulaPractice) formulaPractice.refreshStudy();
+        backup.observe(allRecords, groups, store.formulaStudy.load());
+        renderBackup();
+        if (key) return;
+      }
       if (key && key !== RECORDS_KEY && key.indexOf('starcube.records.v2.item.') !== 0 &&
           key.indexOf('starcube.records.v2.deleted.') !== 0 && key.indexOf(window.StarCubeStore.keys.restoredPrefix) !== 0 &&
           key.indexOf(window.StarCubeStore.keys.groupPrefix) !== 0) return;
@@ -5019,6 +5036,7 @@
       return true;
     }
     if (currentView !== 'timer') {
+      if (currentView === 'formulas' && formulaPractice.back()) return true;
       switchView('timer');
       return true;
     }

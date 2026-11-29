@@ -616,4 +616,109 @@ test('review tags and note validate cleanly, round-trip in v3 backup and preserv
   assert.strictEqual(reloaded.note, '这把绿十字没看清后方棱块 \n 需要放慢观察');
 });
 
+test('formula study status and favorites persist independently of solve storage', () => {
+  const st = storage({ 'starcube.settings.v1': '{"theme":"dark"}' });
+  const a = Store.create({ storage: st }).formulaStudy;
+  const b = Store.create({ storage: st }).formulaStudy;
+  const id = 'OLL:OLL 27';
+  assert.strictEqual(a.load()[id], undefined);
+  assert.strictEqual(st.getItem(K.formulaStudy), null);
+  a.update(id, { favorite: true, status: 'practicing' });
+  b.update(id, { status: 'mastered' });
+  assert.deepStrictEqual(a.load()[id], { favorite: true, status: 'mastered' });
+  a.update('COLL:H 1', { status: 'unlearned' });
+  const reloaded = Store.create({ storage: st }).formulaStudy;
+  assert.strictEqual(reloaded.load()['COLL:H 1'].status, 'unlearned');
+  assert.deepStrictEqual(reloaded.load()[id], { favorite: true, status: 'mastered' });
+  assert.deepStrictEqual([...st.values.keys()], ['starcube.settings.v1', K.formulaStudy]);
+});
+
+test('custom moves are normalized and validated, switchable, and reset without losing study state', () => {
+  const st = storage();
+  const study = Store.create({ storage: st }).formulaStudy;
+  const id = 'PLL:T Perm';
+  study.update(id, { favorite: true, status: 'practicing' });
+  study.update(id, { custom: { algorithm: '  r′\nU2  M x’', active: true } });
+  const custom = { algorithm: "Rw' U2 M x'", active: true };
+  assert.deepStrictEqual(study.load()[id].custom, custom);
+  const raw = st.getItem(K.formulaStudy);
+  for (const invalid of ['', 'R2\' U', 'R3', '3Rw', '(R U)2', 'R,U', 'x2y', 'R '.repeat(257)]) {
+    assert.throws(() => study.update(id, { custom: { algorithm: invalid, active: true } }), err => err.code === 'INVALID_FORMULA_STUDY');
+    assert.strictEqual(st.getItem(K.formulaStudy), raw);
+  }
+  study.update(id, { custom: { ...custom, active: false } });
+  const reloaded = Store.create({ storage: st }).formulaStudy;
+  assert.deepStrictEqual(reloaded.load()[id].custom, { ...custom, active: false });
+  reloaded.update(id, { custom: null });
+  assert.deepStrictEqual(study.load()[id], { favorite: true, status: 'practicing', custom: null });
+});
+
+test('legacy arrays and v2/v3 JSON import preserve records, groups, backups and local study bytes', () => {
+  const original = { sourceKey: K.legacy, raw: '[old bytes]', reason: 'legacy' };
+  const rows = [record(1), record(2, { groupId: 'practice' })];
+  const practice = group('practice', '练习');
+  const fixtures = [rows,
+    { format: 'starcube', version: 2, records: rows, backups: [original] },
+    { format: 'starcube', version: 3, records: rows, groups: [practice], backups: [original] }];
+  for (const fixture of fixtures) {
+    const st = storage();
+    const api = Store.create({ storage: st });
+    api.formulaStudy.update('F2L:F2L 1', { favorite: true, status: 'mastered', custom: { algorithm: 'R U', active: true } });
+    const localStudy = st.getItem(K.formulaStudy);
+    const json = JSON.stringify(fixture);
+    assert.strictEqual(api.importRecords(json).added, 2);
+    assert.strictEqual(api.importRecords(json).added, 0);
+    assert.deepStrictEqual(api.load().records.map(({ uid, ...data }) => data), [{ ...rows[0], groupId: 'default' }, rows[1]]);
+    assert.strictEqual(st.getItem(K.formulaStudy), localStudy);
+    if (fixture.version === 3) assert.deepStrictEqual(api.load().groups.find(item => item.id === practice.id), practice);
+    if (fixture.backups) assert(api.backups().some(item => item.raw === original.raw));
+  }
+  const fresh = storage();
+  Store.create({ storage: fresh }).importRecords(JSON.stringify(fixtures[2]));
+  assert.strictEqual(fresh.getItem(K.formulaStudy), null);
+});
+
+test('formula study JSON round-trips and fills only fields not set locally', () => {
+  const source = Store.create({ storage: storage() });
+  const id = 'PLL:T Perm';
+  const otherId = 'OLL:OLL 27';
+  const alternative = { algorithm: "R U'", active: false };
+  source.formulaStudy.update(id, { favorite: true, status: 'mastered', custom: alternative });
+  source.formulaStudy.update(otherId, { favorite: true, status: 'practicing', custom: { ...alternative, active: true } });
+  const raw = JSON.stringify(source.exportData());
+  const fresh = Store.create({ storage: storage() });
+  assert.strictEqual(fresh.importRecords(raw).formulaStudyAdded, 2);
+  assert.deepStrictEqual(fresh.formulaStudy.load(), source.formulaStudy.load());
+  const local = Store.create({ storage: storage() });
+  local.formulaStudy.update(id, { favorite: false, status: 'unlearned', custom: null });
+  local.formulaStudy.update(otherId, { status: 'mastered' });
+  assert.strictEqual(local.importRecords(raw).formulaStudyAdded, 1);
+  assert.deepStrictEqual(local.formulaStudy.load()[id], { favorite: false, status: 'unlearned', custom: null });
+  assert.deepStrictEqual(local.formulaStudy.load()[otherId], { favorite: true, status: 'mastered', custom: { ...alternative, active: true } });
+  assert.strictEqual(local.importRecords(raw).formulaStudyAdded, 0);
+});
+
+test('invalid formula backups write nothing, and a blocked study write can be retried after a partial import', () => {
+  const st = storage();
+  const api = Store.create({ storage: st });
+  const id = 'PLL:T Perm';
+  const input = { ...backup([], [record()]), formulaStudy: { [id]: { custom: { algorithm: 'Q', active: true } } } };
+  assert.throws(() => api.importRecords(JSON.stringify(input)), /无法识别魔方记号/);
+  assert.throws(() => api.importRecords(JSON.stringify({ ...input, formulaStudy: JSON.parse('{"__proto__":{"favorite":true}}') })), /公式编号无效/);
+  assert.strictEqual(st.writes, 0);
+  input.formulaStudy[id].custom.algorithm = 'M2 U';
+  const write = st.setItem;
+  st.setItem = (key, value) => {
+    if (key === K.formulaStudy) throw new Error('QuotaExceededError');
+    write(key, value);
+  };
+  assert.throws(() => api.importRecords(input), err => err.partial?.added === 1 && /QuotaExceededError/.test(err.message));
+  assert.strictEqual(st.getItem(K.formulaStudy), null);
+  st.setItem = write;
+  const retried = api.importRecords(input);
+  assert.strictEqual(retried.added, 0);
+  assert.strictEqual(retried.formulaStudyAdded, 1);
+  assert.strictEqual(api.formulaStudy.load()[id].custom.algorithm, 'M2 U');
+});
+
 console.log('\n' + passed + ' store regression groups passed.');

@@ -11,7 +11,7 @@
 
   // A compact content fingerprint, not a security primitive. Sorting canonical
   // rows makes display order irrelevant while preserving every exported field.
-  function fingerprint(records, groups) {
+  function fingerprint(records, groups, formulaStudy) {
     function row(record) {
       record = record || {};
       var base = [record.uid, record.id, record.ms, record.penalty,
@@ -26,7 +26,14 @@
       group = group || {};
       return JSON.stringify([group.id, group.origin, group.name]);
     }
-    var text = JSON.stringify([records.map(row).sort(), groups.map(groupRow).sort()]);
+    var rows = [records.map(row).sort(), groups.map(groupRow).sort()];
+    var ids = Object.keys(formulaStudy || {}).sort();
+    // Keep the old fingerprint for backups with no formula study data.
+    if (ids.length) rows.push(ids.map(function (id) {
+      var entry = formulaStudy[id];
+      return [id, entry.favorite, entry.status, entry.custom && [entry.custom.algorithm, entry.custom.active], entry.custom === null];
+    }));
+    var text = JSON.stringify(rows);
     var seeds = [2166136261, 2246822507, 3266489909, 668265263];
     for (var p = 0; p < text.length; p++) {
       var c = text.charCodeAt(p);
@@ -124,24 +131,31 @@
 
     function refresh() { readLatest(); return describe(); }
 
-    function observe(records, groups) {
+    function observe(records, groups, formulaStudy) {
       records = Array.isArray(records) ? records : [];
       groups = Array.isArray(groups) ? groups : [];
-      currentFingerprint = fingerprint(records, groups);
+      currentFingerprint = fingerprint(records, groups, formulaStudy);
       count = records.length;
       observed = true;
       return refresh();
     }
 
-    function markExportRequested(now) {
+    function markExportRequested(now, exported) {
       readLatest();
       if (!observed) return describe();
       var at = now === undefined ? Date.now() : now;
       if (!integer(at, 8640000000000000)) return describe();
       // A delayed action from an older tab must not regress a newer marker.
       if (metadata.lastExportRequestedAt !== null && at < metadata.lastExportRequestedAt) return describe();
-      return save({ version: 1, lastExportRequestedAt: at, exportedFingerprint: currentFingerprint,
-        exportedCount: count, reminderCount: count });
+      var snapshot = exported || { fingerprint: currentFingerprint, count: count };
+      return save({ version: 1, lastExportRequestedAt: at, exportedFingerprint: snapshot.fingerprint,
+        exportedCount: snapshot.count, reminderCount: snapshot.count });
+    }
+
+    function captureExport() {
+      var snapshot = { fingerprint: currentFingerprint, count: count };
+      var requestedAt = Date.now();
+      return function () { return markExportRequested(requestedAt, snapshot); };
     }
 
     function snooze() {
@@ -154,7 +168,7 @@
 
     readLatest();
     return { observe: observe, status: refresh, refresh: refresh,
-      markExportRequested: markExportRequested, snooze: snooze };
+      markExportRequested: markExportRequested, captureExport: captureExport, snooze: snooze };
   }
 
   var api = { create: create };

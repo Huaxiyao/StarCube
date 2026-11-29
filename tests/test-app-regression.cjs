@@ -51,13 +51,15 @@ function harness(options = {}) {
       append(...children){for(const child of children)this.appendChild(child);},
       replaceChildren(...children){this.replacements++;for(const child of this.children)child.parentNode=null;this.children=[];for(const child of children){if(child.tagName==='#FRAGMENT')for(const item of child.children)this.appendChild(item);else this.appendChild(child);}},
       remove(){if(this.parentNode)this.parentNode.children=this.parentNode.children.filter(child=>child!==this);},
-      setAttribute(key,value){this.attributes[key]=String(value);},getAttribute(key){return this.attributes[key] ?? null;},
+      setAttribute(key,value){this.attributes[key]=String(value);},getAttribute(key){return this.attributes[key] ?? null;},removeAttribute(key){delete this.attributes[key];},
       setPointerCapture(id){captured.add(id);},releasePointerCapture(id){if(captured.delete(id))this.dispatch('lostpointercapture',{pointerId:id});},hasPointerCapture(id){return captured.has(id);},
       click(){if(this.tagName==='A')downloads.push({name:this.download,blob:blobUrls.get(this.href)});this.dispatch('click',{target:this});},focus(options){this.focusCalls.push(options||null);document.activeElement=this;},scrollIntoView(options){this.scrollIntoViewCalls.push(options||null);},querySelectorAll(selector){return descendants(this).filter(child=>selector===child.tagName.toLowerCase());},
+      querySelector(selector){return selector.startsWith('#') ? document.getElementById(selector.slice(1)) : null;},
       closest(selector){const match=/^\[([^\]]+)\]$/.exec(selector);if(match&&this.getAttribute(match[1])!==null)return this;return this.parentNode?.closest(selector)||null;},
       showModal(){this.open=true;},close(){if(this.open){this.open=false;this.dispatch('close',{target:this});}},
       getBoundingClientRect(){return {left:0,top:0,width:this.clientWidth||760,height:236};}});
     Object.defineProperty(node,'isConnected',{get(){return !!this.id || !!this.parentNode?.isConnected;}});
+    Object.defineProperty(node,'ownerDocument',{get(){return document;}});
     Object.defineProperty(node,'textContent',{get(){return content || this.children.map(child=>child.textContent).join('');},set(value){content=String(value);this.children=[];this.textWrites++;}});
     Object.defineProperty(node,'className',{get(){return className;},set(value){className=String(value);}});
     if(id==='solver-src') content='/*'+'solver placeholder '.repeat(100)+'*/';
@@ -65,13 +67,17 @@ function harness(options = {}) {
   }
   function descendants(node){return node.children.flatMap(child=>[child,...descendants(child)]);}
   const document=Object.assign(eventTarget(),{hidden:false,
-    getElementById(id){if(!nodes.has(id))nodes.set(id,element('div',id));return nodes.get(id);},
+    getElementById(id){if(!nodes.has(id)){const node=element('div',id);if(['formulaLibrary','formulaDetail','formulaCustomForm'].includes(id))node.hidden=true;nodes.set(id,node);}return nodes.get(id);},
     createElement:tag=>element(tag),createElementNS:(ns,tag)=>element(tag),createDocumentFragment:()=>element('#fragment'),
     execCommand:options.execCommand});
   document.documentElement=element('html');
   document.body=element('body');
   const navigator=options.navigator !== undefined ? options.navigator : (options.clipboard ? {clipboard:options.clipboard} : {});
-  const window=Object.assign(eventTarget(),{innerWidth:options.width || 1440,scrollX:0,scrollY:0,scrollCalls:[],scrollTo(x,y){this.scrollX=x;this.scrollY=y;this.scrollCalls.push({x,y});},localStorage:storage,sessionStorage:{getItem:k=>sessionEntries.get(k)||null,setItem:(k,v)=>sessionEntries.set(k,v)},location:{protocol:'file:',href:'file:///test/starcube.html'},confirm:()=>true,navigator});
+  const perf={now:()=>now};
+  const raf=callback=>{const id=sequence++;rafs.set(id,callback);return id;};
+  const caf=id=>{rafs.delete(id);};
+  const window=Object.assign(eventTarget(),{innerWidth:options.width || 1440,scrollX:0,scrollY:0,scrollCalls:[],scrollTo(x,y){this.scrollX=x;this.scrollY=y;this.scrollCalls.push({x,y});},localStorage:storage,sessionStorage:{getItem:k=>sessionEntries.get(k)||null,setItem:(k,v)=>sessionEntries.set(k,v)},location:{protocol:'file:',href:'file:///test/starcube.html'},confirm:()=>true,navigator,performance:perf,requestAnimationFrame:raf,cancelAnimationFrame:caf,getComputedStyle:()=>({getPropertyValue:()=>''})});
+  window.matchMedia=()=>({matches:false});
   if(options.nativeBridge)window.StarCubeNative=options.nativeBridge;
   class Worker {
     constructor(){this.requests=[];workers.push(this);}
@@ -80,13 +86,13 @@ function harness(options = {}) {
     deliver(data){this.onmessage({data});}
   }
   const quietConsole={warn(...args){warnings.push(args.join(' '));},error(...args){warnings.push(args.join(' '));},log(){}};
-  const context={window,self:window,document,navigator,localStorage:storage,Worker,performance:{now:()=>now},console:quietConsole,
+  const context={window,self:window,document,navigator,localStorage:storage,Worker,performance:perf,console:quietConsole,
     setTimeout(callback,delay){const id=sequence++;timers.set(id,{callback,at:now+(delay||0)});return id;},clearTimeout(id){timers.delete(id);},
     setInterval(callback,delay){const id=sequence++,interval=Math.max(1,Number(delay)||0);timers.set(id,{callback,at:now+interval,interval});return id;},clearInterval(id){timers.delete(id);},
-    requestAnimationFrame(callback){const id=sequence++;rafs.set(id,callback);return id;},cancelAnimationFrame(id){rafs.delete(id);},
+    requestAnimationFrame:raf,cancelAnimationFrame:caf,
     Blob:class{constructor(parts,settings){this.parts=parts;this.type=settings&&settings.type;}},URL:{createObjectURL(blob){const url='blob:test-app-regression-'+(++urlSequence);blobUrls.set(url,blob);return url;},revokeObjectURL(url){blobUrls.delete(url);}},Date:HarnessDate,Math,JSON,String,Array,Object,Number,Map,Set,Infinity,isFinite};
   vm.createContext(context);
-  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','challenge.js','formula-catalog.js','formula-moves.js','cross-solver.js','formulas.js','app.js']) {
+  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','challenge.js','formula-catalog.js','formula-moves.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
     const file=path.join(__dirname,'../src',name);
     if(name==='store.js'&&!fs.existsSync(file))continue;
     if(name==='app.js'&&options.audioFactory)window.StarCubeAudio={create:options.audioFactory};
@@ -127,14 +133,16 @@ function hold(h){h.key('keydown');h.advance(300);assert.equal(status(h),'按住'
 function finish(h,elapsed=1000){h.advance(elapsed);h.key('keydown');h.key('keyup');assert.equal(h.text('count'),'1');}
 function hueName(hex){const s=hex.replace('#','');const rgb=[0,2,4].map(offset=>parseInt(s.slice(offset,offset+2),16)/255);const max=Math.max(...rgb),min=Math.min(...rgb),delta=max-min;if(delta<0.08)return max>0.8?'white':'neutral';let hue=max===rgb[0]?(rgb[1]-rgb[2])/delta:max===rgb[1]?2+(rgb[2]-rgb[0])/delta:4+(rgb[0]-rgb[1])/delta;hue=(hue*60+360)%360;return hue<18||hue>=345?'red':hue<38?'orange':hue<78?'yellow':hue<175?'green':hue<275?'blue':'other';}
 
-test('Formula practice is a browser tab and stays hidden with the Android bridge',()=>{
+test('Formula practice is reachable with the Android bridge and blocked while timing',()=>{
   const browser = harness();
   assert.equal(browser.nodes.get('navFormulas').hidden, false);
   hold(browser);
   assert.equal(browser.nodes.get('navFormulas').disabled, true);
   const android = harness({nativeBridge: {}});
-  assert.equal(android.nodes.get('navFormulas').hidden, true);
+  assert.equal(android.nodes.get('navFormulas').hidden, false);
   android.click('navFormulas');
+  assert.equal(android.nodes.get('app').dataset.view, 'formulas');
+  assert.equal(android.window.StarCubeApp.handleBack(), true);
   assert.equal(android.nodes.get('app').dataset.view, 'timer');
 });
 
@@ -871,6 +879,26 @@ test('backup metadata write failure does not put record storage into memory mode
   hold(h);h.advance(1234);h.key('keydown');h.key('keyup');
   assert.equal(h.readRecords().length,101);assert.ok(h.readRecords().some(row=>row.ms===1234));
   assert.equal(h.document.getElementById('storageBanner').hidden,true);
+});
+
+test('application JSON export includes formula study and legacy file import leaves it intact', async()=>{
+  const h=harness();
+  const store=h.window.StarCubeStore.create({storage:h.storage});
+  const study={favorite:true,status:'mastered',custom:{algorithm:'R U2',active:true}};
+  const id='PLL:T Perm';
+  store.formulaStudy.update(id,study);
+  h.click('exportData');
+  assert.deepEqual(h.exportedPayloads().at(-1).formulaStudy[id],study);
+
+  const payload=JSON.stringify({format:'starcube',version:2,records:[record(0)]});
+  const file=h.document.getElementById('importFile');
+  file.files=[{size:payload.length,text:()=>Promise.resolve(payload)}];
+  file.dispatch('change');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(h.text('dataFeedback'),/已导入 1 条/);
+  assert.equal(h.readRecords().length,1);
+  h.click('exportData');
+  assert.deepEqual(h.exportedPayloads().at(-1).formulaStudy[id],study);
 });
 
 test('cross-tab backup-only events refresh reminders without changing records',()=>{
@@ -2199,15 +2227,51 @@ test('3D cube skin persistence, coreAo50, extended review analytics/overlays, Cr
   assert.equal(h.readRecords().length,56);
   assert.equal(h.readRecords().at(-1).ms,11250);
 
-  // 6. 安卓桥接契约：隐藏公式入口与 3D 跳转按钮，但弹窗 Cross 文本解法可用
+  // 6. 安卓桥接契约：公式入口、3D 跳转按钮和 Cross 文本解法均可用
   const android=harness({nativeBridge:{getVersion:()=>'2.1.0'},records:[{id:1,ms:12000,penalty:'ok',scramble:"R U F2",at:now.toISOString()}]});
-  assert.equal(android.nodes.get('navFormulas').hidden,true);
+  assert.equal(android.nodes.get('navFormulas').hidden,false);
   android.click('navReview');
   android.click('reviewInspect');
   assert.equal(android.document.getElementById('recordCrossSection').hidden,false);
-  assert.equal(android.document.getElementById('recordOpenCross3D').hidden,true);
+  assert.equal(android.document.getElementById('recordOpenCross3D').hidden,false);
   android.click('recordSolveCross');
   assert.equal(android.document.getElementById('recordCrossResult').hidden,false);
+});
+
+test('Formula practice emits layered native haptics and respects haptics setting',()=>{
+  const haptics=[];
+  const h=harness({
+    width:390,
+    nativeBridge:{
+      getVersion:()=>'2.4.0',
+      haptic(kind){haptics.push(kind);}
+    }
+  });
+  h.click('navFormulas');
+  const seriesButtons=h.document.getElementById('formulaSeriesList').children;
+  // 打开 F2L 系列并进入第一条公式
+  seriesButtons[1].click();
+  const caseButtons=h.document.getElementById('formulaCases').children;
+  assert.ok(caseButtons.length>0,'F2L cases should render');
+  caseButtons[0].click();
+  haptics.length=0;
+
+  h.click('formulaNext');
+  h.click('formulaPrev');
+  h.click('formulaPlay');
+  h.click('formulaPlay');
+  h.click('formulaRestart');
+  h.click('formulaFavorite');
+  h.click('formulaCameraReset');
+  assert.deepEqual(haptics,['ready','ready','tap','tap','ready','tap','tap']);
+
+  // 关闭触觉轻震动开关后，公式页交互不应再触发震动
+  h.click('hapticsToggle');
+  haptics.length=0;
+  h.click('formulaNext');
+  h.click('formulaPlay');
+  h.click('formulaFavorite');
+  assert.deepEqual(haptics,[]);
 });
 
 Promise.all(pendingTests).then(()=>{

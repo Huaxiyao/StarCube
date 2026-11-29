@@ -1,13 +1,16 @@
 (function (root) {
   'use strict';
 
-  const { faces, solved, apply, describe, inverse } = root.StarCubeFormulaMoves;
+  const { solved, apply, describe, inverse } = root.StarCubeFormulaMoves;
   const catalog = root.StarCubeFormulaCatalog;
   const CrossSolver = root.StarCubeCrossSolver || null;
+  const Cube3D = root.StarCubeCube3D;
   const sune = "R U R' U R U2 R'";
   const ua = "R U' R U R U R U' R' U' R2";
   const complete = '顶层已完成，魔方已复原。';
   const pageSize = 24;
+  const orbitHint = '<br>拖动或轻扫旋转 · 方向键微调';
+  const statusLabels = { unlearned: '未学', practicing: '练习中', mastered: '已掌握' };
 
   const series = [
     {
@@ -94,6 +97,14 @@
     return collection.name === 'ZBLL' ? subset.replace(/\d+$/, '') : subset;
   }
 
+  function studyId(collection, name) {
+    return collection.name + ':' + name;
+  }
+
+  function activeAlgorithm(algorithm, study) {
+    return study.custom?.active ? study.custom.algorithm : algorithm;
+  }
+
   function pattern(doc, facelets, showSlot) {
     const grid = element(doc, 'span', 'formula-case-pattern');
     grid.setAttribute('aria-hidden', 'true');
@@ -124,108 +135,32 @@
     return grid;
   }
 
+  // cube3d.js replaced the former CSS 3D cube with an offline canvas renderer. This stays the
+  // public entry point shared by the formula page and the scramble preview.
   function createScene(host) {
-    const doc = host.ownerDocument;
-    const cube = element(doc, 'div', 'formula-cube');
-    const layer = element(doc, 'div', 'formula-rotating-layer');
-    const pieces = [];
-    const surfaces = [];
-    cube.setAttribute('aria-hidden', 'true');
-    cube.append(layer);
-    host.append(cube);
+    return Cube3D.createScene(host);
+  }
 
-    for (let x = -1; x <= 1; x++) {
-      for (let y = -1; y <= 1; y++) {
-        for (let z = -1; z <= 1; z++) {
-          if (x === 0 && y === 0 && z === 0) continue;
-          const node = element(doc, 'div', 'formula-piece');
-          const coords = [x, y, z].map(value => 'calc(var(--cube-unit) * ' + value + ')');
-          node.style.transform = 'translate3d(' + coords.join(',') + ')';
-          const sides = {};
-          for (const [letter, face] of Object.entries(faces)) {
-            const side = element(doc, 'div', 'formula-face');
-            side.style.setProperty('--face-tilt', face.tilt);
-            sides[letter] = side;
-            node.append(side);
-          }
-          pieces.push({ x, y, z, node, sides });
-          cube.append(node);
-        }
-      }
-    }
-    for (const [letter, face] of Object.entries(faces)) {
-      for (let i = 0; i < 9; i++) {
-        const [x, y, z] = face.position(Math.floor(i / 3), i % 3);
-        const piece = pieces.find(candidate => candidate.x === x && candidate.y === y && candidate.z === z);
-        const sticker = element(doc, 'span', 'formula-sticker');
-        piece.sides[letter].append(sticker);
-        surfaces.push(sticker);
-      }
-    }
-
-    let pitch, yaw, drag;
-    function orbit() {
-      pitch = Math.max(-78, Math.min(78, pitch));
-      cube.style.transform = 'rotateX(' + pitch + 'deg) rotateY(' + yaw + 'deg)';
-    }
-    function resetCamera() {
-      pitch = -27;
-      yaw = -34;
-      orbit();
-    }
-    resetCamera();
-    host.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || drag) return;
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, pitch, yaw };
-      host.setPointerCapture(event.pointerId);
-    });
-    host.addEventListener('pointermove', event => {
-      if (drag?.id !== event.pointerId) return;
-      yaw = drag.yaw + (event.clientX - drag.x) * 0.55;
-      pitch = drag.pitch - (event.clientY - drag.y) * 0.55;
-      orbit();
-    });
-    function stopDrag(event) {
-      if (drag?.id === event.pointerId) drag = null;
-    }
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => host.addEventListener(type, stopDrag));
-    host.addEventListener('keydown', event => {
-      const turns = { ArrowLeft: [0, -12], ArrowRight: [0, 12], ArrowUp: [-12, 0], ArrowDown: [12, 0] };
-      const turn = turns[event.key];
-      if (!turn) return;
-      event.preventDefault();
-      pitch += turn[0];
-      yaw += turn[1];
-      orbit();
-    });
-
-    function show(facelets, colorAttr) {
-      for (const piece of pieces) {
-        if (piece.node.parentNode === layer) cube.append(piece.node);
-      }
-      layer.style.transform = '';
-      const useCubeColor = colorAttr === 'cubeColor';
-      surfaces.forEach((node, index) => {
-        if (useCubeColor) {
-          delete node.dataset.formulaColor;
-          node.dataset.cubeColor = facelets[index];
-        } else {
-          delete node.dataset.cubeColor;
-          node.dataset.formulaColor = facelets[index];
-        }
-      });
-    }
-
-    function rotate(move, progress) {
-      if (!layer.firstChild) {
-        for (const piece of pieces) {
-          if (move.layers.includes(piece[move.axis.toLowerCase()])) layer.append(piece.node);
-        }
-      }
-      layer.style.transform = 'rotate' + move.axis + '(' + (move.degrees * progress) + 'deg)';
-    }
-
-    return { show, rotate, resetCamera };
+  // Compact on-stage reminder of the move being shown: its token plus a turn arrow.
+  function createTurnBadge(doc) {
+    const svg = 'http://www.w3.org/2000/svg';
+    const node = element(doc, 'span', 'formula-turn-badge');
+    const token = element(doc, 'b', 'formula-turn-badge-token');
+    const icon = doc.createElementNS(svg, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '2.4');
+    icon.setAttribute('stroke-linecap', 'round');
+    icon.setAttribute('stroke-linejoin', 'round');
+    const arc = doc.createElementNS(svg, 'path');
+    arc.setAttribute('d', 'M10.9 19.4a6.5 6.5 0 1 1 4.4-12');
+    const head = doc.createElementNS(svg, 'path');
+    head.setAttribute('d', 'M13.7 10.1 18.9 9.5 16.9 4.6');
+    icon.append(arc, head);
+    node.setAttribute('aria-hidden', 'true');
+    node.append(token, icon);
+    return { node, token, icon };
   }
 
   function create(view, hooks) {
@@ -240,6 +175,8 @@
     const caseList = byId('Cases');
     const search = byId('Search');
     const group = byId('Group');
+    const statusFilter = byId('StatusFilter');
+    const favoritesFilter = byId('FavoritesFilter');
     const noMatches = byId('NoMatches');
     const count = byId('Count');
     const more = byId('More');
@@ -247,7 +184,20 @@
     const pages = [seriesIndex, library, detail];
     const title = byId('Title');
     const description = byId('Description');
+    const studyPanel = byId('Study');
+    const studyStatus = byId('StudyStatus');
+    const favorite = byId('Favorite');
+    const sourceRow = byId('SourceRow');
+    const source = byId('Source');
+    const editCustom = byId('EditCustom');
+    const resetCustom = byId('ResetCustom');
+    const customForm = byId('CustomForm');
+    const customInput = byId('CustomInput');
+    const studyFeedback = byId('StudyFeedback');
     const orbitHelp = byId('OrbitHelp');
+    const orbit = byId('Orbit');
+    const turnBadge = createTurnBadge(doc);
+    orbit.append(turnBadge.node);
     const skinSelect = byId('SkinSelect');
     const status = byId('Status');
     const instruction = byId('StepDetail');
@@ -282,6 +232,23 @@
     let playing = false;
     let delay = 0;
     let hintVisible = false;
+    let studyEntries = hooks.study.load();
+    let listStudy;
+    let onlyFavorites = false;
+    let lastCameraResetHapticAt = 0;
+    const seriesProgress = new Map();
+
+    // 通过原生桥接或上层开关触发轻触觉反馈，支持 ready（刻度）与 tap（按键）
+    function triggerHaptic(kind) {
+      if (typeof hooks.haptic === 'function') {
+        try { hooks.haptic(kind); } catch (err) {}
+        return;
+      }
+      const nativeBridge = root.StarCubeNative;
+      if (nativeBridge && typeof nativeBridge.haptic === 'function') {
+        try { nativeBridge.haptic(kind); } catch (err) {}
+      }
+    }
 
     function syncSkin(value) {
       if (skinSelect && value) skinSelect.value = value;
@@ -296,6 +263,18 @@
 
     function activeColorAttr() {
       return isCrossMode ? 'cubeColor' : 'formulaColor';
+    }
+
+    // The move the step guide should point at. Blind practice keeps it hidden until asked.
+    function nextMove() {
+      const current = turn ? turn.to : step;
+      if (!moves || current >= moves.length || (mode === 'practice' && !hintVisible)) return null;
+      return moves[current];
+    }
+
+    function syncGuide() {
+      const move = nextMove();
+      scene.guide(move ? describe(move) : null);
     }
 
     function render() {
@@ -324,6 +303,13 @@
         if (index + 1 === highlighted) button.setAttribute('aria-current', 'step');
         else button.removeAttribute('aria-current');
       });
+      // The badge names the move the arrow on the cube is describing.
+      const badgeMove = turn ? (practicing && !hintVisible ? null : turn.move) : nextMove();
+      turnBadge.node.classList.toggle('is-visible', !!badgeMove);
+      if (badgeMove) {
+        if (turnBadge.token.textContent !== badgeMove) turnBadge.token.textContent = badgeMove;
+        turnBadge.icon.style.transform = badgeMove.includes("'") ? 'scaleX(-1)' : '';
+      }
       prev.disabled = current === 0;
       next.disabled = !forward;
       play.hidden = practicing || moves.length === 0;
@@ -338,6 +324,7 @@
       step = index;
       hintVisible = false;
       scene.show(states[index], activeColorAttr());
+      syncGuide();
       render();
     }
 
@@ -401,7 +388,10 @@
       pause();
       finishTurn();
       const index = step + offset;
-      if (index >= 0 && index <= moves.length) animateStep(index);
+      if (index >= 0 && index <= moves.length) {
+        triggerHaptic('ready');
+        animateStep(index);
+      }
     }
 
     function changeMode(nextMode) {
@@ -429,7 +419,10 @@
         const button = element(doc, 'button', 'formula-move', move);
         button.type = 'button';
         button.setAttribute('aria-label', '第 ' + (index + 1) + ' 步 ' + move);
-        button.addEventListener('click', () => navigate(index + 1));
+        button.addEventListener('click', () => {
+          triggerHaptic('ready');
+          navigate(index + 1);
+        });
         return button;
       });
       movesList.replaceChildren(...buttons);
@@ -443,6 +436,85 @@
       if (focus && typeof focus.focus === 'function') focus.focus();
     }
 
+    function studyFor(id) {
+      return studyEntries[id] || {};
+    }
+
+    function renderSeriesProgress() {
+      for (const [item, { label, bar }] of seriesProgress) {
+        const cases = catalog[item.name];
+        const mastered = cases.filter(([name]) => studyFor(studyId(item, name)).status === 'mastered').length;
+        label.textContent = '已掌握 ' + mastered + '/' + cases.length;
+        bar.value = mastered;
+      }
+    }
+
+    function showStudyFeedback(message, invalid = false) {
+      studyFeedback.textContent = message;
+      studyFeedback.classList.toggle('is-error', invalid);
+    }
+
+    function setEditing(editing, restoreFocus = false) {
+      customForm.hidden = !editing;
+      editCustom.setAttribute('aria-expanded', String(editing));
+      customInput.removeAttribute('aria-invalid');
+      if (editing) {
+        pause();
+        finishTurn();
+        const custom = studyFor(selected.id).custom;
+        customInput.value = custom ? custom.algorithm : selected.defaultAlgorithm;
+        customInput.focus();
+      } else if (restoreFocus) editCustom.focus();
+    }
+
+    function renderStudyControls() {
+      const study = studyFor(selected.id);
+      studyStatus.value = study.status || 'unlearned';
+      favorite.textContent = study.favorite ? '★ 已收藏' : '☆ 收藏';
+      favorite.setAttribute('aria-pressed', String(!!study.favorite));
+      editCustom.textContent = study.custom ? '编辑公式' : '自定义公式';
+      sourceRow.hidden = !study.custom;
+      source.value = study.custom?.active ? 'custom' : 'default';
+      if (orbitHelp) orbitHelp.innerHTML = (study.custom?.active ? '自定义练习局面' : '起始朝向 · 顶黄 / 前绿') + orbitHint;
+
+      const algorithm = activeAlgorithm(selected.defaultAlgorithm, study);
+      if (algorithm !== selected.algorithm) {
+        selected.algorithm = algorithm;
+        selected.moves = algorithm.split(' ');
+        selected.setup = setupMoves(collection, selected.moves);
+        changeMode(mode);
+      }
+    }
+
+    function refreshStudy() {
+      const latest = hooks.study.load();
+      if (latest === studyEntries) return;
+      studyEntries = latest;
+      renderSeriesProgress();
+      if (!library.hidden) {
+        const focusedId = doc.activeElement?.dataset.formulaId;
+        filterCases(visible);
+        if (focusedId) focusCaseAfterRefresh(focusedId).focus({ preventScroll: true });
+      }
+      if (!detail.hidden && !isCrossMode) renderStudyControls();
+    }
+
+    function updateStudy(changes, message) {
+      try {
+        hooks.study.update(selected.id, changes);
+      } catch (err) {
+        renderStudyControls();
+        const invalid = err.code === 'INVALID_FORMULA_STUDY';
+        if (invalid && !customForm.hidden) customInput.setAttribute('aria-invalid', 'true');
+        showStudyFeedback(invalid ? err.message : '本地存储写入失败，此次修改未保存。', true);
+        return false;
+      }
+      refreshStudy();
+      showStudyFeedback('');
+      if (hooks.onStudyChange) hooks.onStudyChange(message);
+      return true;
+    }
+
     function openCase(entry) {
       isCrossMode = false;
       if (crossBar) crossBar.hidden = true;
@@ -450,10 +522,13 @@
       scene.resetCamera();
       title.textContent = entry.name;
       description.textContent = entry.recognize;
-      if (orbitHelp) orbitHelp.innerHTML = '起始朝向 · 顶黄 / 前绿<br>拖动或按方向键查看';
       byId('Back').textContent = '← 返回 ' + collection.name;
-      selected = entry;
-      changeMode('demo');
+      selected = { ...entry };
+      mode = 'demo';
+      studyPanel.hidden = false;
+      setEditing(false);
+      showStudyFeedback('');
+      renderStudyControls();
       showPage(detail, title);
     }
 
@@ -473,7 +548,7 @@
       title.textContent = 'Cross · ' + res.label + '十字（' + res.optimalMoves + ' 步最优）';
       description.textContent = setupDesc + ' · 最优解法：' + (sol.text || '无需转动，底层十字已完成');
       if (orbitHelp) {
-        orbitHelp.innerHTML = 'Cross 朝向 · ' + res.label + '（' + res.orientation + '）<br>拖动或按方向键查看';
+        orbitHelp.innerHTML = 'Cross 朝向 · ' + res.label + '（' + res.orientation + '）' + orbitHint;
       }
       if (crossStatus) {
         crossStatus.classList.remove('is-error');
@@ -511,6 +586,7 @@
       autoDot.style.background = bestRes.hex;
       autoBtn.append(autoDot, doc.createTextNode('自动 ★ ' + bestRes.shortLabel + ' ' + bestRes.optimalMoves + '步'));
       autoBtn.addEventListener('click', () => {
+        triggerHaptic('ready');
         crossSelectedColor = 'auto';
         crossSelectedSolution = 0;
         renderCrossSolutionsBar();
@@ -529,6 +605,7 @@
         const star = colorKey === bestColor ? ' ★' : '';
         btn.append(dot, doc.createTextNode(res.shortLabel + ' · ' + res.optimalMoves + '步' + star));
         btn.addEventListener('click', () => {
+          triggerHaptic('ready');
           crossSelectedColor = colorKey;
           crossSelectedSolution = 0;
           renderCrossSolutionsBar();
@@ -548,6 +625,7 @@
         const lenSpan = element(doc, 'span', 'cross-solution-len', sol.length + '步');
         btn.append(textSpan, lenSpan);
         btn.addEventListener('click', () => {
+          triggerHaptic('ready');
           crossSelectedSolution = idx;
           renderCrossSolutionsBar();
           applyCrossSelection();
@@ -583,6 +661,8 @@
       collection = series[0];
       selectedSeriesButton = triggerButton || crossSeriesButton || null;
       if (crossBar) crossBar.hidden = false;
+      studyPanel.hidden = true;
+      setEditing(false);
       if (!scene) scene = createScene(byId('Orbit'));
       scene.resetCamera();
       byId('Back').textContent = '← 返回公式系列';
@@ -603,9 +683,10 @@
     }
 
     function caseCard([name, subset, algorithm]) {
-      const moves = algorithm.split(' ');
-      // F2L, OLL and COLL deliberately end at the next practice stage.
-      const setup = setupMoves(collection, moves);
+      const id = studyId(collection, name);
+      const study = studyFor(id);
+      const setup = setupMoves(collection, algorithm.split(' '));
+      const moveCount = activeAlgorithm(algorithm, study).split(' ').length;
       const title = caseName(collection, name);
       const subsetText = subsetLabel(subset);
       const button = element(doc, 'button', 'formula-case');
@@ -614,19 +695,21 @@
       arrow.setAttribute('aria-hidden', 'true');
       label.append(
         element(doc, 'strong', 'formula-case-name', title),
-        element(doc, 'span', 'formula-case-meta', subsetText + ' · ' + moves.length + ' 步')
+        element(doc, 'span', 'formula-case-meta', subsetText + ' · ' + moveCount + ' 步 · ' + statusLabels[study.status || 'unlearned'])
       );
+      if (study.favorite) label.lastChild.append(' · ', element(doc, 'span', 'formula-case-favorite', '★ 收藏'));
       button.type = 'button';
+      button.dataset.formulaId = id;
       button.append(pattern(doc, facelets(setup), collection.name === 'F2L'), label, arrow);
       const noteKey = collection.name === 'COLL' ? 'COLL ' + name : name;
-      const exercise = { name: title, recognize: recognition[noteKey] || subsetText + ' · ' + collection.description,
-        moves, setup, button, completion: collection.completion };
+      const exercise = { id, name: title, recognize: recognition[noteKey] || subsetText + ' · ' + collection.description,
+        defaultAlgorithm: algorithm, completion: collection.completion };
       button.addEventListener('click', () => openCase(exercise));
       return button;
     }
 
-    function showMore() {
-      const batch = filtered.slice(visible, visible + pageSize);
+    function showMore(size = pageSize) {
+      const batch = filtered.slice(visible, visible + size);
       caseList.append(...batch.map(caseCard));
       visible += batch.length;
       count.textContent = '显示 ' + visible + ' / ' + filtered.length + ' 条';
@@ -634,15 +717,22 @@
       more.hidden = visible >= filtered.length;
     }
 
-    function filterCases() {
+    function filterCases(limit = pageSize) {
       const query = searchKey(search.value);
-      filtered = catalog[collection.name].filter(([name, subset]) =>
-        (!group.value || groupKey(collection, subset) === group.value) &&
-        searchKey(caseName(collection, name) + ' ' + subset + ' ' + subsetLabel(subset)).includes(query)
-      );
+      filtered = catalog[collection.name].filter(([name, subset]) => {
+        const study = studyFor(studyId(collection, name));
+        return (!group.value || groupKey(collection, subset) === group.value) &&
+          (!onlyFavorites || study.favorite) && (!statusFilter.value || (study.status || 'unlearned') === statusFilter.value) &&
+          searchKey(caseName(collection, name) + ' ' + subset + ' ' + subsetLabel(subset)).includes(query);
+      });
       caseList.replaceChildren();
       visible = 0;
-      showMore();
+      listStudy = studyEntries;
+      showMore(Math.max(limit, pageSize));
+    }
+
+    function focusCaseAfterRefresh(id) {
+      return Array.from(caseList.children).find(button => button.dataset.formulaId === id) || libraryTitle;
     }
 
     function openSeries(chosen, button) {
@@ -662,6 +752,9 @@
         group.append(option);
       }
       group.value = '';
+      statusFilter.value = '';
+      onlyFavorites = false;
+      favoritesFilter.setAttribute('aria-pressed', 'false');
       filterCases();
       showPage(library, libraryTitle);
     }
@@ -673,8 +766,17 @@
         element(doc, 'strong', 'formula-series-name', item.title),
         element(doc, 'span', 'formula-series-description', item.description)
       );
-      const metaLabel = item.isCrossSolver ? item.metaText : (catalog[item.name].length + ' 条');
-      const meta = element(doc, 'span', 'formula-series-meta', metaLabel);
+      const meta = element(doc, 'span', 'formula-series-meta', item.isCrossSolver ? item.metaText : '');
+      if (!item.isCrossSolver) {
+        const progress = element(doc, 'span', 'formula-series-progress');
+        const label = element(doc, 'span', '');
+        const bar = doc.createElement('progress');
+        bar.max = catalog[item.name].length;
+        bar.setAttribute('aria-hidden', 'true');
+        progress.append(label, bar);
+        meta.append(progress);
+        seriesProgress.set(item, { label, bar });
+      }
       const arrow = element(doc, 'span', 'formula-series-arrow', '›');
       arrow.setAttribute('aria-hidden', 'true');
       meta.append(arrow);
@@ -688,9 +790,13 @@
       }
       byId('SeriesList').append(button);
     }
+    renderSeriesProgress();
 
     if (crossSolveBtn && crossScrambleInput) {
-      crossSolveBtn.addEventListener('click', () => solveCrossScramble(crossScrambleInput.value, true));
+      crossSolveBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
+        solveCrossScramble(crossScrambleInput.value, true);
+      });
       crossScrambleInput.addEventListener('keydown', event => {
         if (event.key === 'Enter') {
           event.preventDefault();
@@ -700,6 +806,7 @@
     }
     if (crossUseCurrentBtn) {
       crossUseCurrentBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
         const current = typeof hooks.getCurrentScramble === 'function' ? hooks.getCurrentScramble() : '';
         if (!current) {
           if (crossStatus) {
@@ -713,6 +820,7 @@
     }
     if (crossRandomBtn && CrossSolver) {
       crossRandomBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
         solveCrossScramble(CrossSolver.randomScramble(20), true);
       });
     }
@@ -723,6 +831,7 @@
         const sol = (res.solutions || [])[crossSelectedSolution];
         const copyText = ((res.setup ? res.setup + (sol && sol.text ? ' ' : '') : '') + (sol && sol.text ? sol.text : '')).trim();
         if (!copyText) return;
+        triggerHaptic('tap');
         if (typeof hooks.copyText === 'function') {
           hooks.copyText(copyText, '已复制 Cross 解法');
         } else if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
@@ -731,40 +840,113 @@
       });
     }
 
-    search.addEventListener('input', filterCases);
-    group.addEventListener('change', filterCases);
+    search.addEventListener('input', () => filterCases());
+    group.addEventListener('change', () => filterCases());
+    statusFilter.addEventListener('change', () => filterCases());
+    favoritesFilter.addEventListener('click', () => {
+      triggerHaptic('tap');
+      onlyFavorites = !onlyFavorites;
+      favoritesFilter.setAttribute('aria-pressed', String(onlyFavorites));
+      filterCases();
+    });
+    favorite.addEventListener('click', () => {
+      triggerHaptic('tap');
+      const value = !studyFor(selected.id).favorite;
+      updateStudy({ favorite: value }, value ? '已收藏' : '已取消收藏');
+    });
+    studyStatus.addEventListener('change', () => {
+      triggerHaptic('tap');
+      updateStudy({ status: studyStatus.value }, '学习状态已更新');
+    });
+    editCustom.addEventListener('click', () => {
+      showStudyFeedback('');
+      setEditing(customForm.hidden);
+    });
+    byId('CancelCustom').addEventListener('click', () => {
+      showStudyFeedback('');
+      setEditing(false, true);
+    });
+    customInput.addEventListener('input', () => {
+      customInput.removeAttribute('aria-invalid');
+      showStudyFeedback('');
+    });
+    customForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (updateStudy({ custom: { algorithm: customInput.value, active: true } }, '已保存并使用自定义公式')) {
+        triggerHaptic('tap');
+        setEditing(false, true);
+      }
+    });
+    source.addEventListener('change', () => {
+      triggerHaptic('tap');
+      const custom = studyFor(selected.id).custom;
+      updateStudy({ custom: { ...custom, active: source.value === 'custom' } }, '已切换当前公式');
+    });
+    resetCustom.addEventListener('click', () => {
+      if (updateStudy({ custom: null }, '已恢复默认公式')) {
+        triggerHaptic('tap');
+        setEditing(false, true);
+      }
+    });
     more.addEventListener('click', () => {
       const firstNew = visible;
       showMore();
       caseList.children[firstNew]?.focus();
     });
-    byId('LibraryBack').addEventListener('click', () => showPage(seriesIndex, selectedSeriesButton));
-    byId('Back').addEventListener('click', () => {
+    function backFromLibrary() {
+      showPage(seriesIndex, selectedSeriesButton);
+    }
+
+    function backFromDetail() {
       pause();
       finishTurn();
       if (isCrossMode) {
         isCrossMode = false;
         showPage(seriesIndex, selectedSeriesButton || crossSeriesButton);
       } else {
-        showPage(library, selected.button);
+        if (listStudy !== studyEntries) filterCases(visible);
+        showPage(library, focusCaseAfterRefresh(selected.id));
       }
-    });
+    }
+
+    byId('LibraryBack').addEventListener('click', backFromLibrary);
+    byId('Back').addEventListener('click', backFromDetail);
     const cameraReset = byId('CameraReset');
-    cameraReset.addEventListener('click', () => scene.resetCamera());
+    function resetCameraWithHaptic() {
+      scene.resetCamera();
+      const now = Date.now();
+      if (now - lastCameraResetHapticAt > 120) {
+        lastCameraResetHapticAt = now;
+        triggerHaptic('tap');
+      }
+    }
+    cameraReset.addEventListener('click', resetCameraWithHaptic);
     cameraReset.addEventListener('pointerup', event => {
       // A touch immediately after orbiting may deliver pointer events without a click.
       if (event.pointerType === 'touch' && doc.elementFromPoint(event.clientX, event.clientY) === cameraReset) {
-        scene.resetCamera();
+        resetCameraWithHaptic();
       }
     });
     modes.forEach(button => button.addEventListener('click', () => {
-      if (button.dataset.formulaMode !== mode) changeMode(button.dataset.formulaMode);
+      if (button.dataset.formulaMode !== mode) {
+        triggerHaptic('tap');
+        changeMode(button.dataset.formulaMode);
+      }
     }));
     prev.addEventListener('click', () => stepBy(-1));
     next.addEventListener('click', () => stepBy(1));
-    restart.addEventListener('click', () => navigate(0));
-    hint.addEventListener('click', () => { hintVisible = true; render(); });
+    restart.addEventListener('click', () => {
+      triggerHaptic('ready');
+      navigate(0);
+    });
+    hint.addEventListener('click', () => {
+      triggerHaptic('ready');
+      hintVisible = true;
+      syncGuide();
+      render();
+    });
     play.addEventListener('click', () => {
+      triggerHaptic('tap');
       if (playing) {
         pause();
         return;
@@ -784,6 +966,17 @@
     return {
       pause() { pause(); finishTurn(); },
       openCross(scrambleText) { openCross(scrambleText, crossSeriesButton); },
+      back() {
+        if (!detail.hidden) {
+          if (!isCrossMode && !customForm.hidden) {
+            showStudyFeedback('');
+            setEditing(false, true);
+          } else backFromDetail();
+        } else if (!library.hidden) backFromLibrary();
+        else return false;
+        return true;
+      },
+      refreshStudy,
       syncSkin,
       focus() {
         const heading = !seriesIndex.hidden ? seriesTitle : !library.hidden ? libraryTitle : title;

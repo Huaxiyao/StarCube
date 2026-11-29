@@ -266,7 +266,7 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .net-preview-skin-select { min-height:32px; padding:0 8px; border:1px solid var(--control-border); border-radius:8px; background:var(--panel-subtle); color:var(--text); font-size:0.75rem; }
 .net-preview-stage { margin:12px 0; padding:18px 16px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
 .net-preview-stage .net svg { width:100%; max-width:320px; margin:0 auto; }
-.net-preview-orbit { --cube-unit:clamp(38px,10vw,54px); height:clamp(220px,54vw,290px); }
+.net-preview-orbit { height:clamp(220px,54vw,290px); }
 .net-preview-orient { margin:0 0 10px; font-size:0.75rem; color:var(--muted); text-align:center; }
 .net-preview-scramble { margin:0; padding:10px 12px; border-radius:10px; background:var(--control); font:500 0.875rem/1.6 var(--mono); color:var(--text); text-align:center; overflow-wrap:anywhere; user-select:text; }
 
@@ -881,11 +881,17 @@ button:active:not(:disabled) { background:var(--control-active); }
 .formula-series-name { font-size:1rem; line-height:1.3; }
 .formula-series-description { margin-top:4px; font-size:.84rem; line-height:1.45; color:var(--muted); }
 .formula-series-meta { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:.82rem; white-space:nowrap; }
+.formula-series-progress { display:grid; justify-items:end; gap:3px; font-variant-numeric:tabular-nums; }
+.formula-series-progress progress { width:100%; height:5px; accent-color:var(--accent); }
 .formula-series-arrow { font-size:1.3rem; line-height:1; }
-.formula-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,auto); gap:8px; }
-.formula-filters input,.formula-filters select {
+.formula-filters { display:grid; grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) auto; gap:8px; }
+.formula-filters input,.formula-filters select,.formula-study select,.formula-study textarea {
   min-width:0; min-height:44px; padding:8px 10px; font:inherit; color:var(--text);
   border:1px solid var(--line); border-radius:var(--radius-control); background:var(--panel);
+}
+.formula-filters .small-btn,.formula-study button { min-height:44px; padding-inline:10px; }
+.formula-filters button[aria-pressed="true"],.formula-study button[aria-pressed="true"] {
+  border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent);
 }
 .formula-filters input::placeholder { color:var(--muted); }
 .formula-count,.formula-empty { margin:10px 0; font-size:.84rem; color:var(--muted); }
@@ -907,7 +913,6 @@ button:active:not(:disabled) { background:var(--control-active); }
 :root, html[data-cube-skin="classic"] {
   --cube-body-bg:#1d222b;
   --cube-body-border:none;
-  --cube-face-radius:8%;
   --cube-sticker-inset:8%;
   --cube-sticker-radius:12%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(29 34 43 / .16),inset 0 2px 2px rgb(250 252 255 / .21);
@@ -920,7 +925,6 @@ button:active:not(:disabled) { background:var(--control-active); }
 }
 html[data-cube-skin="stickerless"] {
   --cube-body-bg:#262c38;
-  --cube-face-radius:10%;
   --cube-sticker-inset:2.5%;
   --cube-sticker-radius:14%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(15 23 42 / .12),inset 0 2px 3px rgb(255 255 255 / .34),inset 0 -2px 3px rgb(15 23 42 / .12);
@@ -934,7 +938,6 @@ html[data-cube-skin="stickerless"] {
 html[data-cube-skin="white"] {
   --cube-body-bg:#f1f3f6;
   --cube-body-border:1px solid rgb(15 23 42 / .12);
-  --cube-face-radius:8%;
   --cube-sticker-inset:8.5%;
   --cube-sticker-radius:12%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(15 23 42 / .18),inset 0 1px 2px rgb(255 255 255 / .3);
@@ -948,7 +951,6 @@ html[data-cube-skin="white"] {
 html[data-cube-skin="carbon"] {
   --cube-body-bg:repeating-linear-gradient(45deg,#181c24 0 3px,#262d3a 3px 6px);
   --cube-body-border:1px solid rgb(255 255 255 / .08);
-  --cube-face-radius:8%;
   --cube-sticker-inset:9.5%;
   --cube-sticker-radius:11%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(255 255 255 / .22),0 0 0 1px rgb(0 0 0 / .45);
@@ -962,7 +964,6 @@ html[data-cube-skin="carbon"] {
 html[data-cube-skin="pastel"] {
   --cube-body-bg:#f4efe6;
   --cube-body-border:1px solid rgb(44 36 27 / .12);
-  --cube-face-radius:10%;
   --cube-sticker-inset:6%;
   --cube-sticker-radius:16%;
   --cube-sticker-shadow:inset 0 0 0 1px rgb(44 36 27 / .1),inset 0 2px 3px rgb(255 255 255 / .4);
@@ -976,7 +977,6 @@ html[data-cube-skin="pastel"] {
 html[data-cube-skin="contrast"] {
   --cube-body-bg:#0f1117;
   --cube-body-border:1px solid rgb(255 255 255 / .12);
-  --cube-face-radius:7%;
   --cube-sticker-inset:7.5%;
   --cube-sticker-radius:10%;
   --cube-sticker-shadow:inset 0 0 0 1.5px rgb(0 0 0 / .35),inset 0 2px 0 rgb(255 255 255 / .24);
@@ -1002,7 +1002,19 @@ html[data-cube-skin="contrast"] {
 .formula-case-name,.formula-case-meta { display:block; }
 .formula-case-name { font-weight:750; font-size:1.125rem; margin-bottom:4px; }
 .formula-case-meta { color:var(--muted); font-size:.84rem; line-height:1.45; }
+.formula-case-favorite { color:var(--accent); }
 .formula-back-button { margin-bottom:8px; }
+.formula-study { display:grid; gap:8px; margin:0 0 16px; }
+.formula-study-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.formula-study .formula-edit-button { margin-left:auto; }
+.formula-study-form {
+  display:grid; gap:8px; padding:12px; border:1px solid var(--line);
+  border-radius:var(--radius); background:var(--panel-subtle);
+}
+.formula-study textarea { width:100%; min-height:64px; resize:vertical; font-family:var(--mono); }
+.formula-study-help,.formula-study-feedback { margin:0; color:var(--muted); font-size:.84rem; line-height:1.45; }
+.formula-study-feedback:empty { display:none; }
+.formula-study-feedback.is-error { color:var(--red-text); }
 .formula-cross-bar { margin:0 0 16px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel); display:flex; flex-direction:column; gap:10px; }
 .cross-input-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .cross-input-row input { flex:1 1 240px; min-width:0; min-height:42px; padding:8px 12px; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); font:500 0.88rem var(--mono); }
@@ -1021,32 +1033,24 @@ html[data-cube-skin="contrast"] {
 .cross-solution-len { font:600 0.7rem var(--ui); padding:1px 6px; border-radius:999px; background:var(--control); color:var(--muted); }
 .formula-workspace { display:grid; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr); gap:16px; align-items:start; }
 .formula-stage { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel-subtle); }
+/* cube3d.js paints the cube on the canvas below. touch-action:none hands every drag on the stage
+   to the orbit, so it can never start a page scroll; the page still scrolls everywhere else. */
 .formula-orbit {
-  --cube-unit:clamp(39px,12vw,69px);
-  --piece-half:calc(var(--cube-unit) / 2 - .65px);
   position:relative; isolation:isolate; height:clamp(312px,31vw,438px); overflow:clip;
-  perspective:780px; touch-action:none; cursor:grab;
-  background:radial-gradient(ellipse at 50% 35%,var(--panel),transparent 72%);
+  touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  background:radial-gradient(ellipse at 50% 38%,var(--panel),transparent 72%);
 }
 .formula-orbit:active { cursor:grabbing; }
 .formula-orbit:focus-visible { outline-offset:-4px; }
-.formula-orbit::before {
-  content:""; position:absolute; left:50%; top:77%; transform:translateX(-50%);
-  width:44%; height:32px; background:radial-gradient(ellipse, rgb(15 23 42 / .24), transparent 70%);
-  filter:blur(5px); pointer-events:none;
+.formula-cube-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; }
+.formula-turn-badge {
+  position:absolute; left:10px; top:10px; display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:0 10px 0 11px;
+  border:1px solid var(--line); border-radius:var(--radius-pill); background:var(--panel); color:var(--text);
+  box-shadow:var(--shadow-sm); font:750 .95rem/1 var(--mono); pointer-events:none; opacity:0; transform:translateY(-4px);
+  transition:opacity 160ms ease,transform 160ms ease;
 }
-.formula-cube,.formula-rotating-layer,.formula-piece { position:absolute; top:0; left:0; width:0; height:0; transform-style:preserve-3d; }
-.formula-cube { top:48%; left:50%; }
-.formula-face {
-  position:absolute; left:calc(-1 * var(--piece-half)); top:calc(-1 * var(--piece-half));
-  width:calc(2 * var(--piece-half)); height:calc(2 * var(--piece-half));
-  transform:var(--face-tilt) translateZ(var(--piece-half)); backface-visibility:hidden;
-  background:var(--cube-body-bg); border:var(--cube-body-border); border-radius:var(--cube-face-radius);
-}
-.formula-sticker {
-  position:absolute; inset:var(--cube-sticker-inset); border-radius:var(--cube-sticker-radius); background:var(--sticker); transform:translateZ(.2px);
-  box-shadow:var(--cube-sticker-shadow);
-}
+.formula-turn-badge.is-visible { opacity:1; transform:none; }
+.formula-turn-badge svg { width:16px; height:16px; flex:none; color:var(--accent); }
 .formula-stage-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:5px 12px; border-top:1px solid var(--line-soft); color:var(--muted); font-size:.8rem; }
 .formula-stage-tools { display:inline-flex; align-items:center; gap:6px; margin-left:auto; }
 .formula-skin-select { min-height:32px; padding:0 8px; border:1px solid var(--control-border); border-radius:8px; background:var(--panel); color:var(--text); font-size:.78rem; }
@@ -1079,23 +1083,69 @@ html[data-cube-skin="contrast"] {
 @media (min-width:721px) and (max-width:1000px) {
   #app[data-view="formulas"] .topbar { flex-wrap:wrap; }
   #app[data-view="formulas"] .view-nav .nav-button { padding-inline:10px; }
-  .formula-orbit { --cube-unit:clamp(45px,6.5vw,64px); }
 }
 @media (max-width:720px) {
+  #app[data-view="formulas"] { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
   #app[data-view="formulas"] .brand { display:flex; }
-  .formula-series-card { gap:10px; padding:10px 11px; }
-  .formula-series-code { min-width:51px; font-size:.88rem; }
-  .formula-series-meta { gap:6px; }
-  .formula-workspace { grid-template-columns:minmax(0,1fr); gap:10px; }
-  .formula-orbit { height:clamp(245px,72vw,340px); }
-  .formula-cases { grid-template-columns:minmax(0,1fr); gap:8px; }
-  .formula-case { min-height:88px; padding:8px 12px; }
-  .formula-case-pattern { width:62px; }
-  .formula-panel { padding:12px; }
-  .formula-cross-bar { padding:12px; }
+  #formulasView h2 { font-size:1.28rem; }
+  .formula-heading { margin:2px 0 10px; }
+  .formula-heading p,.formula-case-description { margin-top:4px; font-size:.82rem; line-height:1.42; }
+  .formula-back-button { min-height:36px; margin-bottom:2px; padding:0 2px; font-size:.84rem; }
+  .formula-series-list { gap:7px; }
+  .formula-series-card { min-height:66px; gap:10px; padding:9px 11px; }
+  .formula-series-code { min-width:48px; padding:8px 4px; font-size:.84rem; }
+  .formula-series-name { font-size:.94rem; }
+  .formula-series-description { margin-top:2px; font-size:.78rem; line-height:1.38; }
+  .formula-series-meta { gap:6px; font-size:.75rem; }
+  .formula-series-progress progress { width:56px; height:4px; }
+  .formula-filters { grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:6px; }
+  #formulaSearch { grid-column:1/-1; }
+  .formula-filters input,.formula-filters select,.formula-filters .small-btn { min-height:40px; padding:6px 9px; font-size:.84rem; }
+  .formula-count,.formula-empty { margin:7px 0 6px; font-size:.78rem; }
+  .formula-cases { grid-template-columns:minmax(0,1fr); gap:7px; }
+  .formula-case { min-height:70px; padding:8px 11px; gap:11px; }
+  .formula-case-pattern { width:54px; padding:5px; gap:1.5px; border-radius:8px; }
+  .formula-case-name { font-size:.96rem; margin-bottom:2px; }
+  .formula-case-meta { font-size:.78rem; line-height:1.35; }
+  .formula-case > span:last-child { font-size:1.2rem; }
+  .formula-study { gap:6px; margin:0 0 10px; }
+  .formula-study-row { gap:6px; }
+  .formula-study select,.formula-study button { min-height:38px; padding-block:5px; font-size:.82rem; }
+  .formula-cross-bar { margin-bottom:10px; padding:10px 12px; gap:8px; }
+  .cross-input-row input { min-height:38px; font-size:.84rem; }
   .cross-input-actions { width:100%; }
-  .cross-input-actions .small-btn { flex:1 1 auto; padding:0 8px; font-size:0.78rem; }
-  .formula-stage-caption { gap:6px; padding:6px 10px; }
+  .cross-input-actions .small-btn { flex:1 1 auto; min-height:38px; padding:0 8px; font-size:.78rem; }
+  .cross-color-btn,.cross-solution-btn { min-height:34px; font-size:.76rem; }
+  .formula-workspace { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .formula-orbit { height:clamp(212px,56vw,276px); }
+  .formula-stage-caption { gap:4px 8px; padding:5px 10px; font-size:.75rem; line-height:1.35; }
+  .formula-skin-select { min-height:30px; font-size:.75rem; }
+  .formula-stage-caption button { min-height:32px; font-size:.78rem; }
+  .formula-panel { display:flex; flex-direction:column; padding:10px 11px 11px; }
+  .formula-modes { order:1; padding:3px; }
+  .formula-modes button { min-height:36px; font-size:.84rem; }
+  .formula-mode-help { order:2; margin-top:6px; font-size:.78rem; line-height:1.4; }
+  .formula-step-status { order:3; margin:8px 0 2px; font-size:.88rem; }
+  .formula-step-detail { order:4; min-height:2.3em; margin:0 0 6px; font-size:.82rem; line-height:1.38; }
+  .formula-hint { order:5; margin:0 0 8px; min-height:38px; }
+  .formula-moves { order:6; margin-top:4px; gap:4px; }
+  .formula-move { min-height:36px; min-width:36px; padding:0 8px; font-size:.86rem; }
+  .formula-secondary { order:7; margin-top:6px; }
+  .formula-secondary .text-btn { min-height:36px; font-size:.82rem; }
+  .formula-speed { font-size:.82rem; gap:6px; }
+  .formula-speed select { min-height:36px; font-size:.82rem; }
+  /* 手机竖屏下将播放与单步核心操作区置底，方便大拇指单手点击 */
+  .formula-controls {
+    order:8; gap:8px; margin-top:10px; padding:6px;
+    border:1px solid var(--line-soft); border-radius:15px;
+    background:var(--mobile-nav-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 6px 20px rgb(15 23 42 / .10);
+  }
+  .formula-controls .small-btn { min-height:46px; border-radius:11px; font-size:.92rem; font-weight:700; }
+  .formula-controls .small-btn:active:not(:disabled) { transform:scale(.97); }
+}
+@media (max-width:720px) and (min-height:560px) {
+  .formula-controls { position:sticky; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:9; }
 }
 @media (max-width:420px) {
   .view-nav:has(#navFormulas:not([hidden])) .nav-button { padding-inline:6px; }
@@ -1606,10 +1656,17 @@ html[data-cube-skin="contrast"] {
         <div class="formula-filters">
           <input id="formulaSearch" type="search" aria-label="搜索公式" placeholder="搜索编号、名称或分组" autocomplete="off">
           <select id="formulaGroup" aria-label="公式分组"></select>
+          <select id="formulaStatusFilter" aria-label="筛选学习状态">
+            <option value="">全部状态</option>
+            <option value="unlearned">未学</option>
+            <option value="practicing">练习中</option>
+            <option value="mastered">已掌握</option>
+          </select>
+          <button id="formulaFavoritesFilter" class="small-btn" type="button" aria-pressed="false">仅收藏</button>
         </div>
         <p id="formulaCount" class="formula-count" role="status"></p>
         <div id="formulaCases" class="formula-cases"></div>
-        <p id="formulaNoMatches" class="formula-empty" hidden>没有匹配的公式。可以换个关键词或分组。</p>
+        <p id="formulaNoMatches" class="formula-empty" hidden>没有匹配的公式。可以调整搜索或筛选条件。</p>
         <button id="formulaMore" class="small-btn formula-more" type="button" hidden>再显示 24 条</button>
       </div>
       <div id="formulaDetail" hidden>
@@ -1618,6 +1675,34 @@ html[data-cube-skin="contrast"] {
           <h2 id="formulaTitle" tabindex="-1"></h2>
           <p id="formulaDescription" class="formula-case-description"></p>
         </header>
+        <section id="formulaStudy" class="formula-study" aria-label="公式学习" hidden>
+          <div class="formula-study-row">
+            <select id="formulaStudyStatus" aria-label="学习状态">
+              <option value="unlearned">未学</option>
+              <option value="practicing">练习中</option>
+              <option value="mastered">已掌握</option>
+            </select>
+            <button id="formulaFavorite" class="small-btn" type="button" aria-label="收藏公式" aria-pressed="false">☆ 收藏</button>
+            <button id="formulaEditCustom" class="text-btn formula-edit-button" type="button" aria-controls="formulaCustomForm" aria-expanded="false">自定义公式</button>
+          </div>
+          <div id="formulaSourceRow" class="formula-study-row" hidden>
+            <select id="formulaSource" aria-label="当前播放公式">
+              <option value="default">默认公式</option>
+              <option value="custom">自定义公式</option>
+            </select>
+            <button id="formulaResetCustom" class="text-btn" type="button" aria-label="清除自定义公式并恢复默认">恢复默认</button>
+          </div>
+          <form id="formulaCustomForm" class="formula-study-form" hidden>
+            <label for="formulaCustomInput">自定义步法</label>
+            <p id="formulaCustomHelp" class="formula-study-help">用空格分隔步法，例如 R U R'。练习局面按选中的公式生成。</p>
+            <textarea id="formulaCustomInput" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="formulaCustomHelp formulaStudyFeedback"></textarea>
+            <div class="formula-study-row">
+              <button class="small-btn" type="submit">保存并使用</button>
+              <button id="formulaCancelCustom" class="text-btn" type="button">取消</button>
+            </div>
+          </form>
+          <p id="formulaStudyFeedback" class="formula-study-feedback" role="status"></p>
+        </section>
         <section id="formulaCrossBar" class="formula-cross-bar" aria-label="Cross 一键求解设置" hidden>
           <div class="cross-input-row">
             <input id="crossScrambleInput" type="text" aria-label="三阶打乱公式" placeholder="输入或粘贴三阶打乱，如 R U' F2 D L'..." autocomplete="off">
@@ -1638,7 +1723,7 @@ html[data-cube-skin="contrast"] {
           <div class="formula-stage">
             <div id="formulaOrbit" class="formula-orbit" tabindex="0" role="group" aria-label="3D 魔方视角" aria-describedby="formulaOrbitHelp"></div>
             <div class="formula-stage-caption">
-              <span id="formulaOrbitHelp">起始朝向 · 顶黄 / 前绿<br>拖动或按方向键查看</span>
+              <span id="formulaOrbitHelp">起始朝向 · 顶黄 / 前绿<br>拖动或轻扫旋转 · 方向键微调</span>
               <div class="formula-stage-tools">
                 <select id="formulaSkinSelect" class="formula-skin-select" aria-label="3D 魔方皮肤">
                   <option value="classic">经典黑底</option>
@@ -4552,6 +4637,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   var RESTORED_PREFIX = PREFIX + 'restored.';
   var BACKUP_PREFIX = PREFIX + 'backup.';
   var GROUP_PREFIX = 'starcube.groups.v1.item.';
+  var FORMULA_STUDY_KEY = 'starcube.formula-study.v1';
   var DEFAULT_GROUP = 'default';
   var MAX_SAFE = 9007199254740991;
   var serial = 0;
@@ -4690,10 +4776,97 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return 'local-' + Date.now().toString(36) + '-' + serial.toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
   }
 
+  function validStudyId(id) {
+    return typeof id === 'string' && /^[A-Z0-9]+:[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}$/.test(id);
+  }
+
+  function validateStudyEntry(entry) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw error('公式学习记录格式无效', 'INVALID_FORMULA_STUDY');
+    var clean = {};
+    for (var field of Object.keys(entry)) {
+      var value = entry[field];
+      if (field === 'favorite' && typeof value === 'boolean') clean.favorite = value;
+      else if (field === 'status' && ['unlearned', 'practicing', 'mastered'].includes(value)) clean.status = value;
+      else if (field === 'custom' && value === null) clean.custom = null;
+      else if (field === 'custom' && value && typeof value.active === 'boolean') {
+        var moves = root.StarCubeFormulaMoves || (typeof module !== 'undefined' && module.exports && require('./formula-moves.js'));
+        try {
+          clean.custom = Object.freeze({ algorithm: moves.parseAlgorithm(value.algorithm).join(' '), active: value.active });
+        } catch (err) { throw error(err.message, 'INVALID_FORMULA_STUDY'); }
+      } else throw error('公式学习记录包含无效字段', 'INVALID_FORMULA_STUDY');
+    }
+    return Object.freeze(clean);
+  }
+
+  function validateFormulaStudy(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw error('备份的公式学习数据格式无效', 'INVALID_FORMULA_STUDY');
+    var clean = Object.create(null);
+    for (var id of Object.keys(value)) {
+      if (!validStudyId(id)) throw error('公式编号无效', 'INVALID_FORMULA_STUDY');
+      var entry = validateStudyEntry(value[id]);
+      if (Object.keys(entry).length) clean[id] = entry;
+    }
+    return Object.freeze(clean);
+  }
+
+  function createFormulaStudy(storage) {
+    var empty = Object.freeze(Object.create(null));
+    var rawSnapshot = null;
+    var snapshot = empty;
+
+    function read() {
+      if (!storage) throw error('本地存储不可用', 'STORAGE_UNAVAILABLE');
+      var raw = storage.getItem(FORMULA_STUDY_KEY);
+      if (raw !== rawSnapshot) {
+        snapshot = raw === null ? empty : validateFormulaStudy(JSON.parse(raw));
+        rawSnapshot = raw;
+      }
+      return snapshot;
+    }
+
+    function load() {
+      try { return read(); } catch (err) { return snapshot; }
+    }
+
+    function save(entries) {
+      var raw = JSON.stringify(entries);
+      if (raw !== rawSnapshot) storage.setItem(FORMULA_STUDY_KEY, raw);
+      snapshot = Object.freeze(entries);
+      rawSnapshot = raw;
+    }
+
+    function update(id, changes) {
+      if (!validStudyId(id)) throw error('公式编号无效', 'INVALID_FORMULA_STUDY');
+      var clean = validateStudyEntry(changes);
+      var current = read();
+      var entry = Object.freeze(Object.assign({}, current[id], clean));
+      save(Object.assign(Object.create(null), current, { [id]: entry }));
+      return entry;
+    }
+
+    function merge(incoming) {
+      var current = read();
+      var merged = Object.assign(Object.create(null), current);
+      var added = 0;
+      for (var id of Object.keys(incoming)) {
+        var local = current[id] || {};
+        if (Object.keys(incoming[id]).every(field => Object.hasOwn(local, field))) continue;
+        // Local choices take precedence, including explicit unlearned, unstarred and reset values.
+        merged[id] = Object.freeze(Object.assign({}, incoming[id], local));
+        added++;
+      }
+      if (added) save(merged);
+      return added;
+    }
+
+    return { model: { load: load, update: update }, merge: merge };
+  }
+
   function create(options) {
     options = options || {};
     var storage = options.storage || null;
     var memoryBackups = new Map();
+    var formulaStudy = createFormulaStudy(storage);
 
     function requireStorage() {
       if (!storage) throw error('浏览器存储不可用', 'STORAGE_UNAVAILABLE');
@@ -4989,6 +5162,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
       var inputBackups = [];
       var inputGroups = [];
+      var inputStudy;
       var rawRecords = input;
       if (!Array.isArray(input)) {
         if (!input || input.format !== 'starcube' || (input.version !== 2 && input.version !== 3) || !Array.isArray(input.records)) throw error('导入文件格式或版本不受支持', 'INVALID_IMPORT');
@@ -5007,6 +5181,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
           if (!Array.isArray(input.backups)) throw error('导入备份格式无效', 'INVALID_IMPORT');
           inputBackups = input.backups;
         }
+        if (Object.hasOwn(input, 'formulaStudy')) inputStudy = validateFormulaStudy(input.formulaStudy);
       }
       // Complete validation precedes every import write.
       var incoming = rawRecords.map(function (value, index) {
@@ -5082,6 +5257,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         inputBackups.forEach(function (backup) {
           rememberBackup(backup.sourceKey, backup.raw, backup.reason || '导入的原始备份', true);
         });
+        if (inputStudy && Object.keys(inputStudy).length) progress.formulaStudyAdded = formulaStudy.merge(inputStudy);
       } catch (err) {
         err.partial = Object.assign({}, progress);
         err.message = '导入中断：已写入 ' + progress.added + ' 条成绩、' + progress.groupsAdded + ' 个训练，可重试去重；' + err.message;
@@ -5092,9 +5268,12 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       return progress;
     }
 
-    function exportData() {
-      var result = load();
-      return { format: 'starcube', version: 3, groups: result.groups, records: result.records, backups: backups() };
+    function exportData(snapshot) {
+      var result = snapshot || load();
+      var payload = { format: 'starcube', version: 3, groups: result.groups, records: result.records, backups: backups() };
+      var study = formulaStudy.model.load();
+      if (Object.keys(study).length) payload.formulaStudy = study;
+      return payload;
     }
 
     function readRaw(key) {
@@ -5107,12 +5286,12 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       return result;
     }
 
-    return { load: load, put: put, putGroup: putGroup, removeGroup: removeGroup, remove: remove, restore: restore, importRecords: importRecords, backups: backups, exportData: exportData, readRaw: readRaw };
+    return { load: load, put: put, putGroup: putGroup, removeGroup: removeGroup, remove: remove, restore: restore, importRecords: importRecords, backups: backups, exportData: exportData, readRaw: readRaw, formulaStudy: formulaStudy.model };
   }
 
   var api = { create: create, validateRecord: validateRecord, isValidRecord: isValidRecord,
     validateGroup: validateGroup, validateName: validateName, newUid: newUid, defaultGroup: defaultGroup, defaultGroupId: DEFAULT_GROUP,
-    compareRecords: compareRecords, keys: { legacy: LEGACY_KEY, itemPrefix: ITEM_PREFIX, deletedPrefix: DELETED_PREFIX, restoredPrefix: RESTORED_PREFIX, backupPrefix: BACKUP_PREFIX, groupPrefix: GROUP_PREFIX } };
+    compareRecords: compareRecords, keys: { legacy: LEGACY_KEY, itemPrefix: ITEM_PREFIX, deletedPrefix: DELETED_PREFIX, restoredPrefix: RESTORED_PREFIX, backupPrefix: BACKUP_PREFIX, groupPrefix: GROUP_PREFIX, formulaStudy: FORMULA_STUDY_KEY } };
   root.StarCubeStore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5368,7 +5547,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
   // A compact content fingerprint, not a security primitive. Sorting canonical
   // rows makes display order irrelevant while preserving every exported field.
-  function fingerprint(records, groups) {
+  function fingerprint(records, groups, formulaStudy) {
     function row(record) {
       record = record || {};
       var base = [record.uid, record.id, record.ms, record.penalty,
@@ -5383,7 +5562,14 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       group = group || {};
       return JSON.stringify([group.id, group.origin, group.name]);
     }
-    var text = JSON.stringify([records.map(row).sort(), groups.map(groupRow).sort()]);
+    var rows = [records.map(row).sort(), groups.map(groupRow).sort()];
+    var ids = Object.keys(formulaStudy || {}).sort();
+    // Keep the old fingerprint for backups with no formula study data.
+    if (ids.length) rows.push(ids.map(function (id) {
+      var entry = formulaStudy[id];
+      return [id, entry.favorite, entry.status, entry.custom && [entry.custom.algorithm, entry.custom.active], entry.custom === null];
+    }));
+    var text = JSON.stringify(rows);
     var seeds = [2166136261, 2246822507, 3266489909, 668265263];
     for (var p = 0; p < text.length; p++) {
       var c = text.charCodeAt(p);
@@ -5481,24 +5667,31 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     function refresh() { readLatest(); return describe(); }
 
-    function observe(records, groups) {
+    function observe(records, groups, formulaStudy) {
       records = Array.isArray(records) ? records : [];
       groups = Array.isArray(groups) ? groups : [];
-      currentFingerprint = fingerprint(records, groups);
+      currentFingerprint = fingerprint(records, groups, formulaStudy);
       count = records.length;
       observed = true;
       return refresh();
     }
 
-    function markExportRequested(now) {
+    function markExportRequested(now, exported) {
       readLatest();
       if (!observed) return describe();
       var at = now === undefined ? Date.now() : now;
       if (!integer(at, 8640000000000000)) return describe();
       // A delayed action from an older tab must not regress a newer marker.
       if (metadata.lastExportRequestedAt !== null && at < metadata.lastExportRequestedAt) return describe();
-      return save({ version: 1, lastExportRequestedAt: at, exportedFingerprint: currentFingerprint,
-        exportedCount: count, reminderCount: count });
+      var snapshot = exported || { fingerprint: currentFingerprint, count: count };
+      return save({ version: 1, lastExportRequestedAt: at, exportedFingerprint: snapshot.fingerprint,
+        exportedCount: snapshot.count, reminderCount: snapshot.count });
+    }
+
+    function captureExport() {
+      var snapshot = { fingerprint: currentFingerprint, count: count };
+      var requestedAt = Date.now();
+      return function () { return markExportRequested(requestedAt, snapshot); };
     }
 
     function snooze() {
@@ -5511,7 +5704,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     readLatest();
     return { observe: observe, status: refresh, refresh: refresh,
-      markExportRequested: markExportRequested, snooze: snooze };
+      markExportRequested: markExportRequested, captureExport: captureExport, snooze: snooze };
   }
 
   var api = { create: create };
@@ -7651,13 +7844,14 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   'use strict';
 
   // Screen coordinates: x right, y down, z toward the viewer. Sticker order is URFDLB.
+  // `normal` is the outward unit vector of each face; the 3D renderer draws stickers with it.
   const faces = {
-    U: { name: '上', axis: 'Y', side: -1, turn: -1, tilt: 'rotateX(90deg)', position: (r, c) => [c - 1, -1, r - 1] },
-    R: { name: '右', axis: 'X', side: 1, turn: 1, tilt: 'rotateY(90deg)', position: (r, c) => [1, r - 1, 1 - c] },
-    F: { name: '前', axis: 'Z', side: 1, turn: 1, tilt: 'rotateY(0deg)', position: (r, c) => [c - 1, r - 1, 1] },
-    D: { name: '下', axis: 'Y', side: 1, turn: 1, tilt: 'rotateX(-90deg)', position: (r, c) => [c - 1, 1, 1 - r] },
-    L: { name: '左', axis: 'X', side: -1, turn: -1, tilt: 'rotateY(-90deg)', position: (r, c) => [-1, r - 1, c - 1] },
-    B: { name: '后', axis: 'Z', side: -1, turn: -1, tilt: 'rotateY(180deg)', position: (r, c) => [1 - c, r - 1, -1] }
+    U: { name: '上', axis: 'Y', side: -1, turn: -1, normal: [0, -1, 0], tilt: 'rotateX(90deg)', position: (r, c) => [c - 1, -1, r - 1] },
+    R: { name: '右', axis: 'X', side: 1, turn: 1, normal: [1, 0, 0], tilt: 'rotateY(90deg)', position: (r, c) => [1, r - 1, 1 - c] },
+    F: { name: '前', axis: 'Z', side: 1, turn: 1, normal: [0, 0, 1], tilt: 'rotateY(0deg)', position: (r, c) => [c - 1, r - 1, 1] },
+    D: { name: '下', axis: 'Y', side: 1, turn: 1, normal: [0, 1, 0], tilt: 'rotateX(-90deg)', position: (r, c) => [c - 1, 1, 1 - r] },
+    L: { name: '左', axis: 'X', side: -1, turn: -1, normal: [-1, 0, 0], tilt: 'rotateY(-90deg)', position: (r, c) => [-1, r - 1, c - 1] },
+    B: { name: '后', axis: 'Z', side: -1, turn: -1, normal: [0, 0, -1], tilt: 'rotateY(180deg)', position: (r, c) => [1 - c, r - 1, -1] }
   };
   const axisIndex = { X: 0, Y: 1, Z: 2 };
   const notation = {};
@@ -7699,10 +7893,30 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return { axis, layers, degrees: amount * turn * 90, description: name + direction };
   }
 
+  function parseAlgorithm(value) {
+    if (typeof value !== 'string' || !value.trim()) throw new Error('请输入公式步法。');
+    const moves = value.trim().replace(/[’′]/g, "'").split(/\s+/);
+    if (moves.length > 256) throw new Error('一条公式最多支持 256 步。');
+    return moves.map(token => {
+      const move = token.replace(/^[urfdlb](?=[2']?$)/, face => face.toUpperCase() + 'w');
+      describe(move);
+      return move;
+    });
+  }
+
   function quarterTurn([x, y, z], axis, direction) {
     if (axis === 'X') return [x, -direction * z, direction * y];
     if (axis === 'Y') return [direction * z, y, -direction * x];
     return [-direction * y, direction * x, z];
+  }
+
+  // Continuous rotation about the axis through the cube centre; 90° steps equal quarterTurn.
+  function rotatePoint([x, y, z], axis, degrees) {
+    const radians = degrees * Math.PI / 180;
+    const cos = Math.cos(radians), sin = Math.sin(radians);
+    if (axis === 'X') return [x, y * cos - z * sin, y * sin + z * cos];
+    if (axis === 'Y') return [x * cos + z * sin, y, -x * sin + z * cos];
+    return [x * cos - y * sin, x * sin + y * cos, z];
   }
 
   function apply(facelets, token) {
@@ -7730,9 +7944,879 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return token.endsWith("'") ? token.slice(0, -1) : token + "'";
   }
 
-  const api = { faces, solved, describe, apply, inverse };
+  const api = { faces, stickers, solved, describe, parseAlgorithm, quarterTurn, rotatePoint, apply, inverse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.StarCubeFormulaMoves = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+(function (root) {
+  'use strict';
+
+  const Moves = typeof module !== 'undefined' && module.exports
+    ? require('./formula-moves.js')
+    : root.StarCubeFormulaMoves;
+
+  // Offline software renderer for the 3x cube on a 2D canvas. Nothing here relies on the
+  // compositor's 3D layer sorting, so a turning layer can never flicker or punch through.
+  // Coordinates follow formula-moves.js: x right, y down, z toward the viewer.
+
+  const DEG = Math.PI / 180;
+  const HOME = { pitch: -27, yaw: -34 };
+  const LAYERS = [-1, 0, 1];
+  const AXIS_INDEX = { X: 0, Y: 1, Z: 2 };
+  const AXIS_VECTOR = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
+  const NORMALS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  // Right and up as seen when looking straight at a face from outside.
+  const BASIS = [
+    [[0, 0, -1], [0, -1, 0]], [[0, 0, 1], [0, -1, 0]],
+    [[1, 0, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, -1]],
+    [[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]]
+  ];
+  const FACE_LIST = Object.entries(Moves.faces).map(([letter, face]) => ({
+    letter, axis: face.axis, side: face.side, normal: face.normal,
+    index: NORMALS.findIndex(normal => normal.every((value, i) => value === face.normal[i]))
+  }));
+  const STICKER_VARS = {
+    formulaColor: { U: 'y', R: 'o', F: 'g', D: 'w', L: 'r', B: 'b' },
+    cubeColor: { W: 'w', Y: 'y', G: 'g', B: 'b', R: 'r', O: 'o' }
+  };
+  const SENSITIVITY = 0.5;      // degrees of orbit per CSS pixel
+  const MAX_SPEED = 540;        // degrees per second carried into the glide
+  const INERTIA = 5;            // exponential drag on the glide, per second
+  const CAMERA_DISTANCE = 11.7; // in cube units
+  const STAGE_Y = 0.51;         // cube centre as a fraction of the stage height
+
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const smooth = (low, high, value) => {
+    const x = clamp((value - low) / (high - low), 0, 1);
+    return x * x * (3 - 2 * x);
+  };
+  const length = vector => Math.hypot(vector[0], vector[1], vector[2]);
+
+  function unit(vector) {
+    const size = length(vector) || 1;
+    return [vector[0] / size, vector[1] / size, vector[2] / size];
+  }
+
+  function cross(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+
+  // Key light from the upper left front, in camera space.
+  const LIGHT = unit([-0.3, -0.8, 0.52]);
+
+  // Row-major 3x3 matrices.
+  function multiply(a, b) {
+    const out = new Array(9);
+    for (let row = 0; row < 3; row++) {
+      for (let column = 0; column < 3; column++) {
+        out[row * 3 + column] = a[row * 3] * b[column] + a[row * 3 + 1] * b[3 + column] + a[row * 3 + 2] * b[6 + column];
+      }
+    }
+    return out;
+  }
+
+  function apply(matrix, vector) {
+    return [
+      matrix[0] * vector[0] + matrix[1] * vector[1] + matrix[2] * vector[2],
+      matrix[3] * vector[0] + matrix[4] * vector[1] + matrix[5] * vector[2],
+      matrix[6] * vector[0] + matrix[7] * vector[1] + matrix[8] * vector[2]
+    ];
+  }
+
+  // The former CSS orbit: rotateX(pitch) rotateY(yaw) around the cube centre.
+  function viewMatrix(yaw, pitch) {
+    const cy = Math.cos(yaw * DEG), sy = Math.sin(yaw * DEG);
+    const cp = Math.cos(pitch * DEG), sp = Math.sin(pitch * DEG);
+    return [cy, 0, sy, sp * sy, cp, -sp * cy, -cp * sy, sp, cp * cy];
+  }
+
+  // Same handedness as Moves.rotatePoint, so layers turn the way the facelets permute.
+  function turnMatrix(axis, degrees) {
+    const cos = Math.cos(degrees * DEG), sin = Math.sin(degrees * DEG);
+    if (axis === 'X') return [1, 0, 0, 0, cos, -sin, 0, sin, cos];
+    if (axis === 'Y') return [cos, 0, sin, 0, 1, 0, -sin, 0, cos];
+    return [cos, -sin, 0, sin, cos, 0, 0, 0, 1];
+  }
+
+  function createModel() {
+    const pieces = [];
+    const byPosition = new Map();
+    for (const x of LAYERS) {
+      for (const y of LAYERS) {
+        for (const z of LAYERS) {
+          if (x === 0 && y === 0 && z === 0) continue;
+          const piece = { position: [x, y, z], slots: [-1, -1, -1, -1, -1, -1] };
+          byPosition.set(x + ',' + y + ',' + z, piece);
+          pieces.push(piece);
+        }
+      }
+    }
+    // Facelet index -> outward face of its piece; the renderer draws exactly this mapping.
+    const stickerFaces = Moves.stickers.map((sticker, index) => {
+      const face = FACE_LIST.find(entry => entry.letter === sticker.letter).index;
+      byPosition.get(sticker.position.join(',')).slots[face] = index;
+      return face;
+    });
+    return { pieces, stickerFaces };
+  }
+
+  // Unit rounded square (half size 1) sampled with four points per corner.
+  function roundedOutline(corner) {
+    const points = [];
+    const corners = [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]];
+    for (const [sx, sy, start] of corners) {
+      for (let step = 0; step <= 3; step++) {
+        const angle = (start + step * 30) * DEG;
+        points.push([sx * (1 - corner) + corner * Math.cos(angle), sy * (1 - corner) + corner * Math.sin(angle)]);
+      }
+    }
+    return points;
+  }
+
+  const OUTLINES = new Map();
+  function outlineFor(corner) {
+    const key = Math.round(clamp(corner, 0, 1) * 100);
+    if (!OUTLINES.has(key)) OUTLINES.set(key, roundedOutline(key / 100));
+    return OUTLINES.get(key);
+  }
+
+  // Interior point shared by two convex screen polygons, or null when they do not overlap.
+  function overlapSample(subject, clip) {
+    let area = 0;
+    for (let i = 0; i < clip.length; i++) {
+      const p = clip[i], q = clip[(i + 1) % clip.length];
+      area += p[0] * q[1] - q[0] * p[1];
+    }
+    const winding = area < 0 ? -1 : 1;
+    let output = subject;
+    for (let i = 0; i < clip.length && output.length; i++) {
+      const p = clip[i], q = clip[(i + 1) % clip.length];
+      const side = point => winding * ((q[0] - p[0]) * (point[1] - p[1]) - (q[1] - p[1]) * (point[0] - p[0]));
+      const crossing = (a, b) => {
+        const first = side(a), second = side(b);
+        const t = first / (first - second);
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      };
+      const input = output;
+      output = [];
+      let previous = input[input.length - 1], previousSide = side(previous);
+      for (const current of input) {
+        const currentSide = side(current);
+        if (currentSide > 0) {
+          if (previousSide <= 0) output.push(crossing(previous, current));
+          output.push(current);
+        } else if (previousSide > 0) {
+          output.push(crossing(previous, current));
+        }
+        previous = current;
+        previousSide = currentSide;
+      }
+    }
+    if (output.length < 3) return null;
+    let twice = 0, x = 0, y = 0;
+    for (let i = 0; i < output.length; i++) {
+      const p = output[i], q = output[(i + 1) % output.length];
+      twice += p[0] * q[1] - q[0] * p[1];
+      x += p[0];
+      y += p[1];
+    }
+    return Math.abs(twice) > 0.2 ? [x / output.length, y / output.length] : null;
+  }
+
+  // Monotone chain over a handful of projected corners.
+  function convexHull(points) {
+    const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = list => {
+      const out = [];
+      for (const point of list) {
+        while (out.length >= 2 && turn(out[out.length - 2], out[out.length - 1], point) <= 0) out.pop();
+        out.push(point);
+      }
+      return out;
+    };
+    const sorted = points.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const lower = half(sorted), upper = half(sorted.slice().reverse());
+    return lower.slice(0, -1).concat(upper.slice(0, -1));
+  }
+
+  // Projects every visible piece face for the current camera and turn. Groups are ordered far
+  // to near along the turn axis; faces inside a group use an exact painter's order.
+  function buildFrame(model, setup) {
+    const size = setup.unit, width = setup.width, height = setup.height, turn = setup.turn;
+    const gap = size * 0.045;
+    const half = size / 2 - gap / 2;
+    const distance = CAMERA_DISTANCE * size;
+    const centerX = width / 2;
+    const centerY = height * STAGE_Y;
+    const view = viewMatrix(setup.yaw, setup.pitch);
+    const movingFrame = turn ? multiply(view, turnMatrix(turn.axis, turn.angle)) : view;
+    const moving = new Set(turn ? turn.layers : []);
+    const axisIndex = turn ? AXIS_INDEX[turn.axis] : 0;
+
+    const project = point => {
+      const scale = distance / (distance - point[2]);
+      return [centerX + point[0] * scale, centerY + point[1] * scale];
+    };
+    // Distance along the viewing ray to a face plane; larger means farther away.
+    const depthAt = (face, x, y) => (face.normal[2] * distance - face.plane) /
+      (face.normal[2] * distance - face.normal[0] * (x - centerX) - face.normal[1] * (y - centerY));
+    // Two faces never intersect in 3D, so wherever they overlap on screen one is wholly in
+    // front. Sampling that overlap gives an exact order instead of a centroid guess. The
+    // sort places the farther face first so it is painted underneath.
+    function compare(a, b) {
+      if (a.maxX <= b.minX || b.maxX <= a.minX || a.maxY <= b.minY || b.maxY <= a.minY) return b.depth - a.depth;
+      const sample = overlapSample(a.corners, b.corners);
+      return sample ? depthAt(b, sample[0], sample[1]) - depthAt(a, sample[0], sample[1]) : b.depth - a.depth;
+    }
+
+    const groups = [];
+    if (!turn) groups.push({ moving: false, layers: LAYERS.slice(), faces: [] });
+    else for (const layer of LAYERS) {
+      const last = groups[groups.length - 1];
+      if (last && last.moving === moving.has(layer)) last.layers.push(layer);
+      else groups.push({ moving: moving.has(layer), layers: [layer], faces: [] });
+    }
+
+    const stickers = new Array(Moves.stickers.length).fill(null);
+    model.pieces.forEach((piece, pieceIndex) => {
+      const group = turn ? groups.find(item => item.layers.includes(piece.position[axisIndex])) : groups[0];
+      const frame = group.moving ? movingFrame : view;
+      const origin = piece.position.map(value => value * size);
+      for (let face = 0; face < 6; face++) {
+        const normal = apply(frame, NORMALS[face]);
+        const centre = apply(frame, origin.map((value, i) => value + NORMALS[face][i] * half));
+        // Back-face culling against the camera at (0, 0, distance).
+        if (normal[0] * centre[0] + normal[1] * centre[1] + normal[2] * (centre[2] - distance) >= 0) continue;
+        const right = apply(frame, BASIS[face][0]);
+        const up = apply(frame, BASIS[face][1]);
+        const at = (a, b, extent) => project([
+          centre[0] + (a * right[0] + b * up[0]) * extent,
+          centre[1] + (a * right[1] + b * up[1]) * extent,
+          centre[2] + (a * right[2] + b * up[2]) * extent
+        ]);
+        const corners = [at(-1, -1, half), at(1, -1, half), at(1, 1, half), at(-1, 1, half)];
+        const slot = piece.slots[face];
+        const light = Math.max(0, dot(normal, LIGHT));
+        group.faces.push({
+          piece: pieceIndex, face, corners,
+          sticker: slot < 0 ? null : { slot, outline: outlineFor(setup.corner).map(([a, b]) => at(a, b, half * (1 - 2 * setup.inset))) },
+          normal, plane: dot(normal, centre), depth: distance - centre[2],
+          minX: Math.min(corners[0][0], corners[1][0], corners[2][0], corners[3][0]),
+          maxX: Math.max(corners[0][0], corners[1][0], corners[2][0], corners[3][0]),
+          minY: Math.min(corners[0][1], corners[1][1], corners[2][1], corners[3][1]),
+          maxY: Math.max(corners[0][1], corners[1][1], corners[2][1], corners[3][1]),
+          shade: 0.86 + 0.14 * light, bodyShade: 0.72 + 0.28 * light
+        });
+        if (slot >= 0) stickers[slot] = project(centre);
+      }
+    });
+    groups.forEach(group => group.faces.sort(compare));
+
+    if (turn) {
+      // Layers are slabs stacked along the turn axis, so the slab holding the camera is
+      // always nearest and the others follow in order away from it. The camera sits at
+      // view transposed times (0, 0, distance) in cube space.
+      const camera = [view[6], view[7], view[8]].map(value => value * distance);
+      const bounds = group => [
+        (Math.min(...group.layers) - 0.5) * size + gap / 2,
+        (Math.max(...group.layers) + 0.5) * size - gap / 2
+      ];
+      const span = group => {
+        const [low, high] = bounds(group);
+        const at = camera[axisIndex];
+        return at < low ? low - at : at > high ? at - high : 0;
+      };
+      groups.sort((a, b) => span(b) - span(a));
+      // Silhouette of the turning slab, lit up as one shape by the step guide.
+      const slab = groups.find(group => group.moving);
+      const [low, high] = bounds(slab);
+      const across = 1.5 * size - gap / 2;
+      const corners = [];
+      for (const along of [low, high]) {
+        for (const b of [-across, across]) {
+          for (const c of [-across, across]) {
+            const point = [0, 0, 0];
+            point[axisIndex] = along;
+            point[(axisIndex + 1) % 3] = b;
+            point[(axisIndex + 2) % 3] = c;
+            corners.push(project(apply(movingFrame, point)));
+          }
+        }
+      }
+      slab.hull = convexHull(corners);
+    }
+
+    return { groups, stickers, compare };
+  }
+
+  // Direction cue for a turn. A curved arrow rides on the turning face while that face looks
+  // toward the viewer; otherwise a straight arrow follows the moving lane on the most frontal
+  // side face, so every move stays readable from any camera angle.
+  function buildGuide(setup) {
+    const size = setup.unit, turn = setup.turn;
+    const distance = CAMERA_DISTANCE * size;
+    const centerX = setup.width / 2;
+    const centerY = setup.height * STAGE_Y;
+    const view = viewMatrix(setup.yaw, setup.pitch);
+    const frame = turn.angle ? multiply(view, turnMatrix(turn.axis, turn.angle)) : view;
+    const place = point => {
+      const moved = apply(frame, point);
+      const scale = distance / (distance - moved[2]);
+      return [centerX + moved[0] * scale, centerY + moved[1] * scale];
+    };
+    const facing = entry => {
+      const normal = apply(frame, entry.normal);
+      const centre = apply(frame, entry.normal.map(value => value * 1.5 * size));
+      const toCamera = [-centre[0], -centre[1], distance - centre[2]];
+      return dot(normal, toCamera) / (length(normal) * length(toCamera));
+    };
+    const add = (a, b, scale) => a.map((value, i) => value + b[i] * scale);
+    // Arrowhead: tip ahead of the line end, wide base just behind it.
+    const head = (end, tangent, across) => [
+      add(end, tangent, size * 0.24),
+      add(add(end, tangent, -size * 0.1), across, size * 0.17),
+      add(add(end, tangent, -size * 0.1), across, -size * 0.17)
+    ].map(place);
+
+    const arc = entry => {
+      const centre = entry.normal.map(value => value * 1.5 * size);
+      const right = BASIS[entry.index][0], up = BASIS[entry.index][1];
+      // Seen from outside the face the turn is clockwise when its sign matches the face side.
+      const clockwise = turn.direction * entry.side > 0;
+      const at = degrees => {
+        const angle = degrees * DEG;
+        return centre.map((value, i) => value + (Math.cos(angle) * right[i] + Math.sin(angle) * up[i]) * size * 0.98);
+      };
+      const points = [];
+      for (let step = 0; step <= 28; step++) {
+        points.push(place(at(clockwise ? 150 - 150 * step / 28 : 30 + 150 * step / 28)));
+      }
+      // Either sweep ends at the side of the ring, still heading downward.
+      const end = at(clockwise ? 0 : 180);
+      return { kind: 'arc', face: entry.index, points, head: head(end, up.map(value => -value), unit(add(end, centre, -1))) };
+    };
+
+    const lane = entry => {
+      const axis = AXIS_VECTOR[turn.axis];
+      const offset = turn.layers.reduce((sum, value) => sum + value, 0) / turn.layers.length * size;
+      const centre = entry.normal.map((value, i) => value * 1.5 * size + axis[i] * offset);
+      // Stickers slide along this tangent, toward wherever the layer is being turned.
+      const tangent = unit(derivative(centre, turn.axis)).map(value => value * turn.direction);
+      const reach = size * (turn.layers.length === 3 ? 0.8 : 0.68);
+      const end = add(centre, tangent, reach);
+      return {
+        kind: 'lane', face: entry.index,
+        points: [place(add(centre, tangent, -reach)), place(end)],
+        head: head(end, tangent, unit(cross(entry.normal, tangent)))
+      };
+    };
+
+    const turning = FACE_LIST.find(entry => entry.axis === turn.axis && turn.layers.length < 3 && turn.layers.includes(entry.side));
+    let shape = null;
+    if (turning && facing(turning) > 0.2) shape = arc(turning);
+    else {
+      const best = FACE_LIST.filter(entry => entry.axis !== turn.axis)
+        .map(entry => ({ entry, value: facing(entry) }))
+        .sort((a, b) => b.value - a.value)[0];
+      if (best && best.value > 0.2) shape = lane(best.entry);
+    }
+    return shape;
+  }
+
+  // Velocity of a point under a positive turn about the axis, following Moves.rotatePoint.
+  function derivative(point, axis) {
+    if (axis === 'X') return [0, -point[2], point[1]];
+    if (axis === 'Y') return [point[2], 0, -point[0]];
+    return [-point[1], point[0], 0];
+  }
+
+  // [r, g, b, a] from a hex or rgb()/rgba() colour in either syntax; alpha defaults to 1.
+  function parseColor(value) {
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(text);
+    if (hex) {
+      let digits = hex[1];
+      if (digits.length === 3) digits = digits.split('').map(char => char + char).join('');
+      const channels = [0, 2, 4].map(offset => parseInt(digits.slice(offset, offset + 2), 16));
+      return channels.concat(digits.length === 8 ? Math.round(parseInt(digits.slice(6, 8), 16) / 255 * 1000) / 1000 : 1);
+    }
+    const rgb = /^rgba?\(\s*([\d.]+)\s*[, ]\s*([\d.]+)\s*[, ]\s*([\d.]+)\s*(?:[,/]\s*([\d.]+)\s*)?\)$/i.exec(text);
+    return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])] : null;
+  }
+
+  // Flat stand-in for gradient bodies such as the carbon skin: the mean of every colour stop.
+  function averageColor(value, fallback) {
+    const colors = (String(value || '').match(/#[0-9a-f]{3,6}\b|rgba?\([^)]*\)/gi) || []).map(parseColor).filter(Boolean);
+    if (!colors.length) return parseColor(value) || fallback;
+    return [0, 1, 2].map(index => Math.round(colors.reduce((sum, color) => sum + color[index], 0) / colors.length));
+  }
+
+  // First inset ring of a CSS box-shadow: how every skin outlines its stickers.
+  function parseRing(value) {
+    const match = /inset 0 0 0 ([\d.]+)px\s+(#[0-9a-f]{3,8}|rgba?\([^)]*\))/i.exec(String(value || ''));
+    const color = match ? parseColor(match[2]) : null;
+    return color ? { width: Number(match[1]), color } : { width: 1, color: [0, 0, 0, 0.14] };
+  }
+
+  function parseBorder(value) {
+    const match = /^([\d.]+)px\s+(?:solid\s+)?(#[0-9a-f]{3,8}|rgba?\([^)]*\))$/i.exec(String(value || '').trim());
+    const color = match ? parseColor(match[2]) : null;
+    return color ? { width: Number(match[1]), color } : null;
+  }
+
+  function percent(value, fallback) {
+    const parsed = parseFloat(value);
+    return Number.isFinite(parsed) ? parsed / 100 : fallback;
+  }
+
+  const rgba = (color, alpha) => 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',' + alpha + ')';
+
+  function createScene(host) {
+    const doc = host.ownerDocument;
+    const win = doc.defaultView || root;
+    const canvas = doc.createElement('canvas');
+    canvas.className = 'formula-cube-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+    host.append(canvas);
+    const context = canvas.getContext ? canvas.getContext('2d') : null;
+    const model = createModel();
+    const media = typeof win.matchMedia === 'function' ? win.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    const shown = { facelets: Moves.solved, colorAttr: 'formulaColor', hint: null, turn: null };
+    const camera = { yaw: HOME.yaw, pitch: HOME.pitch };
+    const velocity = { yaw: 0, pitch: 0 };
+    const colourCache = new Map();
+    let pitchRaw = HOME.pitch, drag = null, motion = null, settle = null, observing = false;
+    let frame = 0, lastTime = 0, dirty = true, width = 0, height = 0, ratio = 1, size = 40;
+    let palette = null, hintStarted = 0, hintKey = '', stickerScreen = [];
+
+    function fit() {
+      const rect = host.getBoundingClientRect();
+      const next = Math.min(win.devicePixelRatio || 1, 3);
+      if (rect.width === width && rect.height === height && next === ratio) return;
+      width = rect.width;
+      height = rect.height;
+      ratio = next;
+      canvas.width = Math.max(1, Math.round(width * ratio));
+      canvas.height = Math.max(1, Math.round(height * ratio));
+      size = Math.max(18, Math.min(width, height) * 0.158);
+    }
+
+    // Skins and themes stay in CSS custom properties; the canvas only reads them.
+    function readPalette() {
+      const computed = win.getComputedStyle(host);
+      const variable = name => computed.getPropertyValue(name).trim();
+      const color = (name, fallback) => parseColor(variable(name)) || fallback;
+      const theme = doc.documentElement.getAttribute('data-theme');
+      palette = {
+        stickers: {
+          w: color('--cube-w', [244, 243, 237]), y: color('--cube-y', [248, 215, 70]),
+          g: color('--cube-g', [51, 192, 131]), b: color('--cube-b', [64, 131, 237]),
+          r: color('--cube-r', [237, 81, 73]), o: color('--cube-o', [246, 138, 50])
+        },
+        body: averageColor(variable('--cube-body-bg'), [29, 34, 43]),
+        border: parseBorder(variable('--cube-body-border')),
+        inset: percent(variable('--cube-sticker-inset'), 0.08),
+        corner: percent(variable('--cube-sticker-radius'), 0.12) * 2,
+        outline: parseRing(variable('--cube-sticker-shadow')),
+        stage: color('--panel', [255, 255, 255]),
+        ink: color('--accent-fill', [17, 24, 39]),
+        accent: color('--accent', [29, 78, 216]),
+        shadow: theme === 'dark' ? 'rgba(0,0,0,0.75)' : theme === 'warm' ? 'rgba(44,36,27,0.3)' : 'rgba(15,23,42,0.26)'
+      };
+      colourCache.clear();
+    }
+
+    // Colours are shaded by face lighting and, during a guided turn, faded toward the stage.
+    function styled(rgb, factor, fade) {
+      const key = ((rgb[0] * 256 + rgb[1]) * 256 + rgb[2]) * 4096 + Math.round(factor * 63) * 64 + Math.round(fade * 63);
+      let value = colourCache.get(key);
+      if (!value) {
+        value = 'rgb(' + rgb.map((channel, index) =>
+          clamp(Math.round((channel + (palette.stage[index] - channel) * fade) * factor), 0, 255)).join(',') + ')';
+        if (colourCache.size > 4096) colourCache.clear();
+        colourCache.set(key, value);
+      }
+      return value;
+    }
+
+    function trace(points) {
+      context.beginPath();
+      points.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
+      context.closePath();
+    }
+
+    function drawShadow() {
+      const radius = size * 1.5;
+      const gradient = context.createRadialGradient(0, 0, 0, 0, 0, radius);
+      gradient.addColorStop(0, palette.shadow);
+      gradient.addColorStop(1, palette.shadow.replace(/[\d.]+\)$/, '0)'));
+      context.save();
+      context.translate(width / 2, height * STAGE_Y + size * 2.3);
+      context.scale(1, 0.24);
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.arc(0, 0, radius, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+
+    // Soft halo around the turning slab. Its fill only shows through the seams between
+    // pieces, where the real cube shows plastic anyway, before the slab's faces cover it.
+    function drawGlow(hull, strength) {
+      if (!hull || hull.length < 3) return;
+      context.save();
+      trace(hull);
+      context.shadowColor = rgba(palette.accent, 0.62 * strength);
+      context.shadowBlur = (7 + 9 * strength) * ratio;
+      context.fillStyle = styled(palette.body, 0.8, 0);
+      context.fill();
+      context.restore();
+    }
+
+    // Crisp rim around the slab to turn, drawn over nothing but its own faces.
+    function drawOutline(hull, strength) {
+      if (!hull || hull.length < 3) return;
+      context.save();
+      context.lineJoin = 'round';
+      context.strokeStyle = rgba(palette.accent, 0.9 * strength);
+      context.lineWidth = Math.max(2, size * 0.055);
+      trace(hull);
+      context.stroke();
+      context.restore();
+    }
+
+    function drawFace(face, fade) {
+      const body = styled(palette.body, face.bodyShade, fade);
+      trace(face.corners);
+      context.fillStyle = body;
+      context.strokeStyle = body;
+      // The half-pixel stroke grows each face a hair so shared edges never show cracks.
+      context.lineWidth = 0.5;
+      context.fill();
+      context.stroke();
+      if (palette.border) {
+        context.lineWidth = palette.border.width;
+        context.strokeStyle = styled(palette.border.color, 1, fade);
+        context.stroke();
+      }
+      if (face.sticker) {
+        const key = STICKER_VARS[shown.colorAttr][shown.facelets[face.sticker.slot]];
+        context.fillStyle = styled(palette.stickers[key] || [0, 0, 0], face.shade, fade);
+        trace(face.sticker.outline);
+        context.fill();
+        // Clipping keeps the skin's inset ring on the inside of the sticker.
+        context.save();
+        context.clip();
+        context.lineWidth = palette.outline.width * 2;
+        context.strokeStyle = rgba(palette.outline.color, palette.outline.color[3] * (1 - fade));
+        context.stroke();
+        context.restore();
+      }
+    }
+
+    function drawArrow(shape, alpha) {
+      const weight = Math.max(2.4, size * 0.085);
+      const halo = rgba(palette.stage, 0.92);
+      const ink = styled(palette.ink, 1, 0);
+      const line = () => {
+        context.beginPath();
+        shape.points.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
+      };
+      context.save();
+      context.globalAlpha = alpha;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.strokeStyle = halo;
+      context.lineWidth = weight + 3;
+      line();
+      context.stroke();
+      trace(shape.head);
+      context.stroke();
+      context.strokeStyle = ink;
+      context.lineWidth = weight;
+      line();
+      context.stroke();
+      context.fillStyle = ink;
+      trace(shape.head);
+      context.fill();
+      context.restore();
+    }
+
+    function piecesIn(turn) {
+      return model.pieces.filter(piece => turn.layers.includes(piece.position[AXIS_INDEX[turn.axis]])).length;
+    }
+
+    function publish(guide) {
+      const turn = shown.turn;
+      canvas.dataset.yaw = camera.yaw.toFixed(2);
+      canvas.dataset.pitch = camera.pitch.toFixed(2);
+      canvas.dataset.turnAxis = turn ? turn.axis : '';
+      canvas.dataset.turnAngle = turn ? turn.angle.toFixed(2) : '';
+      canvas.dataset.turnPieces = turn ? String(piecesIn(turn)) : '';
+      canvas.dataset.guide = guide && guide.shape ? [guide.axis, guide.layers.join(''), guide.direction].join(':') : '';
+      canvas.dataset.motion = motion || '';
+    }
+
+    // A turn only guides when a hint was armed first, which keeps blind practice blind.
+    function guidance(now, setup) {
+      const turn = shown.turn;
+      if (turn) {
+        if (!turn.guided) return null;
+        const progress = Math.abs(turn.progress);
+        const direction = Math.sign(turn.degrees * turn.progress) || Math.sign(turn.degrees);
+        return {
+          axis: turn.axis, layers: turn.layers, direction,
+          shape: buildGuide(Object.assign({}, setup, { turn: { axis: turn.axis, layers: turn.layers, direction, angle: turn.angle } })),
+          alpha: 1 - smooth(0.12, 0.5, progress),
+          focus: Math.max(0, Math.min(1, progress * 5, (1 - progress) * 5)),
+          glow: 1 - smooth(0.5, 1, progress),
+          outline: 1 - smooth(0.45, 0.9, progress)
+        };
+      }
+      if (!shown.hint) return null;
+      const direction = Math.sign(shown.hint.degrees);
+      const alpha = media.matches ? 1 : clamp((now - hintStarted) / 220, 0, 1);
+      return {
+        axis: shown.hint.axis, layers: shown.hint.layers, direction,
+        shape: buildGuide(Object.assign({}, setup, { turn: Object.assign({ direction, angle: 0 }, shown.hint) })),
+        alpha, focus: 0, glow: 0.9 * alpha, outline: 0.85 * alpha
+      };
+    }
+
+    function draw(now) {
+      fit();
+      if (!context || !width || !height) return;
+      if (!palette) readPalette();
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.miterLimit = 2;
+      const setup = { unit: size, width, height, yaw: camera.yaw, pitch: camera.pitch, inset: palette.inset, corner: palette.corner, turn: shown.turn };
+      const guide = guidance(now, setup);
+      // A hint at rest is laid out as a turn of zero degrees, so the slab to turn gets the
+      // same grouping, silhouette and lighting as while it moves.
+      const focus = guide && guide.shape && !shown.turn ? { axis: guide.axis, layers: guide.layers, angle: 0 } : null;
+      const result = buildFrame(model, focus ? Object.assign({}, setup, { turn: focus }) : setup);
+      const fade = guide ? 0.36 * guide.focus : 0;
+      const nearest = result.groups.length - 1;
+      drawShadow();
+      result.groups.forEach((group, index) => {
+        if (group.moving && guide && guide.glow > 0) drawGlow(group.hull, guide.glow);
+        group.faces.forEach(face => drawFace(face, group.moving ? 0 : fade));
+        // Traced on top only when nothing can cover the slab, so the outline never lies.
+        if (group.moving && guide && guide.outline > 0 && index === nearest) drawOutline(group.hull, guide.outline);
+      });
+      if (guide && guide.shape && guide.alpha > 0) drawArrow(guide.shape, guide.alpha);
+      stickerScreen = result.stickers;
+      publish(guide);
+    }
+
+    function requestFrame() {
+      if (!frame) frame = win.requestAnimationFrame(tick);
+    }
+
+    // State changes paint at once, so the canvas never lags a frame behind the scene state.
+    // requestAnimationFrame only drives the inertia glide, the view settle and hint fades.
+    function paint() {
+      dirty = false;
+      draw(win.performance.now());
+    }
+
+    function refresh() {
+      dirty = true;
+      requestFrame();
+    }
+
+    function tick(now) {
+      frame = 0;
+      const dt = Math.min(0.05, lastTime ? (now - lastTime) / 1000 : 1 / 60);
+      lastTime = now;
+      let active = false;
+      if (motion === 'inertia') {
+        camera.yaw += velocity.yaw * dt;
+        pitchRaw += velocity.pitch * dt;
+        camera.pitch = softPitch(pitchRaw);
+        if (Math.abs(camera.pitch) >= 77.5) velocity.pitch = 0;
+        const decay = Math.exp(-dt * INERTIA);
+        velocity.yaw *= decay;
+        velocity.pitch *= decay;
+        active = Math.hypot(velocity.yaw, velocity.pitch) >= 6;
+        if (!active) motion = null;
+        dirty = true;
+      } else if (motion === 'settle' && settle) {
+        const k = Math.min(1, (now - settle.started) / 340);
+        const eased = 1 - Math.pow(1 - k, 3);
+        camera.yaw = settle.yaw + settle.delta * eased;
+        camera.pitch = settle.pitch + settle.pitchDelta * eased;
+        pitchRaw = camera.pitch;
+        if (k >= 1) {
+          motion = null;
+          camera.yaw = HOME.yaw;
+          camera.pitch = HOME.pitch;
+          pitchRaw = HOME.pitch;
+        } else active = true;
+        dirty = true;
+      }
+      // A hint fades in briefly; nothing keeps animating once the cube rests.
+      if (shown.hint && !shown.turn && !media.matches && now - hintStarted < 240) {
+        active = true;
+        dirty = true;
+      }
+      if (dirty) {
+        draw(now);
+        dirty = false;
+      }
+      if (active) requestFrame();
+    }
+
+    // Resistance grows toward the poles instead of stopping dead at a clamp.
+    function softPitch(value) {
+      const over = Math.abs(value) - 70;
+      return over <= 0 ? value : Math.sign(value) * (70 + 8 * (1 - Math.exp(-over / 10)));
+    }
+
+    function orbit(yaw, pitch) {
+      camera.yaw = yaw;
+      camera.pitch = pitch;
+      paint();
+    }
+
+    host.addEventListener('pointerdown', event => {
+      if (drag || (event.pointerType === 'mouse' && event.button !== 0) || event.isPrimary === false) return;
+      motion = null;
+      settle = null;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: camera.yaw, pitch: camera.pitch, samples: [{ t: event.timeStamp, x: event.clientX, y: event.clientY }] };
+      try { host.setPointerCapture(event.pointerId); } catch (err) { /* capture is a nicety */ }
+    });
+
+    host.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const events = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
+      for (const sample of events.length ? events : [event]) {
+        drag.samples.push({ t: sample.timeStamp, x: sample.clientX, y: sample.clientY });
+      }
+      if (drag.samples.length > 12) drag.samples.splice(0, drag.samples.length - 12);
+      orbit(drag.yaw + (event.clientX - drag.x) * SENSITIVITY, softPitch(drag.pitch - (event.clientY - drag.y) * SENSITIVITY));
+    });
+
+    function endDrag(event, cancelled) {
+      if (!drag || drag.id !== event.pointerId) return;
+      const samples = drag.samples;
+      drag = null;
+      pitchRaw = camera.pitch;
+      if (cancelled || media.matches) return;
+      // Only the last 100 ms of the gesture counts, so a pause before lifting never drifts.
+      const recent = samples.filter(sample => sample.t >= event.timeStamp - 100);
+      const first = recent[0], last = recent[recent.length - 1];
+      if (!first || first === last) return;
+      const seconds = Math.max((last.t - first.t) / 1000, 0.001);
+      const yawSpeed = (last.x - first.x) / seconds * SENSITIVITY;
+      const pitchSpeed = -(last.y - first.y) / seconds * SENSITIVITY;
+      const speed = Math.hypot(yawSpeed, pitchSpeed);
+      // A tap or a finger that barely moved should settle where it is, not glide.
+      if (speed < 25 || Math.hypot(last.x - first.x, last.y - first.y) < 6) return;
+      const scale = Math.min(1, MAX_SPEED / speed);
+      velocity.yaw = yawSpeed * scale;
+      velocity.pitch = pitchSpeed * scale;
+      motion = 'inertia';
+      lastTime = 0;
+      requestFrame();
+    }
+
+    host.addEventListener('pointerup', event => endDrag(event, false));
+    host.addEventListener('pointercancel', event => endDrag(event, true));
+    host.addEventListener('lostpointercapture', event => endDrag(event, true));
+    // Belt and braces for WebViews that ignore touch-action: once an orbit owns the gesture
+    // the browser's own pan is cancelled too, so the page never scrolls under the cube.
+    host.addEventListener('touchmove', event => { if (drag) event.preventDefault(); }, { passive: false });
+    host.addEventListener('contextmenu', event => event.preventDefault());
+
+    host.addEventListener('keydown', event => {
+      const turns = { ArrowLeft: [0, -12], ArrowRight: [0, 12], ArrowUp: [-12, 0], ArrowDown: [12, 0] };
+      const turn = turns[event.key];
+      if (!turn) return;
+      event.preventDefault();
+      motion = null;
+      pitchRaw = clamp(pitchRaw + turn[0], -78, 78);
+      orbit(camera.yaw + turn[1], pitchRaw);
+    });
+
+    win.addEventListener('resize', refresh);
+    if (typeof win.ResizeObserver === 'function') new win.ResizeObserver(refresh).observe(host);
+    if (typeof win.MutationObserver === 'function') {
+      observing = true;
+      new win.MutationObserver(() => { palette = null; refresh(); })
+        .observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-cube-skin'] });
+    }
+
+    const scene = {
+      show(facelets, colorAttr) {
+        if (typeof facelets === 'string' && facelets.length === Moves.stickers.length) shown.facelets = facelets;
+        if (STICKER_VARS[colorAttr]) shown.colorAttr = colorAttr;
+        shown.turn = null;
+        if (palette && !observing) palette = null;
+        paint();
+      },
+      rotate(rotation, progress) {
+        const guided = shown.turn ? shown.turn.guided : !!shown.hint;
+        shown.turn = { axis: rotation.axis, layers: rotation.layers, degrees: rotation.degrees, angle: rotation.degrees * progress, progress, guided };
+        paint();
+      },
+      guide(rotation) {
+        const hint = rotation ? { axis: rotation.axis, layers: rotation.layers, degrees: rotation.degrees } : null;
+        const key = hint ? [hint.axis, hint.layers.join(','), hint.degrees].join(':') : '';
+        if (key !== hintKey) hintStarted = win.performance.now();
+        hintKey = key;
+        shown.hint = hint;
+        if (hint && !media.matches) refresh();
+        else paint();
+      },
+      resetCamera() {
+        motion = null;
+        settle = null;
+        velocity.yaw = 0;
+        velocity.pitch = 0;
+        if (!width || media.matches) {
+          camera.yaw = HOME.yaw;
+          camera.pitch = HOME.pitch;
+          pitchRaw = HOME.pitch;
+          paint();
+          return;
+        }
+        let delta = (HOME.yaw - camera.yaw) % 360;
+        if (delta > 180) delta -= 360;
+        if (delta < -180) delta += 360;
+        settle = { yaw: camera.yaw, pitch: camera.pitch, delta, pitchDelta: HOME.pitch - camera.pitch, started: win.performance.now() };
+        motion = 'settle';
+        refresh();
+      },
+      inspect() {
+        const turn = shown.turn;
+        const round = value => Math.round(value * 1000) / 1000;
+        return {
+          camera: [round(camera.pitch), round(camera.yaw)],
+          facelets: shown.facelets,
+          colorAttr: shown.colorAttr,
+          motion,
+          turn: turn ? { axis: turn.axis, layers: turn.layers.slice(), angle: round(turn.angle), pieces: piecesIn(turn), guided: turn.guided } : null,
+          hint: shown.hint ? { axis: shown.hint.axis, layers: shown.hint.layers.slice(), degrees: shown.hint.degrees } : null,
+          stickers: Moves.stickers.map((sticker, index) => ({
+            position: sticker.position.slice(), normal: sticker.normal.slice(), color: shown.facelets[index],
+            screen: stickerScreen[index] ? stickerScreen[index].map(round) : null
+          }))
+        };
+      }
+    };
+    host.starCubeScene = scene;
+    return scene;
+  }
+
+  const api = { HOME, STAGE_Y, AXIS_INDEX, STICKER_VARS, viewMatrix, turnMatrix, multiply, apply, createModel, buildFrame, buildGuide, overlapSample, parseColor, parseRing, parseBorder, createScene };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.StarCubeCube3D = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 (function (root) {
@@ -8164,13 +9248,16 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 (function (root) {
   'use strict';
 
-  const { faces, solved, apply, describe, inverse } = root.StarCubeFormulaMoves;
+  const { solved, apply, describe, inverse } = root.StarCubeFormulaMoves;
   const catalog = root.StarCubeFormulaCatalog;
   const CrossSolver = root.StarCubeCrossSolver || null;
+  const Cube3D = root.StarCubeCube3D;
   const sune = "R U R' U R U2 R'";
   const ua = "R U' R U R U R U' R' U' R2";
   const complete = '顶层已完成，魔方已复原。';
   const pageSize = 24;
+  const orbitHint = '<br>拖动或轻扫旋转 · 方向键微调';
+  const statusLabels = { unlearned: '未学', practicing: '练习中', mastered: '已掌握' };
 
   const series = [
     {
@@ -8257,6 +9344,14 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return collection.name === 'ZBLL' ? subset.replace(/\d+$/, '') : subset;
   }
 
+  function studyId(collection, name) {
+    return collection.name + ':' + name;
+  }
+
+  function activeAlgorithm(algorithm, study) {
+    return study.custom?.active ? study.custom.algorithm : algorithm;
+  }
+
   function pattern(doc, facelets, showSlot) {
     const grid = element(doc, 'span', 'formula-case-pattern');
     grid.setAttribute('aria-hidden', 'true');
@@ -8287,108 +9382,32 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return grid;
   }
 
+  // cube3d.js replaced the former CSS 3D cube with an offline canvas renderer. This stays the
+  // public entry point shared by the formula page and the scramble preview.
   function createScene(host) {
-    const doc = host.ownerDocument;
-    const cube = element(doc, 'div', 'formula-cube');
-    const layer = element(doc, 'div', 'formula-rotating-layer');
-    const pieces = [];
-    const surfaces = [];
-    cube.setAttribute('aria-hidden', 'true');
-    cube.append(layer);
-    host.append(cube);
+    return Cube3D.createScene(host);
+  }
 
-    for (let x = -1; x <= 1; x++) {
-      for (let y = -1; y <= 1; y++) {
-        for (let z = -1; z <= 1; z++) {
-          if (x === 0 && y === 0 && z === 0) continue;
-          const node = element(doc, 'div', 'formula-piece');
-          const coords = [x, y, z].map(value => 'calc(var(--cube-unit) * ' + value + ')');
-          node.style.transform = 'translate3d(' + coords.join(',') + ')';
-          const sides = {};
-          for (const [letter, face] of Object.entries(faces)) {
-            const side = element(doc, 'div', 'formula-face');
-            side.style.setProperty('--face-tilt', face.tilt);
-            sides[letter] = side;
-            node.append(side);
-          }
-          pieces.push({ x, y, z, node, sides });
-          cube.append(node);
-        }
-      }
-    }
-    for (const [letter, face] of Object.entries(faces)) {
-      for (let i = 0; i < 9; i++) {
-        const [x, y, z] = face.position(Math.floor(i / 3), i % 3);
-        const piece = pieces.find(candidate => candidate.x === x && candidate.y === y && candidate.z === z);
-        const sticker = element(doc, 'span', 'formula-sticker');
-        piece.sides[letter].append(sticker);
-        surfaces.push(sticker);
-      }
-    }
-
-    let pitch, yaw, drag;
-    function orbit() {
-      pitch = Math.max(-78, Math.min(78, pitch));
-      cube.style.transform = 'rotateX(' + pitch + 'deg) rotateY(' + yaw + 'deg)';
-    }
-    function resetCamera() {
-      pitch = -27;
-      yaw = -34;
-      orbit();
-    }
-    resetCamera();
-    host.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || drag) return;
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, pitch, yaw };
-      host.setPointerCapture(event.pointerId);
-    });
-    host.addEventListener('pointermove', event => {
-      if (drag?.id !== event.pointerId) return;
-      yaw = drag.yaw + (event.clientX - drag.x) * 0.55;
-      pitch = drag.pitch - (event.clientY - drag.y) * 0.55;
-      orbit();
-    });
-    function stopDrag(event) {
-      if (drag?.id === event.pointerId) drag = null;
-    }
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => host.addEventListener(type, stopDrag));
-    host.addEventListener('keydown', event => {
-      const turns = { ArrowLeft: [0, -12], ArrowRight: [0, 12], ArrowUp: [-12, 0], ArrowDown: [12, 0] };
-      const turn = turns[event.key];
-      if (!turn) return;
-      event.preventDefault();
-      pitch += turn[0];
-      yaw += turn[1];
-      orbit();
-    });
-
-    function show(facelets, colorAttr) {
-      for (const piece of pieces) {
-        if (piece.node.parentNode === layer) cube.append(piece.node);
-      }
-      layer.style.transform = '';
-      const useCubeColor = colorAttr === 'cubeColor';
-      surfaces.forEach((node, index) => {
-        if (useCubeColor) {
-          delete node.dataset.formulaColor;
-          node.dataset.cubeColor = facelets[index];
-        } else {
-          delete node.dataset.cubeColor;
-          node.dataset.formulaColor = facelets[index];
-        }
-      });
-    }
-
-    function rotate(move, progress) {
-      if (!layer.firstChild) {
-        for (const piece of pieces) {
-          if (move.layers.includes(piece[move.axis.toLowerCase()])) layer.append(piece.node);
-        }
-      }
-      layer.style.transform = 'rotate' + move.axis + '(' + (move.degrees * progress) + 'deg)';
-    }
-
-    return { show, rotate, resetCamera };
+  // Compact on-stage reminder of the move being shown: its token plus a turn arrow.
+  function createTurnBadge(doc) {
+    const svg = 'http://www.w3.org/2000/svg';
+    const node = element(doc, 'span', 'formula-turn-badge');
+    const token = element(doc, 'b', 'formula-turn-badge-token');
+    const icon = doc.createElementNS(svg, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '2.4');
+    icon.setAttribute('stroke-linecap', 'round');
+    icon.setAttribute('stroke-linejoin', 'round');
+    const arc = doc.createElementNS(svg, 'path');
+    arc.setAttribute('d', 'M10.9 19.4a6.5 6.5 0 1 1 4.4-12');
+    const head = doc.createElementNS(svg, 'path');
+    head.setAttribute('d', 'M13.7 10.1 18.9 9.5 16.9 4.6');
+    icon.append(arc, head);
+    node.setAttribute('aria-hidden', 'true');
+    node.append(token, icon);
+    return { node, token, icon };
   }
 
   function create(view, hooks) {
@@ -8403,6 +9422,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     const caseList = byId('Cases');
     const search = byId('Search');
     const group = byId('Group');
+    const statusFilter = byId('StatusFilter');
+    const favoritesFilter = byId('FavoritesFilter');
     const noMatches = byId('NoMatches');
     const count = byId('Count');
     const more = byId('More');
@@ -8410,7 +9431,20 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     const pages = [seriesIndex, library, detail];
     const title = byId('Title');
     const description = byId('Description');
+    const studyPanel = byId('Study');
+    const studyStatus = byId('StudyStatus');
+    const favorite = byId('Favorite');
+    const sourceRow = byId('SourceRow');
+    const source = byId('Source');
+    const editCustom = byId('EditCustom');
+    const resetCustom = byId('ResetCustom');
+    const customForm = byId('CustomForm');
+    const customInput = byId('CustomInput');
+    const studyFeedback = byId('StudyFeedback');
     const orbitHelp = byId('OrbitHelp');
+    const orbit = byId('Orbit');
+    const turnBadge = createTurnBadge(doc);
+    orbit.append(turnBadge.node);
     const skinSelect = byId('SkinSelect');
     const status = byId('Status');
     const instruction = byId('StepDetail');
@@ -8445,6 +9479,23 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     let playing = false;
     let delay = 0;
     let hintVisible = false;
+    let studyEntries = hooks.study.load();
+    let listStudy;
+    let onlyFavorites = false;
+    let lastCameraResetHapticAt = 0;
+    const seriesProgress = new Map();
+
+    // 通过原生桥接或上层开关触发轻触觉反馈，支持 ready（刻度）与 tap（按键）
+    function triggerHaptic(kind) {
+      if (typeof hooks.haptic === 'function') {
+        try { hooks.haptic(kind); } catch (err) {}
+        return;
+      }
+      const nativeBridge = root.StarCubeNative;
+      if (nativeBridge && typeof nativeBridge.haptic === 'function') {
+        try { nativeBridge.haptic(kind); } catch (err) {}
+      }
+    }
 
     function syncSkin(value) {
       if (skinSelect && value) skinSelect.value = value;
@@ -8459,6 +9510,18 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     function activeColorAttr() {
       return isCrossMode ? 'cubeColor' : 'formulaColor';
+    }
+
+    // The move the step guide should point at. Blind practice keeps it hidden until asked.
+    function nextMove() {
+      const current = turn ? turn.to : step;
+      if (!moves || current >= moves.length || (mode === 'practice' && !hintVisible)) return null;
+      return moves[current];
+    }
+
+    function syncGuide() {
+      const move = nextMove();
+      scene.guide(move ? describe(move) : null);
     }
 
     function render() {
@@ -8487,6 +9550,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         if (index + 1 === highlighted) button.setAttribute('aria-current', 'step');
         else button.removeAttribute('aria-current');
       });
+      // The badge names the move the arrow on the cube is describing.
+      const badgeMove = turn ? (practicing && !hintVisible ? null : turn.move) : nextMove();
+      turnBadge.node.classList.toggle('is-visible', !!badgeMove);
+      if (badgeMove) {
+        if (turnBadge.token.textContent !== badgeMove) turnBadge.token.textContent = badgeMove;
+        turnBadge.icon.style.transform = badgeMove.includes("'") ? 'scaleX(-1)' : '';
+      }
       prev.disabled = current === 0;
       next.disabled = !forward;
       play.hidden = practicing || moves.length === 0;
@@ -8501,6 +9571,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       step = index;
       hintVisible = false;
       scene.show(states[index], activeColorAttr());
+      syncGuide();
       render();
     }
 
@@ -8564,7 +9635,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       pause();
       finishTurn();
       const index = step + offset;
-      if (index >= 0 && index <= moves.length) animateStep(index);
+      if (index >= 0 && index <= moves.length) {
+        triggerHaptic('ready');
+        animateStep(index);
+      }
     }
 
     function changeMode(nextMode) {
@@ -8592,7 +9666,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         const button = element(doc, 'button', 'formula-move', move);
         button.type = 'button';
         button.setAttribute('aria-label', '第 ' + (index + 1) + ' 步 ' + move);
-        button.addEventListener('click', () => navigate(index + 1));
+        button.addEventListener('click', () => {
+          triggerHaptic('ready');
+          navigate(index + 1);
+        });
         return button;
       });
       movesList.replaceChildren(...buttons);
@@ -8606,6 +9683,85 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (focus && typeof focus.focus === 'function') focus.focus();
     }
 
+    function studyFor(id) {
+      return studyEntries[id] || {};
+    }
+
+    function renderSeriesProgress() {
+      for (const [item, { label, bar }] of seriesProgress) {
+        const cases = catalog[item.name];
+        const mastered = cases.filter(([name]) => studyFor(studyId(item, name)).status === 'mastered').length;
+        label.textContent = '已掌握 ' + mastered + '/' + cases.length;
+        bar.value = mastered;
+      }
+    }
+
+    function showStudyFeedback(message, invalid = false) {
+      studyFeedback.textContent = message;
+      studyFeedback.classList.toggle('is-error', invalid);
+    }
+
+    function setEditing(editing, restoreFocus = false) {
+      customForm.hidden = !editing;
+      editCustom.setAttribute('aria-expanded', String(editing));
+      customInput.removeAttribute('aria-invalid');
+      if (editing) {
+        pause();
+        finishTurn();
+        const custom = studyFor(selected.id).custom;
+        customInput.value = custom ? custom.algorithm : selected.defaultAlgorithm;
+        customInput.focus();
+      } else if (restoreFocus) editCustom.focus();
+    }
+
+    function renderStudyControls() {
+      const study = studyFor(selected.id);
+      studyStatus.value = study.status || 'unlearned';
+      favorite.textContent = study.favorite ? '★ 已收藏' : '☆ 收藏';
+      favorite.setAttribute('aria-pressed', String(!!study.favorite));
+      editCustom.textContent = study.custom ? '编辑公式' : '自定义公式';
+      sourceRow.hidden = !study.custom;
+      source.value = study.custom?.active ? 'custom' : 'default';
+      if (orbitHelp) orbitHelp.innerHTML = (study.custom?.active ? '自定义练习局面' : '起始朝向 · 顶黄 / 前绿') + orbitHint;
+
+      const algorithm = activeAlgorithm(selected.defaultAlgorithm, study);
+      if (algorithm !== selected.algorithm) {
+        selected.algorithm = algorithm;
+        selected.moves = algorithm.split(' ');
+        selected.setup = setupMoves(collection, selected.moves);
+        changeMode(mode);
+      }
+    }
+
+    function refreshStudy() {
+      const latest = hooks.study.load();
+      if (latest === studyEntries) return;
+      studyEntries = latest;
+      renderSeriesProgress();
+      if (!library.hidden) {
+        const focusedId = doc.activeElement?.dataset.formulaId;
+        filterCases(visible);
+        if (focusedId) focusCaseAfterRefresh(focusedId).focus({ preventScroll: true });
+      }
+      if (!detail.hidden && !isCrossMode) renderStudyControls();
+    }
+
+    function updateStudy(changes, message) {
+      try {
+        hooks.study.update(selected.id, changes);
+      } catch (err) {
+        renderStudyControls();
+        const invalid = err.code === 'INVALID_FORMULA_STUDY';
+        if (invalid && !customForm.hidden) customInput.setAttribute('aria-invalid', 'true');
+        showStudyFeedback(invalid ? err.message : '本地存储写入失败，此次修改未保存。', true);
+        return false;
+      }
+      refreshStudy();
+      showStudyFeedback('');
+      if (hooks.onStudyChange) hooks.onStudyChange(message);
+      return true;
+    }
+
     function openCase(entry) {
       isCrossMode = false;
       if (crossBar) crossBar.hidden = true;
@@ -8613,10 +9769,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       scene.resetCamera();
       title.textContent = entry.name;
       description.textContent = entry.recognize;
-      if (orbitHelp) orbitHelp.innerHTML = '起始朝向 · 顶黄 / 前绿<br>拖动或按方向键查看';
       byId('Back').textContent = '← 返回 ' + collection.name;
-      selected = entry;
-      changeMode('demo');
+      selected = { ...entry };
+      mode = 'demo';
+      studyPanel.hidden = false;
+      setEditing(false);
+      showStudyFeedback('');
+      renderStudyControls();
       showPage(detail, title);
     }
 
@@ -8636,7 +9795,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       title.textContent = 'Cross · ' + res.label + '十字（' + res.optimalMoves + ' 步最优）';
       description.textContent = setupDesc + ' · 最优解法：' + (sol.text || '无需转动，底层十字已完成');
       if (orbitHelp) {
-        orbitHelp.innerHTML = 'Cross 朝向 · ' + res.label + '（' + res.orientation + '）<br>拖动或按方向键查看';
+        orbitHelp.innerHTML = 'Cross 朝向 · ' + res.label + '（' + res.orientation + '）' + orbitHint;
       }
       if (crossStatus) {
         crossStatus.classList.remove('is-error');
@@ -8674,6 +9833,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       autoDot.style.background = bestRes.hex;
       autoBtn.append(autoDot, doc.createTextNode('自动 ★ ' + bestRes.shortLabel + ' ' + bestRes.optimalMoves + '步'));
       autoBtn.addEventListener('click', () => {
+        triggerHaptic('ready');
         crossSelectedColor = 'auto';
         crossSelectedSolution = 0;
         renderCrossSolutionsBar();
@@ -8692,6 +9852,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         const star = colorKey === bestColor ? ' ★' : '';
         btn.append(dot, doc.createTextNode(res.shortLabel + ' · ' + res.optimalMoves + '步' + star));
         btn.addEventListener('click', () => {
+          triggerHaptic('ready');
           crossSelectedColor = colorKey;
           crossSelectedSolution = 0;
           renderCrossSolutionsBar();
@@ -8711,6 +9872,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         const lenSpan = element(doc, 'span', 'cross-solution-len', sol.length + '步');
         btn.append(textSpan, lenSpan);
         btn.addEventListener('click', () => {
+          triggerHaptic('ready');
           crossSelectedSolution = idx;
           renderCrossSolutionsBar();
           applyCrossSelection();
@@ -8746,6 +9908,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       collection = series[0];
       selectedSeriesButton = triggerButton || crossSeriesButton || null;
       if (crossBar) crossBar.hidden = false;
+      studyPanel.hidden = true;
+      setEditing(false);
       if (!scene) scene = createScene(byId('Orbit'));
       scene.resetCamera();
       byId('Back').textContent = '← 返回公式系列';
@@ -8766,9 +9930,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }
 
     function caseCard([name, subset, algorithm]) {
-      const moves = algorithm.split(' ');
-      // F2L, OLL and COLL deliberately end at the next practice stage.
-      const setup = setupMoves(collection, moves);
+      const id = studyId(collection, name);
+      const study = studyFor(id);
+      const setup = setupMoves(collection, algorithm.split(' '));
+      const moveCount = activeAlgorithm(algorithm, study).split(' ').length;
       const title = caseName(collection, name);
       const subsetText = subsetLabel(subset);
       const button = element(doc, 'button', 'formula-case');
@@ -8777,19 +9942,21 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       arrow.setAttribute('aria-hidden', 'true');
       label.append(
         element(doc, 'strong', 'formula-case-name', title),
-        element(doc, 'span', 'formula-case-meta', subsetText + ' · ' + moves.length + ' 步')
+        element(doc, 'span', 'formula-case-meta', subsetText + ' · ' + moveCount + ' 步 · ' + statusLabels[study.status || 'unlearned'])
       );
+      if (study.favorite) label.lastChild.append(' · ', element(doc, 'span', 'formula-case-favorite', '★ 收藏'));
       button.type = 'button';
+      button.dataset.formulaId = id;
       button.append(pattern(doc, facelets(setup), collection.name === 'F2L'), label, arrow);
       const noteKey = collection.name === 'COLL' ? 'COLL ' + name : name;
-      const exercise = { name: title, recognize: recognition[noteKey] || subsetText + ' · ' + collection.description,
-        moves, setup, button, completion: collection.completion };
+      const exercise = { id, name: title, recognize: recognition[noteKey] || subsetText + ' · ' + collection.description,
+        defaultAlgorithm: algorithm, completion: collection.completion };
       button.addEventListener('click', () => openCase(exercise));
       return button;
     }
 
-    function showMore() {
-      const batch = filtered.slice(visible, visible + pageSize);
+    function showMore(size = pageSize) {
+      const batch = filtered.slice(visible, visible + size);
       caseList.append(...batch.map(caseCard));
       visible += batch.length;
       count.textContent = '显示 ' + visible + ' / ' + filtered.length + ' 条';
@@ -8797,15 +9964,22 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       more.hidden = visible >= filtered.length;
     }
 
-    function filterCases() {
+    function filterCases(limit = pageSize) {
       const query = searchKey(search.value);
-      filtered = catalog[collection.name].filter(([name, subset]) =>
-        (!group.value || groupKey(collection, subset) === group.value) &&
-        searchKey(caseName(collection, name) + ' ' + subset + ' ' + subsetLabel(subset)).includes(query)
-      );
+      filtered = catalog[collection.name].filter(([name, subset]) => {
+        const study = studyFor(studyId(collection, name));
+        return (!group.value || groupKey(collection, subset) === group.value) &&
+          (!onlyFavorites || study.favorite) && (!statusFilter.value || (study.status || 'unlearned') === statusFilter.value) &&
+          searchKey(caseName(collection, name) + ' ' + subset + ' ' + subsetLabel(subset)).includes(query);
+      });
       caseList.replaceChildren();
       visible = 0;
-      showMore();
+      listStudy = studyEntries;
+      showMore(Math.max(limit, pageSize));
+    }
+
+    function focusCaseAfterRefresh(id) {
+      return Array.from(caseList.children).find(button => button.dataset.formulaId === id) || libraryTitle;
     }
 
     function openSeries(chosen, button) {
@@ -8825,6 +9999,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         group.append(option);
       }
       group.value = '';
+      statusFilter.value = '';
+      onlyFavorites = false;
+      favoritesFilter.setAttribute('aria-pressed', 'false');
       filterCases();
       showPage(library, libraryTitle);
     }
@@ -8836,8 +10013,17 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         element(doc, 'strong', 'formula-series-name', item.title),
         element(doc, 'span', 'formula-series-description', item.description)
       );
-      const metaLabel = item.isCrossSolver ? item.metaText : (catalog[item.name].length + ' 条');
-      const meta = element(doc, 'span', 'formula-series-meta', metaLabel);
+      const meta = element(doc, 'span', 'formula-series-meta', item.isCrossSolver ? item.metaText : '');
+      if (!item.isCrossSolver) {
+        const progress = element(doc, 'span', 'formula-series-progress');
+        const label = element(doc, 'span', '');
+        const bar = doc.createElement('progress');
+        bar.max = catalog[item.name].length;
+        bar.setAttribute('aria-hidden', 'true');
+        progress.append(label, bar);
+        meta.append(progress);
+        seriesProgress.set(item, { label, bar });
+      }
       const arrow = element(doc, 'span', 'formula-series-arrow', '›');
       arrow.setAttribute('aria-hidden', 'true');
       meta.append(arrow);
@@ -8851,9 +10037,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
       byId('SeriesList').append(button);
     }
+    renderSeriesProgress();
 
     if (crossSolveBtn && crossScrambleInput) {
-      crossSolveBtn.addEventListener('click', () => solveCrossScramble(crossScrambleInput.value, true));
+      crossSolveBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
+        solveCrossScramble(crossScrambleInput.value, true);
+      });
       crossScrambleInput.addEventListener('keydown', event => {
         if (event.key === 'Enter') {
           event.preventDefault();
@@ -8863,6 +10053,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }
     if (crossUseCurrentBtn) {
       crossUseCurrentBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
         const current = typeof hooks.getCurrentScramble === 'function' ? hooks.getCurrentScramble() : '';
         if (!current) {
           if (crossStatus) {
@@ -8876,6 +10067,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }
     if (crossRandomBtn && CrossSolver) {
       crossRandomBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
         solveCrossScramble(CrossSolver.randomScramble(20), true);
       });
     }
@@ -8886,6 +10078,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         const sol = (res.solutions || [])[crossSelectedSolution];
         const copyText = ((res.setup ? res.setup + (sol && sol.text ? ' ' : '') : '') + (sol && sol.text ? sol.text : '')).trim();
         if (!copyText) return;
+        triggerHaptic('tap');
         if (typeof hooks.copyText === 'function') {
           hooks.copyText(copyText, '已复制 Cross 解法');
         } else if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
@@ -8894,40 +10087,113 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       });
     }
 
-    search.addEventListener('input', filterCases);
-    group.addEventListener('change', filterCases);
+    search.addEventListener('input', () => filterCases());
+    group.addEventListener('change', () => filterCases());
+    statusFilter.addEventListener('change', () => filterCases());
+    favoritesFilter.addEventListener('click', () => {
+      triggerHaptic('tap');
+      onlyFavorites = !onlyFavorites;
+      favoritesFilter.setAttribute('aria-pressed', String(onlyFavorites));
+      filterCases();
+    });
+    favorite.addEventListener('click', () => {
+      triggerHaptic('tap');
+      const value = !studyFor(selected.id).favorite;
+      updateStudy({ favorite: value }, value ? '已收藏' : '已取消收藏');
+    });
+    studyStatus.addEventListener('change', () => {
+      triggerHaptic('tap');
+      updateStudy({ status: studyStatus.value }, '学习状态已更新');
+    });
+    editCustom.addEventListener('click', () => {
+      showStudyFeedback('');
+      setEditing(customForm.hidden);
+    });
+    byId('CancelCustom').addEventListener('click', () => {
+      showStudyFeedback('');
+      setEditing(false, true);
+    });
+    customInput.addEventListener('input', () => {
+      customInput.removeAttribute('aria-invalid');
+      showStudyFeedback('');
+    });
+    customForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (updateStudy({ custom: { algorithm: customInput.value, active: true } }, '已保存并使用自定义公式')) {
+        triggerHaptic('tap');
+        setEditing(false, true);
+      }
+    });
+    source.addEventListener('change', () => {
+      triggerHaptic('tap');
+      const custom = studyFor(selected.id).custom;
+      updateStudy({ custom: { ...custom, active: source.value === 'custom' } }, '已切换当前公式');
+    });
+    resetCustom.addEventListener('click', () => {
+      if (updateStudy({ custom: null }, '已恢复默认公式')) {
+        triggerHaptic('tap');
+        setEditing(false, true);
+      }
+    });
     more.addEventListener('click', () => {
       const firstNew = visible;
       showMore();
       caseList.children[firstNew]?.focus();
     });
-    byId('LibraryBack').addEventListener('click', () => showPage(seriesIndex, selectedSeriesButton));
-    byId('Back').addEventListener('click', () => {
+    function backFromLibrary() {
+      showPage(seriesIndex, selectedSeriesButton);
+    }
+
+    function backFromDetail() {
       pause();
       finishTurn();
       if (isCrossMode) {
         isCrossMode = false;
         showPage(seriesIndex, selectedSeriesButton || crossSeriesButton);
       } else {
-        showPage(library, selected.button);
+        if (listStudy !== studyEntries) filterCases(visible);
+        showPage(library, focusCaseAfterRefresh(selected.id));
       }
-    });
+    }
+
+    byId('LibraryBack').addEventListener('click', backFromLibrary);
+    byId('Back').addEventListener('click', backFromDetail);
     const cameraReset = byId('CameraReset');
-    cameraReset.addEventListener('click', () => scene.resetCamera());
+    function resetCameraWithHaptic() {
+      scene.resetCamera();
+      const now = Date.now();
+      if (now - lastCameraResetHapticAt > 120) {
+        lastCameraResetHapticAt = now;
+        triggerHaptic('tap');
+      }
+    }
+    cameraReset.addEventListener('click', resetCameraWithHaptic);
     cameraReset.addEventListener('pointerup', event => {
       // A touch immediately after orbiting may deliver pointer events without a click.
       if (event.pointerType === 'touch' && doc.elementFromPoint(event.clientX, event.clientY) === cameraReset) {
-        scene.resetCamera();
+        resetCameraWithHaptic();
       }
     });
     modes.forEach(button => button.addEventListener('click', () => {
-      if (button.dataset.formulaMode !== mode) changeMode(button.dataset.formulaMode);
+      if (button.dataset.formulaMode !== mode) {
+        triggerHaptic('tap');
+        changeMode(button.dataset.formulaMode);
+      }
     }));
     prev.addEventListener('click', () => stepBy(-1));
     next.addEventListener('click', () => stepBy(1));
-    restart.addEventListener('click', () => navigate(0));
-    hint.addEventListener('click', () => { hintVisible = true; render(); });
+    restart.addEventListener('click', () => {
+      triggerHaptic('ready');
+      navigate(0);
+    });
+    hint.addEventListener('click', () => {
+      triggerHaptic('ready');
+      hintVisible = true;
+      syncGuide();
+      render();
+    });
     play.addEventListener('click', () => {
+      triggerHaptic('tap');
       if (playing) {
         pause();
         return;
@@ -8947,6 +10213,17 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return {
       pause() { pause(); finishTurn(); },
       openCross(scrambleText) { openCross(scrambleText, crossSeriesButton); },
+      back() {
+        if (!detail.hidden) {
+          if (!isCrossMode && !customForm.hidden) {
+            showStudyFeedback('');
+            setEditing(false, true);
+          } else backFromDetail();
+        } else if (!library.hidden) backFromLibrary();
+        else return false;
+        return true;
+      },
+      refreshStudy,
       syncSkin,
       focus() {
         const heading = !seriesIndex.hidden ? seriesTitle : !library.hidden ? libraryTitle : title;
@@ -9442,7 +10719,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
   function dataChanged() {
     dataVersion++;
-    if (backup) backup.observe(allRecords, groups);
+    if (backup) backup.observe(allRecords, groups, store.formulaStudy.load());
     records = allRecords.filter(function (record) { return record.groupId === currentGroupId; });
     historyLimit = Math.max(50, historyLimit);
     nextId = allRecords.reduce(function (max, record) {
@@ -9607,6 +10884,12 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (formulaPractice) return formulaPractice;
     if (!window.StarCubeFormulas || !el.formulasView) return null;
     formulaPractice = window.StarCubeFormulas.create(el.formulasView, {
+      study: store.formulaStudy,
+      onStudyChange: function (message) {
+        backup.observe(allRecords, groups, store.formulaStudy.load());
+        renderBackup();
+        showToast(message);
+      },
       getCurrentScramble: function () {
         var pid = currentPuzzleId();
         if (pid !== '333' && pid !== '333oh') return '';
@@ -9619,7 +10902,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         render();
         showToast('已切换 3D 魔方皮肤：' + CUBE_SKIN_LABELS[settings.cubeSkin]);
       },
-      copyText: copyPlainText
+      copyText: copyPlainText,
+      haptic: triggerNativeHaptic
     });
     return formulaPractice;
   }
@@ -13176,8 +14460,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   function exportData() {
     if (el.exportBtn.disabled) return;
     if (!memoryMode) readStore();
-    var payload = { format: 'starcube', version: 3, exportedAt: new Date().toISOString(),
-      groups: groups, records: allRecords, backups: store.backups() };
+    var payload = store.exportData({ groups: groups, records: allRecords });
+    payload.exportedAt = new Date().toISOString();
     var hasCustomProfile = profile.name !== '魔方手' || !!profile.bio || profile.avatarType !== 'emoji' || profile.avatar !== '🧊';
     if (hasCustomProfile) payload.profile = profile;
     if (challengeStore) {
@@ -13188,6 +14472,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     var filename = 'starcube-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     var groupCount = groups.length;
     var recordCount = allRecords.length;
+    backup.observe(payload.records, payload.groups, payload.formulaStudy);
+    var markExported = backup.captureExport();
     var nativeBridge = getNativeBridge();
     if (nativeBridge && typeof nativeBridge.exportFile === 'function') {
       el.feedback.textContent = '请选择备份文件保存位置…';
@@ -13199,7 +14485,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         return nativeBridge.exportFile({ filename: filename, mimeType: 'application/json', content: jsonText });
       }).then(function (result) {
         if (result && result.status === 'saved') {
-          backup.markExportRequested();
+          markExported();
           el.feedback.textContent = '已保存备份：全部 ' + groupCount + ' 个训练、' + recordCount + ' 条成绩及可恢复的原始备份。';
           if (deletingGroupId && el.groupDeleteFeedback) {
             el.groupDeleteFeedback.textContent = '已保存全量 JSON 备份，现在可以放心确认删除。';
@@ -13239,7 +14525,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       document.body.appendChild(link);
       link.click();
       link.remove();
-      backup.markExportRequested();
+      markExported();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       el.feedback.textContent = '已发起下载：全部 ' + groupCount + ' 个训练、' + recordCount + ' 条成绩及可恢复的原始备份。请确认文件已保存。';
       if (deletingGroupId && el.groupDeleteFeedback) {
@@ -13290,11 +14576,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         }
       } catch (err) {}
       readStore();
+      if (result.formulaStudyAdded && formulaPractice) formulaPractice.refreshStudy();
       el.feedback.textContent = '已导入 ' + result.added + ' 条，跳过 ' + result.skipped + ' 条重复或已删除成绩' +
         (result.conflicts ? '，保留 ' + result.conflicts + ' 条编号冲突成绩' : '') +
         '；新增 ' + result.groupsAdded + ' 个训练' +
         (result.groupConflicts ? '，另存 ' + result.groupConflicts + ' 个 ID 冲突训练' : '') +
-        (result.recoveredGroups ? '，恢复 ' + result.recoveredGroups + ' 个缺失分组' : '') + '（同名训练保留独立身份）。';
+        (result.recoveredGroups ? '，恢复 ' + result.recoveredGroups + ' 个缺失分组' : '') + '（同名训练保留独立身份）。' +
+        (result.formulaStudyAdded ? '已补充 ' + result.formulaStudyAdded + ' 条公式的学习数据。' : '');
       showToast('已导入 ' + result.added + ' 条成绩');
     }).catch(function (err) {
       if (err.partial) readStore();
@@ -13512,7 +14800,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       });
     }
     if (el.contestStartBtn) el.contestStartBtn.addEventListener('click', startContestSession);
-    el.navFormulas.hidden = !!getNativeBridge() || !window.StarCubeFormulas;
+    el.navFormulas.hidden = !window.StarCubeFormulas;
     el.navFormulas.addEventListener('click', function () { switchView('formulas'); });
     el.recentReview.addEventListener('click', function () { switchView('review'); });
     el.recentList.addEventListener('click', function (event) {
@@ -13924,6 +15212,12 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         return;
       }
       if (key === 'starcube.backup.v1') { backup.refresh(); renderBackup(); return; }
+      if (!key || key === window.StarCubeStore.keys.formulaStudy) {
+        if (formulaPractice) formulaPractice.refreshStudy();
+        backup.observe(allRecords, groups, store.formulaStudy.load());
+        renderBackup();
+        if (key) return;
+      }
       if (key && key !== RECORDS_KEY && key.indexOf('starcube.records.v2.item.') !== 0 &&
           key.indexOf('starcube.records.v2.deleted.') !== 0 && key.indexOf(window.StarCubeStore.keys.restoredPrefix) !== 0 &&
           key.indexOf(window.StarCubeStore.keys.groupPrefix) !== 0) return;
@@ -13979,6 +15273,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       return true;
     }
     if (currentView !== 'timer') {
+      if (currentView === 'formulas' && formulaPractice.back()) return true;
       switchView('timer');
       return true;
     }
