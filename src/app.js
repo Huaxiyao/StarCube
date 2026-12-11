@@ -84,6 +84,7 @@
     mobileGroupBtn: $('mobileGroupBtn'), mobileGroupName: $('mobileGroupName'), mobilePuzzleBadge: $('mobilePuzzleBadge'), mobileSettingsBtn: $('mobileSettingsBtn'),
     puzzleBar: $('puzzleBar'), scramblePuzzleLabel: $('scramblePuzzleLabel'), reviewScopePills: $('reviewScopePills'),
     holdDelayGroup: $('holdDelayGroup'), precisionGroup: $('precisionGroup'), hideTimerToggle: $('hideTimerToggle'),
+    cfopSplitsToggle: $('cfopSplitsToggle'),
     hapticsToggle: $('hapticsToggle'), keepScreenToggle: $('keepScreenToggle'), themePickerGroup: $('themePickerGroup'), showNetToggle: $('showNetToggle'),
     padGesturesToggle: $('padGesturesToggle'), twoHandToggle: $('twoHandToggle'), twoHandZones: $('twoHandZones'), padSwipeHint: $('padSwipeHint'),
     cubeSkinPickerGroup: $('cubeSkinPickerGroup'),
@@ -189,6 +190,8 @@
     reviewSpread: $('reviewSpread'), reviewStreak: $('reviewStreak'), reviewPbBreaks: $('reviewPbBreaks'),
     reviewCleanRate: $('reviewCleanRate'), reviewInsightsList: $('reviewInsightsList'), reviewTagStats: $('reviewTagStats'),
     reviewHeatmap: $('reviewHeatmap'), reviewHeatmapInfo: $('reviewHeatmapInfo'),
+    reviewCfopCard: $('reviewCfopCard'), reviewCfopMeta: $('reviewCfopMeta'), reviewCfopBar: $('reviewCfopBar'),
+    reviewCfopList: $('reviewCfopList'), reviewCfopHint: $('reviewCfopHint'),
     recordDialog: $('recordDialog'), recordClose: $('recordClose'), recordContinue: $('recordContinue'), recordTitle: $('recordTitle'),
     recordResult: $('recordResult'), recordRaw: $('recordRaw'), recordDate: $('recordDate'),
     recordScramble: $('recordScramble'), recordCopyScramble: $('recordCopyScramble'), recordReplayScramble: $('recordReplayScramble'),
@@ -198,6 +201,7 @@
     recordGroup: $('recordGroup'), recordAo5: $('recordAo5'),
     recordAo5Detail: $('recordAo5Detail'), recordDelete: $('recordDelete'),
     recordOk: $('recordOk'), recordPlus: $('recordPlus'), recordDnf: $('recordDnf'), recordFeedback: $('recordFeedback'),
+    recordSplitsSection: $('recordSplitsSection'), recordSplitsBar: $('recordSplitsBar'), recordSplitsList: $('recordSplitsList'),
     solverSrc: $('solver-src')
   };
 
@@ -245,6 +249,7 @@
     showNet: true,
     padGestures: true,
     twoHandStart: false,
+    cfopSplits: false,
     reviewTargetSec: null,
     reviewShowAo12: false,
     reviewShowTarget: false
@@ -337,6 +342,11 @@
   var runStart = 0;
   var runPenalty = 'ok';
   var usedScramble = '';
+  var runSplitsActive = false;
+  var runSplitMarks = null;
+  var runLastSplitAt = 0;
+  var SPLIT_DEBOUNCE_MS = 180;
+  var recordSplitsRenderedUid = null;
   var runRaf = 0;
 
   function normalizeCubeSkin(value) {
@@ -430,6 +440,7 @@
       if (parsedSettings && typeof parsedSettings.haptics === 'boolean') settings.haptics = parsedSettings.haptics;
       if (parsedSettings && typeof parsedSettings.padGestures === 'boolean') settings.padGestures = parsedSettings.padGestures;
       if (parsedSettings && typeof parsedSettings.twoHandStart === 'boolean') settings.twoHandStart = parsedSettings.twoHandStart;
+      if (parsedSettings && typeof parsedSettings.cfopSplits === 'boolean') settings.cfopSplits = parsedSettings.cfopSplits;
       if (parsedSettings && typeof parsedSettings.keepScreenOn === 'boolean') settings.keepScreenOn = parsedSettings.keepScreenOn;
       if (parsedSettings && typeof parsedSettings.showNet === 'boolean') settings.showNet = parsedSettings.showNet;
       if (parsedSettings && typeof parsedSettings.reviewTargetSec === 'number' && isFinite(parsedSettings.reviewTargetSec) && parsedSettings.reviewTargetSec > 0) {
@@ -1294,7 +1305,7 @@
     var zeroText = settings.precision === 2 ? '0.00' : '0.000';
     if (state === 'RUNNING') {
       setTimer(settings.hideTimer ? '计时中' : formatDisplayMs(performance.now() - runStart), C.white);
-      el.subStatus.textContent = isTouchOnlyUi() ? '轻点任意处停表' : '空格 / 轻点停表';
+      el.subStatus.textContent = splitsStatusText();
       return;
     }
     if (state === 'READY') {
@@ -1608,6 +1619,10 @@
     if (el.showNetToggle) {
       el.showNetToggle.setAttribute('aria-checked', String(settings.showNet));
       el.showNetToggle.disabled = locked;
+    }
+    if (el.cfopSplitsToggle) {
+      el.cfopSplitsToggle.setAttribute('aria-checked', String(settings.cfopSplits));
+      el.cfopSplitsToggle.disabled = locked;
     }
     if (el.holdDelayGroup && el.holdDelayGroup.querySelectorAll) {
       el.holdDelayGroup.querySelectorAll('button').forEach(function (btn) {
@@ -2368,6 +2383,8 @@
         if (el.reviewInsightsList) el.reviewInsightsList.replaceChildren();
         if (el.reviewTagStats) el.reviewTagStats.replaceChildren();
         if (el.reviewHeatmap) el.reviewHeatmap.replaceChildren();
+        if (el.reviewCfopBar) el.reviewCfopBar.replaceChildren();
+        if (el.reviewCfopList) el.reviewCfopList.replaceChildren();
         if (el.reviewDeepGrid) el.reviewDeepGrid.hidden = true;
         reviewVersion = -1;
       }
@@ -2410,6 +2427,55 @@
     renderReviewDeep(now);
   }
 
+  function renderReviewCfop(now) {
+    if (!el.reviewCfopCard) return;
+    var data = Review.cfopPhases ? Review.cfopPhases(records, reviewLimit, now || Date.now()) : null;
+    var puzzle = currentPuzzleId();
+    var isCfopPuzzle = puzzle === '333' || puzzle === '333oh';
+    if (!isCfopPuzzle && (!data || !data.count)) {
+      el.reviewCfopCard.hidden = true;
+      if (el.reviewCfopBar) el.reviewCfopBar.replaceChildren();
+      if (el.reviewCfopList) el.reviewCfopList.replaceChildren();
+      if (el.reviewCfopMeta) el.reviewCfopMeta.textContent = '';
+      if (el.reviewCfopHint) el.reviewCfopHint.textContent = '';
+      return;
+    }
+    el.reviewCfopCard.hidden = false;
+    if (!data || !data.count) {
+      if (el.reviewCfopBar) el.reviewCfopBar.replaceChildren();
+      if (el.reviewCfopList) el.reviewCfopList.replaceChildren();
+      if (el.reviewCfopMeta) el.reviewCfopMeta.textContent = '';
+      if (el.reviewCfopHint) {
+        el.reviewCfopHint.textContent = '还没有带分段的成绩：在设置里打开「CFOP 四段分段计时」，用三阶训练组完成一把，这里就会给出四段占比与最值得突破的环节。';
+      }
+      return;
+    }
+    var weak = data.weakest;
+    if (el.reviewCfopMeta) {
+      el.reviewCfopMeta.textContent = '样本 ' + data.count + ' 把 · 平均 ' + Stats.formatMs(Math.round(data.avgTotalMs));
+    }
+    if (el.reviewCfopBar) {
+      el.reviewCfopBar.replaceChildren.apply(el.reviewCfopBar,
+        buildPhaseSegments(data.phases.map(function (phase) { return phase.share; }), 1));
+    }
+    if (el.reviewCfopList) {
+      el.reviewCfopList.replaceChildren.apply(el.reviewCfopList, data.phases.map(function (phase, index) {
+        return buildPhaseRow(phase.key, PHASE_LABELS[index],
+          '均时 ' + Stats.formatMs(Math.round(phase.avgMs)) + ' · 基准 ' + Math.round(phase.baseline * 100) + '%',
+          (phase.share * 100).toFixed(1) + '%', !!weak && weak.key === phase.key);
+      }));
+    }
+    if (el.reviewCfopHint && weak) {
+      var points = (weak.delta * 100).toFixed(1);
+      el.reviewCfopHint.textContent = weak.delta > 0
+        ? '优先突破 ' + weak.label + '：占比 ' + (weak.share * 100).toFixed(1) + '%，比经典基准 ' +
+          Math.round(weak.baseline * 100) + '% 高 ' + points + ' 个百分点。'
+        : '四段占比都在经典基准之内，其中 ' + weak.label + ' 相对最接近上限（' +
+          (weak.share * 100).toFixed(1) + '% / 基准 ' + Math.round(weak.baseline * 100) + '%）。';
+      if (data.smallSample) el.reviewCfopHint.textContent += ' 当前样本不足 5 把，结论仅供参考。';
+    }
+  }
+
   function renderReviewDeep(now) {
     if (!el.reviewDeepGrid) return;
     if (currentView !== 'review' || !reviewOpen || !reviewAnalysis || !records.length) {
@@ -2418,6 +2484,8 @@
       if (el.reviewInsightsList) el.reviewInsightsList.replaceChildren();
       if (el.reviewTagStats) el.reviewTagStats.replaceChildren();
       if (el.reviewHeatmap) el.reviewHeatmap.replaceChildren();
+      if (el.reviewCfopBar) el.reviewCfopBar.replaceChildren();
+      if (el.reviewCfopList) el.reviewCfopList.replaceChildren();
       return;
     }
     el.reviewDeepGrid.hidden = false;
@@ -2516,6 +2584,7 @@
     if (el.reviewHeatmap && Review.activityStats) {
       renderHeatmap(el.reviewHeatmap, el.reviewHeatmapInfo, Review.activityStats(records, now || Date.now(), 16));
     }
+    renderReviewCfop(now);
   }
 
   function drawReviewChart() {
@@ -2633,6 +2702,7 @@
     el.recordAo5.textContent = reviewValue(Stats.aoN(list.slice(Math.max(0, index - 4), index + 1), 5));
     el.recordAo5Detail.disabled = index < 4;
     el.recordAo5Detail.title = index < 4 ? '截至该次不足 5 把' : '查看截至该次的 Ao5 明细';
+    renderRecordSplits(record);
     [el.recordOk, el.recordPlus, el.recordDnf].forEach(function (button, i) {
       var active = record.penalty === ['ok', '+2', 'dnf'][i];
       button.setAttribute('aria-pressed', String(active)); button.classList.toggle('is-active', active);
@@ -3016,8 +3086,104 @@
     }, delay);
   }
 
+  var PHASE_KEYS = ['cross', 'f2l', 'oll', 'pll'];
+  var PHASE_LABELS = ['Cross', 'F2L', 'OLL', 'PLL'];
+
+  // CFOP 四段分段计时：仅在开关打开且当前项目为三阶（333 / 333oh）时生效。
+  function splitsEligible() {
+    if (settings.cfopSplits !== true) return false;
+    var puzzle = currentPuzzleId();
+    return puzzle === '333' || puzzle === '333oh';
+  }
+
+  function splitPhaseMs(index) {
+    if (!runSplitMarks || index >= runSplitMarks.length) return 0;
+    return index === 0 ? runSplitMarks[0] : runSplitMarks[index] - runSplitMarks[index - 1];
+  }
+
+  function splitsStatusText() {
+    if (!runSplitsActive || !runSplitMarks) {
+      return isTouchOnlyUi() ? '轻点任意处停表' : '空格 / 轻点停表';
+    }
+    var index = runSplitMarks.length;
+    var done = [];
+    for (var i = 0; i < index; i++) done.push(PHASE_LABELS[i] + ' ' + (splitPhaseMs(i) / 1000).toFixed(2) + 's');
+    var head = '阶段 ' + (index + 1) + '/4 · ' + PHASE_LABELS[index];
+    var tail = index < 3 ? '轻点记下一段' : '轻点停表';
+    return done.length ? head + '（' + done.join(' · ') + '）· ' + tail : head + ' · ' + tail;
+  }
+
+  // 记录一次阶段边界（累计毫秒），触发轻触觉并刷新阶段提示，不中断计时。
+  function markSplitPhase() {
+    if (!runSplitsActive || !runSplitMarks || runSplitMarks.length >= 3) return;
+    var now = performance.now();
+    runLastSplitAt = now;
+    runSplitMarks.push(Math.max(0, Math.round(now - runStart)));
+    triggerNativeHaptic('tap');
+    renderTimerAndPad();
+  }
+
+  function buildPhaseSegments(values, total) {
+    return PHASE_KEYS.map(function (key, index) {
+      var seg = document.createElement('span');
+      seg.className = 'phase-seg is-' + key;
+      seg.setAttribute('data-phase', key);
+      seg.style.width = (total > 0 ? Math.round(values[index] / total * 1000) / 10 : 0) + '%';
+      return seg;
+    });
+  }
+
+  function buildPhaseRow(key, label, metaText, valueText, isWeak) {
+    var li = document.createElement('li');
+    li.className = 'phase-row is-' + key + (isWeak ? ' is-weak' : '');
+    var name = document.createElement('span');
+    name.className = 'phase-name';
+    name.append(document.createElement('i'), document.createTextNode(label));
+    var meta = document.createElement('span');
+    meta.className = 'phase-meta';
+    meta.textContent = metaText;
+    var value = document.createElement('span');
+    value.className = 'phase-value';
+    value.textContent = valueText;
+    li.append(name, meta, value);
+    return li;
+  }
+
+  function renderRecordSplits(record) {
+    if (!el.recordSplitsSection) return;
+    var splits = record && Array.isArray(record.splits) && record.splits.length === 4 ? record.splits : null;
+    el.recordSplitsSection.hidden = !splits;
+    if (!splits) {
+      recordSplitsRenderedUid = null;
+      if (el.recordSplitsBar) el.recordSplitsBar.replaceChildren();
+      if (el.recordSplitsList) el.recordSplitsList.replaceChildren();
+      return;
+    }
+    if (recordSplitsRenderedUid === record.uid) return;
+    recordSplitsRenderedUid = record.uid;
+    var total = splits.reduce(function (sum, value) { return sum + value; }, 0);
+    if (el.recordSplitsBar) el.recordSplitsBar.replaceChildren.apply(el.recordSplitsBar, buildPhaseSegments(splits, total));
+    if (el.recordSplitsList) {
+      el.recordSplitsList.replaceChildren.apply(el.recordSplitsList, PHASE_KEYS.map(function (key, index) {
+        return buildPhaseRow(key, PHASE_LABELS[index], Stats.formatMs(splits[index]),
+          (total > 0 ? (splits[index] / total * 100).toFixed(1) : '0.0') + '%', false);
+      }));
+    }
+  }
+
   function beginPress(source) {
     if (state === 'RUNNING') {
+      if (runSplitsActive && runSplitMarks) {
+        // 防多指同拍连触：上一次分段后 180ms 内或同源手指尚未抬起时，忽略重复拍屏，避免双指同落连切两段或误停表。
+        var inSplitCooldown = runLastSplitAt > 0 && (performance.now() - runLastSplitAt) < SPLIT_DEBOUNCE_MS;
+        if ((press && press.source === source && press.suppressed) || inSplitCooldown) return;
+        if (runSplitMarks.length < 3) {
+          markSplitPhase();
+          press = { source: source, suppressed: true, ready: false };
+          renderControls();
+          return;
+        }
+      }
       stopRun();
       press = { source: source, suppressed: true, ready: false };
       renderControls();
@@ -3061,7 +3227,8 @@
       startRun();
       return;
     }
-    if (state !== 'INSPECTING') activeScramble = null;
+    // 分段轻拍后计时仍在运行，绝不能清掉本次打乱。
+    if (state !== 'INSPECTING' && state !== 'RUNNING') activeScramble = null;
     render();
   }
 
@@ -3135,6 +3302,9 @@
     cancelAnimationFrame(inspectionRaf);
     inspectionRaf = 0;
     press = null;
+    runSplitsActive = splitsEligible();
+    runSplitMarks = runSplitsActive ? [] : null;
+    runLastSplitAt = 0;
     render();
     cancelAnimationFrame(runRaf);
     runRaf = requestAnimationFrame(runFrame);
@@ -3166,12 +3336,20 @@
       scramble: usedScramble || '—',
       at: new Date().toISOString()
     };
+    // 累计边界取整后单调不减，四段之和严格等于 record.ms。
+    if (runSplitsActive && runSplitMarks && runSplitMarks.length === 3) {
+      var c1 = runSplitMarks[0], c2 = runSplitMarks[1], c3 = runSplitMarks[2];
+      if (c1 <= c2 && c2 <= c3 && c3 <= ms) record.splits = [c1, c2 - c1, c3 - c2, ms - c3];
+    }
     saveRecord(record);
     state = 'STOPPED';
     triggerNativeHaptic('stop');
     runStart = 0;
     runPenalty = 'ok';
     usedScramble = '';
+    runSplitsActive = false;
+    runSplitMarks = null;
+    runLastSplitAt = 0;
     activeScramble = null;
     if (engineDead) currentScramble = null;
 
@@ -4826,6 +5004,13 @@
       persistSettings();
       render();
       showToast(settings.showNet ? '已显示魔方展开图' : '已隐藏魔方展开图');
+    });
+    if (el.cfopSplitsToggle) el.cfopSplitsToggle.addEventListener('click', function () {
+      if (!canChangeGroup() || editingGroup !== null) return;
+      settings.cfopSplits = !settings.cfopSplits;
+      persistSettings();
+      render();
+      showToast(settings.cfopSplits ? '已开启 CFOP 四段分段计时' : '已关闭 CFOP 四段分段计时');
     });
     if (el.themePickerGroup && el.themePickerGroup.querySelectorAll) {
       el.themePickerGroup.querySelectorAll('button').forEach(function (btn) {

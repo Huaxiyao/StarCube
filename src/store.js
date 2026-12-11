@@ -78,6 +78,23 @@
     return trimmed ? trimmed : undefined;
   }
 
+  // 可选的 CFOP 四段分段 [crossMs, f2lMs, ollMs, pllMs]：4 个非负安全整数，且总和必须等于原始用时。
+  function normalizeSplits(splits, ms) {
+    if (splits === undefined || splits === null) return undefined;
+    if (!Array.isArray(splits) || splits.length !== 4) {
+      throw error('分段计时必须是 Cross / F2L / OLL / PLL 四段', 'INVALID_RECORD');
+    }
+    var sum = 0;
+    var out = [];
+    for (var i = 0; i < 4; i++) {
+      if (!integer(splits[i], 0, MAX_SAFE)) throw error('每段用时必须是非负安全整数毫秒', 'INVALID_RECORD');
+      sum += splits[i];
+      out.push(splits[i]);
+    }
+    if (sum !== ms) throw error('四段用时之和必须等于原始用时', 'INVALID_RECORD');
+    return out;
+  }
+
   function validateRecord(record, options) {
     options = options || {};
     if (!record || typeof record !== 'object' || Array.isArray(record)) throw error('成绩必须是对象', 'INVALID_RECORD');
@@ -101,11 +118,13 @@
     if (record.groupId !== undefined && !validUid(record.groupId)) throw error('成绩分组 ID 无效', 'INVALID_RECORD');
     var cleanTags = normalizeTags(record.tags);
     var cleanNote = normalizeNote(record.note);
+    var cleanSplits = normalizeSplits(record.splits, record.ms);
     var normalized = { id: record.id, ms: record.ms, penalty: record.penalty, scramble: record.scramble, at: date.toISOString() };
     normalized.groupId = record.groupId === undefined ? DEFAULT_GROUP : record.groupId;
     if (record.uid !== undefined) normalized.uid = record.uid;
     if (cleanTags !== undefined) normalized.tags = cleanTags;
     if (cleanNote !== undefined) normalized.note = cleanNote;
+    if (cleanSplits !== undefined) normalized.splits = cleanSplits;
     return normalized;
   }
 
@@ -135,6 +154,8 @@
       fields.push(record.tags || []);
       fields.push(record.note || '');
     }
+    // 仅有 splits 的成绩才追加该字段：不含 splits 的旧成绩指纹保持字节级不变。
+    if (Array.isArray(record.splits)) fields.push(record.splits);
     return JSON.stringify(fields);
   }
 

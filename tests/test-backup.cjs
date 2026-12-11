@@ -287,3 +287,41 @@ test('公式学习会标记备份有变化，延迟完成的导出按当时的�
   assert.equal(finishExport().changed, true);
   assert.equal(model.observe(rows, groups, { [id]: { custom: learned[id].custom, favorite: true, status: 'mastered' } }).changed, false);
 });
+
+test('splits 只在存在时参与指纹：旧成绩指纹逐字节不变，带分段成绩可被检测为变化', () => {
+  // 独立复刻改动前的指纹算法
+  function legacyFingerprint(records, groups) {
+    function row(record) {
+      record = record || {};
+      const base = [record.uid, record.id, record.ms, record.penalty, record.scramble, record.at, record.groupId];
+      if ((Array.isArray(record.tags) && record.tags.length) || (typeof record.note === 'string' && record.note)) {
+        base.push(record.tags || []);
+        base.push(record.note || '');
+      }
+      return JSON.stringify(base);
+    }
+    function groupRow(group) { group = group || {}; return JSON.stringify([group.id, group.origin, group.name]); }
+    const text = JSON.stringify([records.map(row).sort(), groups.map(groupRow).sort()]);
+    const seeds = [2166136261, 2246822507, 3266489909, 668265263];
+    for (let p = 0; p < text.length; p++) {
+      const c = text.charCodeAt(p);
+      for (let i = 0; i < seeds.length; i++) seeds[i] = Math.imul(seeds[i] ^ (c + i * 257), 16777619) >>> 0;
+    }
+    return seeds.map(value => ('00000000' + value.toString(16)).slice(-8)).join('');
+  }
+
+  const store = storage();
+  const model = Backup.create({ storage: store });
+  const base = records(5);
+  model.observe(base, groups);
+  model.markExportRequested(1700000000000);
+  const saved = JSON.parse(store.values.get(KEY));
+  assert.equal(saved.exportedFingerprint, legacyFingerprint(base, groups), '不含 splits 的旧成绩指纹必须逐字节不变');
+
+  const withSplits = base.map((item, index) => index === 0 ? { ...item, splits: [1200, 6000, 1800, 3000] } : item);
+  assert.equal(model.observe(withSplits, groups).changed, true);
+  model.markExportRequested(1700000001000);
+  const next = JSON.parse(store.values.get(KEY));
+  assert.notEqual(next.exportedFingerprint, saved.exportedFingerprint);
+  assert.equal(model.observe(withSplits, groups).changed, false);
+});

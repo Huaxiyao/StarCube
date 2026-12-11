@@ -1121,6 +1121,35 @@ html[data-cube-skin="contrast"] {
 .cross-solution-btn { min-height:36px; min-width:0; padding:5px 10px; border-radius:10px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--text); font:500 0.82rem var(--mono); display:inline-flex; align-items:center; gap:6px; text-align:left; }
 .cross-solution-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700; }
 .cross-solution-len { font:600 0.7rem var(--ui); padding:1px 6px; border-radius:999px; background:var(--control); color:var(--muted); }
+.cross-mode-row { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-mode-btn { min-height:34px; min-width:0; padding:0 12px; border-radius:999px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--muted); font-size:0.78rem; font-weight:600; }
+.cross-mode-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+.cross-blind { display:flex; flex-direction:column; gap:8px; }
+.cross-blind-row { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-blind-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-blind-scramble { margin:0; padding:10px 12px; border-radius:10px; background:var(--control); font:500 0.86rem/1.6 var(--mono); color:var(--text); text-align:center; overflow-wrap:anywhere; user-select:text; }
+.cross-blind-stats { margin:0; font-size:0.75rem; color:var(--muted); }
+:root { --phase-cross:#1d4ed8; --phase-f2l:#047857; --phase-oll:#b45309; --phase-pll:#7c3aed; }
+html[data-theme="warm"] { --phase-cross:#8f3d16; --phase-f2l:#186245; --phase-oll:#8f4700; --phase-pll:#6d3b9e; }
+html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-oll:#fbbf24; --phase-pll:#c084fc; }
+.phase-bar { display:flex; height:12px; border-radius:999px; background:var(--control); overflow:hidden; }
+.phase-seg { height:100%; min-width:0; transition:width 180ms ease; }
+.phase-seg.is-cross { background:var(--phase-cross); }
+.phase-seg.is-f2l { background:var(--phase-f2l); }
+.phase-seg.is-oll { background:var(--phase-oll); }
+.phase-seg.is-pll { background:var(--phase-pll); }
+.phase-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:0.78rem; font-variant-numeric:tabular-nums; }
+.phase-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; }
+.phase-name { display:inline-flex; align-items:center; gap:6px; color:var(--text); font-weight:600; }
+.phase-name i { width:9px; height:9px; border-radius:999px; flex:none; }
+.phase-row.is-cross .phase-name i { background:var(--phase-cross); }
+.phase-row.is-f2l .phase-name i { background:var(--phase-f2l); }
+.phase-row.is-oll .phase-name i { background:var(--phase-oll); }
+.phase-row.is-pll .phase-name i { background:var(--phase-pll); }
+.phase-meta { color:var(--muted); }
+.phase-value { color:var(--text); font-weight:600; text-align:right; }
+.phase-row.is-weak .phase-value { color:var(--accent); }
+.record-splits { margin:14px 0 6px; display:flex; flex-direction:column; gap:8px; }
 .formula-workspace { display:grid; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr); gap:16px; align-items:start; }
 .formula-stage { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel-subtle); }
 /* cube3d.js paints the cube on the canvas below. touch-action:none hands every drag on the stage
@@ -1655,6 +1684,12 @@ html[data-cube-skin="contrast"] {
           <div id="reviewHeatmap" class="heatmap-grid" role="group" aria-label="本组近 16 周 7 行练习日历"></div>
         </div>
       </section>
+      <section id="reviewCfopCard" class="review-card" aria-label="CFOP 四段占比诊断">
+        <div class="review-card-head"><h3>CFOP 四段占比诊断</h3><span id="reviewCfopMeta" class="review-note"></span></div>
+        <div id="reviewCfopBar" class="phase-bar" role="img" aria-label="四段占比"></div>
+        <ul id="reviewCfopList" class="phase-list"></ul>
+        <p id="reviewCfopHint" class="review-note"></p>
+      </section>
     </div>
 
 
@@ -1768,7 +1803,11 @@ html[data-cube-skin="contrast"] {
           <p id="formulaStudyFeedback" class="formula-study-feedback" role="status"></p>
         </section>
         <section id="formulaCrossBar" class="formula-cross-bar" aria-label="Cross 一键求解设置" hidden>
-          <div class="cross-input-row">
+          <div class="cross-mode-row" role="group" aria-label="Cross 助手模式">
+            <button id="crossModeSolve" class="cross-mode-btn" type="button" aria-pressed="true">一键求解</button>
+            <button id="crossModeBlind" class="cross-mode-btn" type="button" aria-pressed="false">盲拧练习</button>
+          </div>
+          <div id="crossInputRow" class="cross-input-row">
             <input id="crossScrambleInput" type="text" aria-label="三阶打乱公式" placeholder="输入或粘贴三阶打乱，如 R U' F2 D L'..." autocomplete="off">
             <div class="cross-input-actions">
               <button id="crossSolveBtn" class="small-btn cross-solve-btn" type="button">一键补全</button>
@@ -1778,9 +1817,26 @@ html[data-cube-skin="contrast"] {
           </div>
           <p id="crossStatus" class="cross-status" role="status"></p>
           <div id="crossColorBar" class="cross-color-bar" role="group" aria-label="选择 Cross 底色"></div>
-          <div class="cross-solutions-row">
+          <div id="crossSolutionsRow" class="cross-solutions-row">
             <div id="crossSolutions" class="cross-solutions-row" role="group" aria-label="最优 Cross 解法候选"></div>
             <button id="crossCopyBtn" class="small-btn" type="button">复制解法</button>
+          </div>
+          <div id="crossBlindPanel" class="cross-blind" hidden>
+            <div id="crossBlindMoves" class="cross-blind-row" role="group" aria-label="目标步数"></div>
+            <div id="crossBlindColors" class="cross-blind-row" role="group" aria-label="目标底色"></div>
+            <div class="cross-blind-actions">
+              <button id="crossBlindGenerate" class="small-btn cross-solve-btn" type="button">生成盲拧题</button>
+              <button id="crossBlindReveal" class="small-btn" type="button" hidden>揭晓答案</button>
+              <button id="crossBlindNext" class="small-btn" type="button" hidden>下一题</button>
+            </div>
+            <p id="crossBlindQuestion" class="cross-blind-scramble" hidden></p>
+            <p id="crossBlindMeta" class="cross-status" hidden></p>
+            <p id="crossBlindStatus" class="cross-status" role="status"></p>
+            <div id="crossBlindAnswers" class="cross-solutions-row" hidden>
+              <div id="crossBlindSolutions" class="cross-solutions-row" role="group" aria-label="盲拧题最优解候选"></div>
+              <button id="crossBlindCopy" class="small-btn" type="button">复制解法</button>
+            </div>
+            <p id="crossBlindStats" class="cross-blind-stats"></p>
           </div>
         </section>
         <div class="formula-workspace">
@@ -1936,6 +1992,10 @@ html[data-cube-skin="contrast"] {
           <button id="twoHandToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="双手放屏起表"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
         <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">CFOP 四段分段计时</div><div class="setting-desc">三阶计时中轻点 3 次依次记录 Cross / F2L / OLL，第 4 次停表并补齐 PLL</div></div>
+          <button id="cfopSplitsToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="CFOP 四段分段计时"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
+        <div class="setting-row">
           <div class="setting-info"><div class="setting-name">触觉轻震动</div><div class="setting-desc">蓄力就绪与停表瞬间提供清脆震动反馈</div></div>
           <button id="hapticsToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="触觉轻震动"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
@@ -2039,6 +2099,11 @@ html[data-cube-skin="contrast"] {
   <div class="record-context"><p id="recordGroup" class="record-group"></p><button id="recordContinue" class="small-btn detail-continue" type="button" hidden>继续计时</button></div>
   <div id="recordResult" class="record-result"></div>
   <dl class="record-meta"><dt>原始用时</dt><dd id="recordRaw"></dd><dt>记录时间</dt><dd id="recordDate"></dd><dt>截至该次 Ao5</dt><dd><button id="recordAo5Detail" class="metric-link" type="button" aria-label="查看截至该次 Ao5 明细" disabled><span id="recordAo5"></span></button></dd></dl>
+  <section id="recordSplitsSection" class="record-splits" aria-label="CFOP 四段分段" hidden>
+    <div class="label">CFOP 四段分段</div>
+    <div id="recordSplitsBar" class="phase-bar" role="img" aria-label="四段占比"></div>
+    <ul id="recordSplitsList" class="phase-list"></ul>
+  </section>
   <div class="label">该次打乱</div><p id="recordScramble" class="record-scramble"></p>
   <div class="record-scramble-actions"><button id="recordCopyScramble" class="small-btn" type="button">复制打乱</button><button id="recordReplayScramble" class="small-btn detail-replay" type="button">用这条打乱再测一次</button></div>
   <section id="recordCrossSection" class="record-cross-box" aria-label="Cross 解法复盘" hidden>
@@ -4387,6 +4452,84 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return nonEmpty;
   }
 
+  // 经典 CFOP 基准占比：Cross 12% / F2L 50% / OLL 16% / PLL 22%
+  var CFOP_PHASES = [
+    { key: 'cross', label: 'Cross', baseline: 0.12 },
+    { key: 'f2l', label: 'F2L', baseline: 0.5 },
+    { key: 'oll', label: 'OLL', baseline: 0.16 },
+    { key: 'pll', label: 'PLL', baseline: 0.22 }
+  ];
+
+  // 与 store 相同约束的 splits：4 个非负整数且总和等于原始用时；DNF 一律排除。
+  function validSplits(record) {
+    if (!record || record.penalty === 'dnf') return null;
+    var splits = record.splits;
+    if (!Array.isArray(splits) || splits.length !== 4) return null;
+    if (typeof record.ms !== 'number' || !isFinite(record.ms) || record.ms < 0) return null;
+    var sum = 0;
+    for (var i = 0; i < 4; i++) {
+      var value = splits[i];
+      if (typeof value !== 'number' || !isFinite(value) || value < 0 || Math.floor(value) !== value) return null;
+      sum += value;
+    }
+    return sum === record.ms ? splits : null;
+  }
+
+  // 与 analyze 一致的范围筛选：日期范围 / 全部 / 最近 50 或 100 次。
+  function scopedRecords(records, limit, now) {
+    records = Array.isArray(records) ? records : [];
+    var range = (limit === 'today' || limit === '7days' || limit === '30days') ? dateRange(limit, now) : null;
+    if (range) {
+      var scoped = [];
+      records.forEach(function (record) {
+        if (!record || typeof record.at !== 'string' || !record.at.trim()) return;
+        var at = Date.parse(record.at);
+        if (isFinite(at) && at >= range.periodStart && at <= range.periodEnd) scoped.push(record);
+      });
+      return scoped;
+    }
+    if (limit === 'all') return records.slice();
+    var win = limit === 100 ? 100 : 50;
+    return records.slice(Math.max(0, records.length - win));
+  }
+
+  // 筛选范围内带 splits 的有效成绩（排除 DNF）的四段均时、占比、与基准的偏差与最薄弱环节。
+  function cfopPhases(records, limit, now) {
+    var scoped = scopedRecords(records, limit, now);
+    var sums = [0, 0, 0, 0];
+    var count = 0;
+    var totalMs = 0;
+    scoped.forEach(function (record) {
+      var splits = validSplits(record);
+      if (!splits) return;
+      count++;
+      totalMs += record.ms;
+      for (var i = 0; i < 4; i++) sums[i] += splits[i];
+    });
+    if (!count) return { count: 0, avgTotalMs: null, phases: [], weakest: null, smallSample: true };
+    var phases = CFOP_PHASES.map(function (phase, index) {
+      var share = totalMs > 0 ? sums[index] / totalMs : 0;
+      return {
+        key: phase.key,
+        label: phase.label,
+        baseline: phase.baseline,
+        avgMs: sums[index] / count,
+        share: share,
+        delta: share - phase.baseline
+      };
+    });
+    var weakest = phases.reduce(function (worst, phase) {
+      return !worst || phase.delta > worst.delta ? phase : worst;
+    }, null);
+    return {
+      count: count,
+      avgTotalMs: totalMs / count,
+      phases: phases,
+      weakest: weakest,
+      smallSample: count < 5
+    };
+  }
+
   function analyze(records, limit, now, options) {
     records = Array.isArray(records) ? records : [];
     options = options || {};
@@ -4710,6 +4853,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   global.StarCubeReview = {
     build: build,
     analyze: analyze,
+    cfopPhases: cfopPhases,
+    CFOP_PHASES: CFOP_PHASES,
     activityStats: activityStats,
     dateRange: dateRange,
     filterHistory: filterHistory,
@@ -4798,6 +4943,23 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return trimmed ? trimmed : undefined;
   }
 
+  // 可选的 CFOP 四段分段 [crossMs, f2lMs, ollMs, pllMs]：4 个非负安全整数，且总和必须等于原始用时。
+  function normalizeSplits(splits, ms) {
+    if (splits === undefined || splits === null) return undefined;
+    if (!Array.isArray(splits) || splits.length !== 4) {
+      throw error('分段计时必须是 Cross / F2L / OLL / PLL 四段', 'INVALID_RECORD');
+    }
+    var sum = 0;
+    var out = [];
+    for (var i = 0; i < 4; i++) {
+      if (!integer(splits[i], 0, MAX_SAFE)) throw error('每段用时必须是非负安全整数毫秒', 'INVALID_RECORD');
+      sum += splits[i];
+      out.push(splits[i]);
+    }
+    if (sum !== ms) throw error('四段用时之和必须等于原始用时', 'INVALID_RECORD');
+    return out;
+  }
+
   function validateRecord(record, options) {
     options = options || {};
     if (!record || typeof record !== 'object' || Array.isArray(record)) throw error('成绩必须是对象', 'INVALID_RECORD');
@@ -4821,11 +4983,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (record.groupId !== undefined && !validUid(record.groupId)) throw error('成绩分组 ID 无效', 'INVALID_RECORD');
     var cleanTags = normalizeTags(record.tags);
     var cleanNote = normalizeNote(record.note);
+    var cleanSplits = normalizeSplits(record.splits, record.ms);
     var normalized = { id: record.id, ms: record.ms, penalty: record.penalty, scramble: record.scramble, at: date.toISOString() };
     normalized.groupId = record.groupId === undefined ? DEFAULT_GROUP : record.groupId;
     if (record.uid !== undefined) normalized.uid = record.uid;
     if (cleanTags !== undefined) normalized.tags = cleanTags;
     if (cleanNote !== undefined) normalized.note = cleanNote;
+    if (cleanSplits !== undefined) normalized.splits = cleanSplits;
     return normalized;
   }
 
@@ -4855,6 +5019,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       fields.push(record.tags || []);
       fields.push(record.note || '');
     }
+    // 仅有 splits 的成绩才追加该字段：不含 splits 的旧成绩指纹保持字节级不变。
+    if (Array.isArray(record.splits)) fields.push(record.splits);
     return JSON.stringify(fields);
   }
 
@@ -5707,6 +5873,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         base.push(record.tags || []);
         base.push(record.note || '');
       }
+      // 仅有 splits 的成绩才追加该字段：不含 splits 的旧备份指纹保持字节级不变。
+      if (Array.isArray(record.splits)) base.push(record.splits);
       return JSON.stringify(base);
     }
     function groupRow(group) {
@@ -9784,12 +9952,43 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     const crossColorBar = byDomId('crossColorBar');
     const crossSolutions = byDomId('crossSolutions');
     const crossCopyBtn = byDomId('crossCopyBtn');
+    const crossModeSolveBtn = byDomId('crossModeSolve');
+    const crossModeBlindBtn = byDomId('crossModeBlind');
+    const crossInputRow = byDomId('crossInputRow');
+    const crossSolutionsRow = byDomId('crossSolutionsRow');
+    const crossBlindPanel = byDomId('crossBlindPanel');
+    const crossBlindMoves = byDomId('crossBlindMoves');
+    const crossBlindColors = byDomId('crossBlindColors');
+    const crossBlindGenerate = byDomId('crossBlindGenerate');
+    const crossBlindReveal = byDomId('crossBlindReveal');
+    const crossBlindNext = byDomId('crossBlindNext');
+    const crossBlindQuestion = byDomId('crossBlindQuestion');
+    const crossBlindMeta = byDomId('crossBlindMeta');
+    const crossBlindStatus = byDomId('crossBlindStatus');
+    const crossBlindAnswers = byDomId('crossBlindAnswers');
+    const crossBlindSolutions = byDomId('crossBlindSolutions');
+    const crossBlindCopy = byDomId('crossBlindCopy');
+    const crossBlindStats = byDomId('crossBlindStats');
     const reducedMotion = root.matchMedia('(prefers-reduced-motion: reduce)');
     let selectedSeriesButton, crossSeriesButton, collection, selected, scene, mode, moves, states, buttons, step;
     let isCrossMode = false;
     let crossAllResult = null;
     let crossSelectedColor = 'auto';
     let crossSelectedSolution = 0;
+    let crossPanelMode = 'solve';
+    let blindMovesSpec = 'random';
+    let blindColor = 'W';
+    let blindQuestion = null;
+    let blindRevealed = false;
+    let blindSelectedSolution = 0;
+    const blindStats = { total: 0, byMoves: { 3: 0, 4: 0, 5: 0, 6: 0 } };
+    const BLIND_MOVE_OPTIONS = [
+      { value: '3', label: '3 步', moves: 3 },
+      { value: '4', label: '4 步', moves: 4 },
+      { value: '5', label: '5 步', moves: 5 },
+      { value: '6', label: '6 步', moves: 6 },
+      { value: 'random', label: '3–6 随机', moves: { min: 3, max: 6 } }
+    ];
     let filtered = [];
     let visible = 0;
     let turn = null;
@@ -10210,6 +10409,187 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       crossSolutions.replaceChildren(...solButtons);
     }
 
+    // ===== Cross 盲拧练习：定步数出题，默认遮盖最优解与 3D 演示答案 =====
+    function blindOption() {
+      return BLIND_MOVE_OPTIONS.find(option => option.value === blindMovesSpec) || BLIND_MOVE_OPTIONS[0];
+    }
+
+    function setBlindStatus(text, isError) {
+      if (!crossBlindStatus) return;
+      crossBlindStatus.textContent = text || '';
+      crossBlindStatus.classList.toggle('is-error', !!isError);
+    }
+
+    function buildBlindChips() {
+      if (crossBlindMoves && !crossBlindMoves.children.length) {
+        crossBlindMoves.replaceChildren(...BLIND_MOVE_OPTIONS.map(option => {
+          const btn = element(doc, 'button', 'cross-color-btn');
+          btn.type = 'button';
+          btn.setAttribute('data-blind-moves', option.value);
+          btn.setAttribute('aria-pressed', String(blindMovesSpec === option.value));
+          btn.append(doc.createTextNode(option.label));
+          btn.addEventListener('click', () => {
+            triggerHaptic('tap');
+            blindMovesSpec = option.value;
+            generateBlindQuestion();
+          });
+          return btn;
+        }));
+      }
+      if (crossBlindColors && CrossSolver && !crossBlindColors.children.length) {
+        crossBlindColors.replaceChildren(...CrossSolver.COLOR_ORDER.map(key => {
+          const cfg = CrossSolver.CROSS_COLORS[key];
+          const btn = element(doc, 'button', 'cross-color-btn');
+          btn.type = 'button';
+          btn.setAttribute('data-blind-color', key);
+          btn.setAttribute('aria-pressed', String(blindColor === key));
+          const dot = element(doc, 'span', 'cross-color-dot');
+          dot.style.background = cfg.hex;
+          btn.append(dot, doc.createTextNode(cfg.label));
+          btn.addEventListener('click', () => {
+            triggerHaptic('tap');
+            blindColor = key;
+            generateBlindQuestion();
+          });
+          return btn;
+        }));
+      }
+    }
+
+    function syncBlindChips() {
+      if (crossBlindMoves) {
+        Array.from(crossBlindMoves.children).forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-blind-moves') === blindMovesSpec));
+        });
+      }
+      if (crossBlindColors) {
+        Array.from(crossBlindColors.children).forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-blind-color') === blindColor));
+        });
+      }
+    }
+
+    function renderBlindSolutions() {
+      if (!crossBlindSolutions) return;
+      const res = blindQuestion;
+      const solutions = res ? (res.solutions || []) : [];
+      crossBlindSolutions.replaceChildren(...solutions.map((sol, idx) => {
+        const btn = element(doc, 'button', 'cross-solution-btn');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', String(idx === blindSelectedSolution));
+        const prefixText = res.setup ? res.setup + ' · ' : '';
+        const textSpan = element(doc, 'span', '', prefixText + (sol.text || '无需转动'));
+        const lenSpan = element(doc, 'span', 'cross-solution-len', sol.length + '步');
+        btn.append(textSpan, lenSpan);
+        btn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          blindSelectedSolution = idx;
+          renderBlindSolutions();
+          applyBlindSelection();
+        });
+        return btn;
+      }));
+    }
+
+    function applyBlindSelection() {
+      const res = blindQuestion;
+      if (!res) return;
+      const solutions = res.solutions || [];
+      const sol = blindRevealed ? (solutions[blindSelectedSolution] || { moves: [], text: '', length: 0 }) : null;
+      const prefix = res.scrambleMoves.concat(res.setupMoves);
+      title.textContent = blindRevealed
+        ? 'Cross 盲拧练习 · ' + res.label + '（' + res.optimalMoves + ' 步最优）'
+        : 'Cross 盲拧练习 · ' + res.label + '（目标 ' + res.targetMoves + ' 步）';
+      description.textContent = blindRevealed
+        ? (res.setup ? '起手翻面 ' + res.setup + '（' + res.orientation + '）' : '无需翻面（' + res.orientation + '）') +
+          ' · 最优解法：' + (sol.text || '无需转动')
+        : '先在脑中规划完整 Cross，答案已遮盖；想好后再点「揭晓答案」。';
+      if (orbitHelp) orbitHelp.innerHTML = 'Cross 朝向 · ' + res.label + '（' + res.orientation + '）' + orbitHint;
+      selected = {
+        name: title.textContent,
+        orientationLabel: res.label + ' · ' + res.orientation,
+        moves: blindRevealed ? sol.moves.slice() : [],
+        setup: prefix,
+        demoPrefix: prefix,
+        setupPrefix: [],
+        button: crossSeriesButton,
+        completion: '底层十字已完成，可以继续衔接 F2L。'
+      };
+      // 隐藏答案阶段一律用「摆出局面」呈现，只展示打乱与翻面，绝不泄露解法。
+      if (scene) changeMode(blindRevealed ? 'demo' : 'setup');
+    }
+
+    function renderBlindPanel() {
+      if (!crossBlindPanel) return;
+      const q = blindQuestion;
+      if (crossBlindQuestion) {
+        crossBlindQuestion.hidden = !q;
+        crossBlindQuestion.textContent = q ? q.scramble : '';
+      }
+      if (crossBlindMeta) {
+        crossBlindMeta.hidden = !q;
+        crossBlindMeta.textContent = q
+          ? '目标 ' + q.targetMoves + ' 步 · ' + q.label + '（' + q.orientation + '）' + (q.setup ? ' · 起手翻面 ' + q.setup : '')
+          : '';
+      }
+      if (crossBlindReveal) crossBlindReveal.hidden = !q || blindRevealed;
+      if (crossBlindNext) crossBlindNext.hidden = !q || !blindRevealed;
+      if (crossBlindAnswers) crossBlindAnswers.hidden = !q || !blindRevealed;
+      if (crossBlindStats) {
+        const parts = [3, 4, 5, 6].filter(n => blindStats.byMoves[n]).map(n => n + ' 步 ' + blindStats.byMoves[n] + ' 题');
+        crossBlindStats.textContent = blindStats.total
+          ? '本次已练 ' + blindStats.total + ' 题' + (parts.length ? ' · ' + parts.join(' / ') : '')
+          : '本次还没有出题';
+      }
+      syncBlindChips();
+      if (q && blindRevealed) renderBlindSolutions();
+      else if (crossBlindSolutions) crossBlindSolutions.replaceChildren();
+    }
+
+    function generateBlindQuestion() {
+      if (!CrossSolver) return;
+      const option = blindOption();
+      const result = CrossSolver.generateCrossTrainingScramble({ moves: option.moves, color: blindColor, maxSolutions: 3 });
+      if (!result || !result.ok) {
+        blindQuestion = null;
+        blindRevealed = false;
+        blindSelectedSolution = 0;
+        renderBlindPanel();
+        setBlindStatus((result && result.error) || '生成盲拧题失败，请重试', true);
+        return;
+      }
+      blindQuestion = result;
+      blindRevealed = false;
+      blindSelectedSolution = 0;
+      blindStats.total += 1;
+      if (blindStats.byMoves[result.targetMoves] !== undefined) blindStats.byMoves[result.targetMoves] += 1;
+      setBlindStatus('', false);
+      renderBlindPanel();
+      applyBlindSelection();
+    }
+
+    function setCrossPanelMode(next) {
+      const blind = next === 'blind';
+      crossPanelMode = blind ? 'blind' : 'solve';
+      if (crossModeSolveBtn) crossModeSolveBtn.setAttribute('aria-pressed', String(!blind));
+      if (crossModeBlindBtn) crossModeBlindBtn.setAttribute('aria-pressed', String(blind));
+      [crossInputRow, crossStatus, crossColorBar, crossSolutionsRow].forEach(node => { if (node) node.hidden = blind; });
+      if (crossBlindPanel) crossBlindPanel.hidden = !blind;
+      if (!blind) {
+        if (crossAllResult && crossAllResult.ok) {
+          renderCrossSolutionsBar();
+          applyCrossSelection();
+        }
+        return;
+      }
+      buildBlindChips();
+      if (!blindQuestion) generateBlindQuestion();
+      else {
+        renderBlindPanel();
+        applyBlindSelection();
+      }
+    }
+
     function solveCrossScramble(rawText, resetColor) {
       if (!CrossSolver) return;
       const result = CrossSolver.solveAll(rawText, { maxSolutions: 4 });
@@ -10256,6 +10636,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         initialScramble = CrossSolver.randomScramble(20);
       }
       solveCrossScramble(initialScramble, true);
+      if (crossPanelMode !== 'solve') setCrossPanelMode('solve');
       showPage(detail, title);
     }
 
@@ -10419,6 +10800,31 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       });
     }
 
+    if (crossModeSolveBtn) crossModeSolveBtn.addEventListener('click', () => { triggerHaptic('tap'); setCrossPanelMode('solve'); });
+    if (crossModeBlindBtn) crossModeBlindBtn.addEventListener('click', () => { triggerHaptic('tap'); setCrossPanelMode('blind'); });
+    if (crossBlindGenerate) crossBlindGenerate.addEventListener('click', () => { triggerHaptic('tap'); generateBlindQuestion(); });
+    if (crossBlindReveal) crossBlindReveal.addEventListener('click', () => {
+      if (!blindQuestion) return;
+      triggerHaptic('tap');
+      blindRevealed = true;
+      renderBlindPanel();
+      applyBlindSelection();
+    });
+    if (crossBlindNext) crossBlindNext.addEventListener('click', () => { triggerHaptic('tap'); generateBlindQuestion(); });
+    if (crossBlindCopy) crossBlindCopy.addEventListener('click', () => {
+      const res = blindQuestion;
+      if (!res || !blindRevealed) return;
+      const sol = (res.solutions || [])[blindSelectedSolution];
+      const copyText = ((res.setup ? res.setup + (sol && sol.text ? ' ' : '') : '') + (sol && sol.text ? sol.text : '')).trim();
+      if (!copyText) return;
+      triggerHaptic('tap');
+      if (typeof hooks.copyText === 'function') {
+        hooks.copyText(copyText, '已复制 Cross 解法');
+      } else if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        root.navigator.clipboard.writeText(copyText).catch(() => {});
+      }
+    });
+
     search.addEventListener('input', () => filterCases());
     group.addEventListener('change', () => filterCases());
     statusFilter.addEventListener('change', () => filterCases());
@@ -10514,6 +10920,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
     });
     modes.forEach(button => button.addEventListener('click', () => {
+      if (isCrossMode && crossPanelMode === 'blind' && !blindRevealed && button.dataset.formulaMode === 'demo') return;
       if (button.dataset.formulaMode !== mode) {
         triggerHaptic('tap');
         changeMode(button.dataset.formulaMode);
@@ -11136,6 +11543,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     mobileGroupBtn: $('mobileGroupBtn'), mobileGroupName: $('mobileGroupName'), mobilePuzzleBadge: $('mobilePuzzleBadge'), mobileSettingsBtn: $('mobileSettingsBtn'),
     puzzleBar: $('puzzleBar'), scramblePuzzleLabel: $('scramblePuzzleLabel'), reviewScopePills: $('reviewScopePills'),
     holdDelayGroup: $('holdDelayGroup'), precisionGroup: $('precisionGroup'), hideTimerToggle: $('hideTimerToggle'),
+    cfopSplitsToggle: $('cfopSplitsToggle'),
     hapticsToggle: $('hapticsToggle'), keepScreenToggle: $('keepScreenToggle'), themePickerGroup: $('themePickerGroup'), showNetToggle: $('showNetToggle'),
     padGesturesToggle: $('padGesturesToggle'), twoHandToggle: $('twoHandToggle'), twoHandZones: $('twoHandZones'), padSwipeHint: $('padSwipeHint'),
     cubeSkinPickerGroup: $('cubeSkinPickerGroup'),
@@ -11241,6 +11649,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     reviewSpread: $('reviewSpread'), reviewStreak: $('reviewStreak'), reviewPbBreaks: $('reviewPbBreaks'),
     reviewCleanRate: $('reviewCleanRate'), reviewInsightsList: $('reviewInsightsList'), reviewTagStats: $('reviewTagStats'),
     reviewHeatmap: $('reviewHeatmap'), reviewHeatmapInfo: $('reviewHeatmapInfo'),
+    reviewCfopCard: $('reviewCfopCard'), reviewCfopMeta: $('reviewCfopMeta'), reviewCfopBar: $('reviewCfopBar'),
+    reviewCfopList: $('reviewCfopList'), reviewCfopHint: $('reviewCfopHint'),
     recordDialog: $('recordDialog'), recordClose: $('recordClose'), recordContinue: $('recordContinue'), recordTitle: $('recordTitle'),
     recordResult: $('recordResult'), recordRaw: $('recordRaw'), recordDate: $('recordDate'),
     recordScramble: $('recordScramble'), recordCopyScramble: $('recordCopyScramble'), recordReplayScramble: $('recordReplayScramble'),
@@ -11250,6 +11660,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     recordGroup: $('recordGroup'), recordAo5: $('recordAo5'),
     recordAo5Detail: $('recordAo5Detail'), recordDelete: $('recordDelete'),
     recordOk: $('recordOk'), recordPlus: $('recordPlus'), recordDnf: $('recordDnf'), recordFeedback: $('recordFeedback'),
+    recordSplitsSection: $('recordSplitsSection'), recordSplitsBar: $('recordSplitsBar'), recordSplitsList: $('recordSplitsList'),
     solverSrc: $('solver-src')
   };
 
@@ -11297,6 +11708,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     showNet: true,
     padGestures: true,
     twoHandStart: false,
+    cfopSplits: false,
     reviewTargetSec: null,
     reviewShowAo12: false,
     reviewShowTarget: false
@@ -11389,6 +11801,11 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   var runStart = 0;
   var runPenalty = 'ok';
   var usedScramble = '';
+  var runSplitsActive = false;
+  var runSplitMarks = null;
+  var runLastSplitAt = 0;
+  var SPLIT_DEBOUNCE_MS = 180;
+  var recordSplitsRenderedUid = null;
   var runRaf = 0;
 
   function normalizeCubeSkin(value) {
@@ -11482,6 +11899,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (parsedSettings && typeof parsedSettings.haptics === 'boolean') settings.haptics = parsedSettings.haptics;
       if (parsedSettings && typeof parsedSettings.padGestures === 'boolean') settings.padGestures = parsedSettings.padGestures;
       if (parsedSettings && typeof parsedSettings.twoHandStart === 'boolean') settings.twoHandStart = parsedSettings.twoHandStart;
+      if (parsedSettings && typeof parsedSettings.cfopSplits === 'boolean') settings.cfopSplits = parsedSettings.cfopSplits;
       if (parsedSettings && typeof parsedSettings.keepScreenOn === 'boolean') settings.keepScreenOn = parsedSettings.keepScreenOn;
       if (parsedSettings && typeof parsedSettings.showNet === 'boolean') settings.showNet = parsedSettings.showNet;
       if (parsedSettings && typeof parsedSettings.reviewTargetSec === 'number' && isFinite(parsedSettings.reviewTargetSec) && parsedSettings.reviewTargetSec > 0) {
@@ -12346,7 +12764,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     var zeroText = settings.precision === 2 ? '0.00' : '0.000';
     if (state === 'RUNNING') {
       setTimer(settings.hideTimer ? '计时中' : formatDisplayMs(performance.now() - runStart), C.white);
-      el.subStatus.textContent = isTouchOnlyUi() ? '轻点任意处停表' : '空格 / 轻点停表';
+      el.subStatus.textContent = splitsStatusText();
       return;
     }
     if (state === 'READY') {
@@ -12660,6 +13078,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (el.showNetToggle) {
       el.showNetToggle.setAttribute('aria-checked', String(settings.showNet));
       el.showNetToggle.disabled = locked;
+    }
+    if (el.cfopSplitsToggle) {
+      el.cfopSplitsToggle.setAttribute('aria-checked', String(settings.cfopSplits));
+      el.cfopSplitsToggle.disabled = locked;
     }
     if (el.holdDelayGroup && el.holdDelayGroup.querySelectorAll) {
       el.holdDelayGroup.querySelectorAll('button').forEach(function (btn) {
@@ -13420,6 +13842,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         if (el.reviewInsightsList) el.reviewInsightsList.replaceChildren();
         if (el.reviewTagStats) el.reviewTagStats.replaceChildren();
         if (el.reviewHeatmap) el.reviewHeatmap.replaceChildren();
+        if (el.reviewCfopBar) el.reviewCfopBar.replaceChildren();
+        if (el.reviewCfopList) el.reviewCfopList.replaceChildren();
         if (el.reviewDeepGrid) el.reviewDeepGrid.hidden = true;
         reviewVersion = -1;
       }
@@ -13462,6 +13886,55 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     renderReviewDeep(now);
   }
 
+  function renderReviewCfop(now) {
+    if (!el.reviewCfopCard) return;
+    var data = Review.cfopPhases ? Review.cfopPhases(records, reviewLimit, now || Date.now()) : null;
+    var puzzle = currentPuzzleId();
+    var isCfopPuzzle = puzzle === '333' || puzzle === '333oh';
+    if (!isCfopPuzzle && (!data || !data.count)) {
+      el.reviewCfopCard.hidden = true;
+      if (el.reviewCfopBar) el.reviewCfopBar.replaceChildren();
+      if (el.reviewCfopList) el.reviewCfopList.replaceChildren();
+      if (el.reviewCfopMeta) el.reviewCfopMeta.textContent = '';
+      if (el.reviewCfopHint) el.reviewCfopHint.textContent = '';
+      return;
+    }
+    el.reviewCfopCard.hidden = false;
+    if (!data || !data.count) {
+      if (el.reviewCfopBar) el.reviewCfopBar.replaceChildren();
+      if (el.reviewCfopList) el.reviewCfopList.replaceChildren();
+      if (el.reviewCfopMeta) el.reviewCfopMeta.textContent = '';
+      if (el.reviewCfopHint) {
+        el.reviewCfopHint.textContent = '还没有带分段的成绩：在设置里打开「CFOP 四段分段计时」，用三阶训练组完成一把，这里就会给出四段占比与最值得突破的环节。';
+      }
+      return;
+    }
+    var weak = data.weakest;
+    if (el.reviewCfopMeta) {
+      el.reviewCfopMeta.textContent = '样本 ' + data.count + ' 把 · 平均 ' + Stats.formatMs(Math.round(data.avgTotalMs));
+    }
+    if (el.reviewCfopBar) {
+      el.reviewCfopBar.replaceChildren.apply(el.reviewCfopBar,
+        buildPhaseSegments(data.phases.map(function (phase) { return phase.share; }), 1));
+    }
+    if (el.reviewCfopList) {
+      el.reviewCfopList.replaceChildren.apply(el.reviewCfopList, data.phases.map(function (phase, index) {
+        return buildPhaseRow(phase.key, PHASE_LABELS[index],
+          '均时 ' + Stats.formatMs(Math.round(phase.avgMs)) + ' · 基准 ' + Math.round(phase.baseline * 100) + '%',
+          (phase.share * 100).toFixed(1) + '%', !!weak && weak.key === phase.key);
+      }));
+    }
+    if (el.reviewCfopHint && weak) {
+      var points = (weak.delta * 100).toFixed(1);
+      el.reviewCfopHint.textContent = weak.delta > 0
+        ? '优先突破 ' + weak.label + '：占比 ' + (weak.share * 100).toFixed(1) + '%，比经典基准 ' +
+          Math.round(weak.baseline * 100) + '% 高 ' + points + ' 个百分点。'
+        : '四段占比都在经典基准之内，其中 ' + weak.label + ' 相对最接近上限（' +
+          (weak.share * 100).toFixed(1) + '% / 基准 ' + Math.round(weak.baseline * 100) + '%）。';
+      if (data.smallSample) el.reviewCfopHint.textContent += ' 当前样本不足 5 把，结论仅供参考。';
+    }
+  }
+
   function renderReviewDeep(now) {
     if (!el.reviewDeepGrid) return;
     if (currentView !== 'review' || !reviewOpen || !reviewAnalysis || !records.length) {
@@ -13470,6 +13943,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (el.reviewInsightsList) el.reviewInsightsList.replaceChildren();
       if (el.reviewTagStats) el.reviewTagStats.replaceChildren();
       if (el.reviewHeatmap) el.reviewHeatmap.replaceChildren();
+      if (el.reviewCfopBar) el.reviewCfopBar.replaceChildren();
+      if (el.reviewCfopList) el.reviewCfopList.replaceChildren();
       return;
     }
     el.reviewDeepGrid.hidden = false;
@@ -13568,6 +14043,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (el.reviewHeatmap && Review.activityStats) {
       renderHeatmap(el.reviewHeatmap, el.reviewHeatmapInfo, Review.activityStats(records, now || Date.now(), 16));
     }
+    renderReviewCfop(now);
   }
 
   function drawReviewChart() {
@@ -13685,6 +14161,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     el.recordAo5.textContent = reviewValue(Stats.aoN(list.slice(Math.max(0, index - 4), index + 1), 5));
     el.recordAo5Detail.disabled = index < 4;
     el.recordAo5Detail.title = index < 4 ? '截至该次不足 5 把' : '查看截至该次的 Ao5 明细';
+    renderRecordSplits(record);
     [el.recordOk, el.recordPlus, el.recordDnf].forEach(function (button, i) {
       var active = record.penalty === ['ok', '+2', 'dnf'][i];
       button.setAttribute('aria-pressed', String(active)); button.classList.toggle('is-active', active);
@@ -14068,8 +14545,104 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }, delay);
   }
 
+  var PHASE_KEYS = ['cross', 'f2l', 'oll', 'pll'];
+  var PHASE_LABELS = ['Cross', 'F2L', 'OLL', 'PLL'];
+
+  // CFOP 四段分段计时：仅在开关打开且当前项目为三阶（333 / 333oh）时生效。
+  function splitsEligible() {
+    if (settings.cfopSplits !== true) return false;
+    var puzzle = currentPuzzleId();
+    return puzzle === '333' || puzzle === '333oh';
+  }
+
+  function splitPhaseMs(index) {
+    if (!runSplitMarks || index >= runSplitMarks.length) return 0;
+    return index === 0 ? runSplitMarks[0] : runSplitMarks[index] - runSplitMarks[index - 1];
+  }
+
+  function splitsStatusText() {
+    if (!runSplitsActive || !runSplitMarks) {
+      return isTouchOnlyUi() ? '轻点任意处停表' : '空格 / 轻点停表';
+    }
+    var index = runSplitMarks.length;
+    var done = [];
+    for (var i = 0; i < index; i++) done.push(PHASE_LABELS[i] + ' ' + (splitPhaseMs(i) / 1000).toFixed(2) + 's');
+    var head = '阶段 ' + (index + 1) + '/4 · ' + PHASE_LABELS[index];
+    var tail = index < 3 ? '轻点记下一段' : '轻点停表';
+    return done.length ? head + '（' + done.join(' · ') + '）· ' + tail : head + ' · ' + tail;
+  }
+
+  // 记录一次阶段边界（累计毫秒），触发轻触觉并刷新阶段提示，不中断计时。
+  function markSplitPhase() {
+    if (!runSplitsActive || !runSplitMarks || runSplitMarks.length >= 3) return;
+    var now = performance.now();
+    runLastSplitAt = now;
+    runSplitMarks.push(Math.max(0, Math.round(now - runStart)));
+    triggerNativeHaptic('tap');
+    renderTimerAndPad();
+  }
+
+  function buildPhaseSegments(values, total) {
+    return PHASE_KEYS.map(function (key, index) {
+      var seg = document.createElement('span');
+      seg.className = 'phase-seg is-' + key;
+      seg.setAttribute('data-phase', key);
+      seg.style.width = (total > 0 ? Math.round(values[index] / total * 1000) / 10 : 0) + '%';
+      return seg;
+    });
+  }
+
+  function buildPhaseRow(key, label, metaText, valueText, isWeak) {
+    var li = document.createElement('li');
+    li.className = 'phase-row is-' + key + (isWeak ? ' is-weak' : '');
+    var name = document.createElement('span');
+    name.className = 'phase-name';
+    name.append(document.createElement('i'), document.createTextNode(label));
+    var meta = document.createElement('span');
+    meta.className = 'phase-meta';
+    meta.textContent = metaText;
+    var value = document.createElement('span');
+    value.className = 'phase-value';
+    value.textContent = valueText;
+    li.append(name, meta, value);
+    return li;
+  }
+
+  function renderRecordSplits(record) {
+    if (!el.recordSplitsSection) return;
+    var splits = record && Array.isArray(record.splits) && record.splits.length === 4 ? record.splits : null;
+    el.recordSplitsSection.hidden = !splits;
+    if (!splits) {
+      recordSplitsRenderedUid = null;
+      if (el.recordSplitsBar) el.recordSplitsBar.replaceChildren();
+      if (el.recordSplitsList) el.recordSplitsList.replaceChildren();
+      return;
+    }
+    if (recordSplitsRenderedUid === record.uid) return;
+    recordSplitsRenderedUid = record.uid;
+    var total = splits.reduce(function (sum, value) { return sum + value; }, 0);
+    if (el.recordSplitsBar) el.recordSplitsBar.replaceChildren.apply(el.recordSplitsBar, buildPhaseSegments(splits, total));
+    if (el.recordSplitsList) {
+      el.recordSplitsList.replaceChildren.apply(el.recordSplitsList, PHASE_KEYS.map(function (key, index) {
+        return buildPhaseRow(key, PHASE_LABELS[index], Stats.formatMs(splits[index]),
+          (total > 0 ? (splits[index] / total * 100).toFixed(1) : '0.0') + '%', false);
+      }));
+    }
+  }
+
   function beginPress(source) {
     if (state === 'RUNNING') {
+      if (runSplitsActive && runSplitMarks) {
+        // 防多指同拍连触：上一次分段后 180ms 内或同源手指尚未抬起时，忽略重复拍屏，避免双指同落连切两段或误停表。
+        var inSplitCooldown = runLastSplitAt > 0 && (performance.now() - runLastSplitAt) < SPLIT_DEBOUNCE_MS;
+        if ((press && press.source === source && press.suppressed) || inSplitCooldown) return;
+        if (runSplitMarks.length < 3) {
+          markSplitPhase();
+          press = { source: source, suppressed: true, ready: false };
+          renderControls();
+          return;
+        }
+      }
       stopRun();
       press = { source: source, suppressed: true, ready: false };
       renderControls();
@@ -14113,7 +14686,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       startRun();
       return;
     }
-    if (state !== 'INSPECTING') activeScramble = null;
+    // 分段轻拍后计时仍在运行，绝不能清掉本次打乱。
+    if (state !== 'INSPECTING' && state !== 'RUNNING') activeScramble = null;
     render();
   }
 
@@ -14187,6 +14761,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     cancelAnimationFrame(inspectionRaf);
     inspectionRaf = 0;
     press = null;
+    runSplitsActive = splitsEligible();
+    runSplitMarks = runSplitsActive ? [] : null;
+    runLastSplitAt = 0;
     render();
     cancelAnimationFrame(runRaf);
     runRaf = requestAnimationFrame(runFrame);
@@ -14218,12 +14795,20 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       scramble: usedScramble || '—',
       at: new Date().toISOString()
     };
+    // 累计边界取整后单调不减，四段之和严格等于 record.ms。
+    if (runSplitsActive && runSplitMarks && runSplitMarks.length === 3) {
+      var c1 = runSplitMarks[0], c2 = runSplitMarks[1], c3 = runSplitMarks[2];
+      if (c1 <= c2 && c2 <= c3 && c3 <= ms) record.splits = [c1, c2 - c1, c3 - c2, ms - c3];
+    }
     saveRecord(record);
     state = 'STOPPED';
     triggerNativeHaptic('stop');
     runStart = 0;
     runPenalty = 'ok';
     usedScramble = '';
+    runSplitsActive = false;
+    runSplitMarks = null;
+    runLastSplitAt = 0;
     activeScramble = null;
     if (engineDead) currentScramble = null;
 
@@ -15878,6 +16463,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       persistSettings();
       render();
       showToast(settings.showNet ? '已显示魔方展开图' : '已隐藏魔方展开图');
+    });
+    if (el.cfopSplitsToggle) el.cfopSplitsToggle.addEventListener('click', function () {
+      if (!canChangeGroup() || editingGroup !== null) return;
+      settings.cfopSplits = !settings.cfopSplits;
+      persistSettings();
+      render();
+      showToast(settings.cfopSplits ? '已开启 CFOP 四段分段计时' : '已关闭 CFOP 四段分段计时');
     });
     if (el.themePickerGroup && el.themePickerGroup.querySelectorAll) {
       el.themePickerGroup.querySelectorAll('button').forEach(function (btn) {

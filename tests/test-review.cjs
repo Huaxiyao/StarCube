@@ -546,3 +546,50 @@ test('Review.activityStats 准确生成 7 行方格热力日历、连续天数�
   assert.equal(act.cells.at(-1).isFuture, true);
   assert.equal(act.cells.at(-1).count, 0);
 });
+
+test('Review.cfopPhases 汇总四段均时、占比与基准偏差并识别最薄弱环节', () => {
+  function splitRec(number, ms, splits, penalty = 'ok') { return { ...rec(number, ms, penalty), splits }; }
+
+  const empty = Review.cfopPhases([], 'all');
+  assert.deepEqual(empty, { count: 0, avgTotalMs: null, phases: [], weakest: null, smallSample: true });
+  assert.deepEqual(Review.cfopPhases(null, 50), empty);
+
+  const rows = [
+    splitRec(1, 10000, [1000, 4500, 1500, 3000]),
+    splitRec(2, 10000, [1000, 4500, 1500, 3000]),
+    splitRec(3, 10000, [1000, 4500, 1500, 3000]),
+    splitRec(4, 10000, [1000, 4500, 1500, 3000], 'dnf'),   // DNF 排除
+    rec(5, 9000),                                          // 无 splits 排除
+    { ...rec(6, 9000), splits: [1000, 2000, 3000] },       // 段数不对排除
+    { ...rec(7, 9000), splits: [1000, 2000, 3000, 3001] }  // 总和不等于 ms 排除
+  ];
+  const result = Review.cfopPhases(rows, 'all');
+  assert.equal(result.count, 3);
+  approx(result.avgTotalMs, 10000);
+  assert.deepEqual(result.phases.map(p => p.key), ['cross', 'f2l', 'oll', 'pll']);
+  assert.deepEqual(result.phases.map(p => p.baseline), [0.12, 0.5, 0.16, 0.22]);
+  approx(result.phases[0].avgMs, 1000);
+  approx(result.phases[1].avgMs, 4500);
+  approx(result.phases[2].avgMs, 1500);
+  approx(result.phases[3].avgMs, 3000);
+  approx(result.phases[0].share, 0.1);
+  approx(result.phases[3].share, 0.3);
+  approx(result.phases.reduce((sum, p) => sum + p.share, 0), 1);
+  approx(result.phases[3].delta, 0.08);
+  assert.equal(result.weakest.key, 'pll');
+  assert.equal(result.weakest.label, 'PLL');
+  assert.equal(result.smallSample, true);
+
+  // 恰好等于基准时没有超出项，最薄弱环节取偏差最大者（并列取最早）
+  const onBaseline = Review.cfopPhases([splitRec(8, 10000, [1200, 5000, 1600, 2200])], 'all');
+  assert.equal(onBaseline.count, 1);
+  assert.ok(onBaseline.phases.every(p => Math.abs(p.delta) < 1e-12));
+  assert.equal(onBaseline.weakest.key, 'cross');
+
+  // 满 5 把后不再标记小样本；窗口只统计最近 50 次
+  const many = Array.from({ length: 60 }, (_, i) => splitRec(i + 1, 10000, [1000, 4500, 1500, 3000]));
+  assert.equal(Review.cfopPhases(many, 'all').count, 60);
+  assert.equal(Review.cfopPhases(many, 50).count, 50);
+  assert.equal(Review.cfopPhases(many, 100).count, 60);
+  assert.equal(Review.cfopPhases(many, 'all').smallSample, false);
+});

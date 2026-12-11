@@ -20,6 +20,8 @@
         base.push(record.tags || []);
         base.push(record.note || '');
       }
+      // 仅有 splits 的成绩才追加该字段：不含 splits 的旧备份指纹保持字节级不变。
+      if (Array.isArray(record.splits)) base.push(record.splits);
       return JSON.stringify(base);
     }
     function groupRow(group) {

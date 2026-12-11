@@ -258,12 +258,43 @@
     const crossColorBar = byDomId('crossColorBar');
     const crossSolutions = byDomId('crossSolutions');
     const crossCopyBtn = byDomId('crossCopyBtn');
+    const crossModeSolveBtn = byDomId('crossModeSolve');
+    const crossModeBlindBtn = byDomId('crossModeBlind');
+    const crossInputRow = byDomId('crossInputRow');
+    const crossSolutionsRow = byDomId('crossSolutionsRow');
+    const crossBlindPanel = byDomId('crossBlindPanel');
+    const crossBlindMoves = byDomId('crossBlindMoves');
+    const crossBlindColors = byDomId('crossBlindColors');
+    const crossBlindGenerate = byDomId('crossBlindGenerate');
+    const crossBlindReveal = byDomId('crossBlindReveal');
+    const crossBlindNext = byDomId('crossBlindNext');
+    const crossBlindQuestion = byDomId('crossBlindQuestion');
+    const crossBlindMeta = byDomId('crossBlindMeta');
+    const crossBlindStatus = byDomId('crossBlindStatus');
+    const crossBlindAnswers = byDomId('crossBlindAnswers');
+    const crossBlindSolutions = byDomId('crossBlindSolutions');
+    const crossBlindCopy = byDomId('crossBlindCopy');
+    const crossBlindStats = byDomId('crossBlindStats');
     const reducedMotion = root.matchMedia('(prefers-reduced-motion: reduce)');
     let selectedSeriesButton, crossSeriesButton, collection, selected, scene, mode, moves, states, buttons, step;
     let isCrossMode = false;
     let crossAllResult = null;
     let crossSelectedColor = 'auto';
     let crossSelectedSolution = 0;
+    let crossPanelMode = 'solve';
+    let blindMovesSpec = 'random';
+    let blindColor = 'W';
+    let blindQuestion = null;
+    let blindRevealed = false;
+    let blindSelectedSolution = 0;
+    const blindStats = { total: 0, byMoves: { 3: 0, 4: 0, 5: 0, 6: 0 } };
+    const BLIND_MOVE_OPTIONS = [
+      { value: '3', label: '3 步', moves: 3 },
+      { value: '4', label: '4 步', moves: 4 },
+      { value: '5', label: '5 步', moves: 5 },
+      { value: '6', label: '6 步', moves: 6 },
+      { value: 'random', label: '3–6 随机', moves: { min: 3, max: 6 } }
+    ];
     let filtered = [];
     let visible = 0;
     let turn = null;
@@ -684,6 +715,187 @@
       crossSolutions.replaceChildren(...solButtons);
     }
 
+    // ===== Cross 盲拧练习：定步数出题，默认遮盖最优解与 3D 演示答案 =====
+    function blindOption() {
+      return BLIND_MOVE_OPTIONS.find(option => option.value === blindMovesSpec) || BLIND_MOVE_OPTIONS[0];
+    }
+
+    function setBlindStatus(text, isError) {
+      if (!crossBlindStatus) return;
+      crossBlindStatus.textContent = text || '';
+      crossBlindStatus.classList.toggle('is-error', !!isError);
+    }
+
+    function buildBlindChips() {
+      if (crossBlindMoves && !crossBlindMoves.children.length) {
+        crossBlindMoves.replaceChildren(...BLIND_MOVE_OPTIONS.map(option => {
+          const btn = element(doc, 'button', 'cross-color-btn');
+          btn.type = 'button';
+          btn.setAttribute('data-blind-moves', option.value);
+          btn.setAttribute('aria-pressed', String(blindMovesSpec === option.value));
+          btn.append(doc.createTextNode(option.label));
+          btn.addEventListener('click', () => {
+            triggerHaptic('tap');
+            blindMovesSpec = option.value;
+            generateBlindQuestion();
+          });
+          return btn;
+        }));
+      }
+      if (crossBlindColors && CrossSolver && !crossBlindColors.children.length) {
+        crossBlindColors.replaceChildren(...CrossSolver.COLOR_ORDER.map(key => {
+          const cfg = CrossSolver.CROSS_COLORS[key];
+          const btn = element(doc, 'button', 'cross-color-btn');
+          btn.type = 'button';
+          btn.setAttribute('data-blind-color', key);
+          btn.setAttribute('aria-pressed', String(blindColor === key));
+          const dot = element(doc, 'span', 'cross-color-dot');
+          dot.style.background = cfg.hex;
+          btn.append(dot, doc.createTextNode(cfg.label));
+          btn.addEventListener('click', () => {
+            triggerHaptic('tap');
+            blindColor = key;
+            generateBlindQuestion();
+          });
+          return btn;
+        }));
+      }
+    }
+
+    function syncBlindChips() {
+      if (crossBlindMoves) {
+        Array.from(crossBlindMoves.children).forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-blind-moves') === blindMovesSpec));
+        });
+      }
+      if (crossBlindColors) {
+        Array.from(crossBlindColors.children).forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-blind-color') === blindColor));
+        });
+      }
+    }
+
+    function renderBlindSolutions() {
+      if (!crossBlindSolutions) return;
+      const res = blindQuestion;
+      const solutions = res ? (res.solutions || []) : [];
+      crossBlindSolutions.replaceChildren(...solutions.map((sol, idx) => {
+        const btn = element(doc, 'button', 'cross-solution-btn');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', String(idx === blindSelectedSolution));
+        const prefixText = res.setup ? res.setup + ' · ' : '';
+        const textSpan = element(doc, 'span', '', prefixText + (sol.text || '无需转动'));
+        const lenSpan = element(doc, 'span', 'cross-solution-len', sol.length + '步');
+        btn.append(textSpan, lenSpan);
+        btn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          blindSelectedSolution = idx;
+          renderBlindSolutions();
+          applyBlindSelection();
+        });
+        return btn;
+      }));
+    }
+
+    function applyBlindSelection() {
+      const res = blindQuestion;
+      if (!res) return;
+      const solutions = res.solutions || [];
+      const sol = blindRevealed ? (solutions[blindSelectedSolution] || { moves: [], text: '', length: 0 }) : null;
+      const prefix = res.scrambleMoves.concat(res.setupMoves);
+      title.textContent = blindRevealed
+        ? 'Cross 盲拧练习 · ' + res.label + '（' + res.optimalMoves + ' 步最优）'
+        : 'Cross 盲拧练习 · ' + res.label + '（目标 ' + res.targetMoves + ' 步）';
+      description.textContent = blindRevealed
+        ? (res.setup ? '起手翻面 ' + res.setup + '（' + res.orientation + '）' : '无需翻面（' + res.orientation + '）') +
+          ' · 最优解法：' + (sol.text || '无需转动')
+        : '先在脑中规划完整 Cross，答案已遮盖；想好后再点「揭晓答案」。';
+      if (orbitHelp) orbitHelp.innerHTML = 'Cross 朝向 · ' + res.label + '（' + res.orientation + '）' + orbitHint;
+      selected = {
+        name: title.textContent,
+        orientationLabel: res.label + ' · ' + res.orientation,
+        moves: blindRevealed ? sol.moves.slice() : [],
+        setup: prefix,
+        demoPrefix: prefix,
+        setupPrefix: [],
+        button: crossSeriesButton,
+        completion: '底层十字已完成，可以继续衔接 F2L。'
+      };
+      // 隐藏答案阶段一律用「摆出局面」呈现，只展示打乱与翻面，绝不泄露解法。
+      if (scene) changeMode(blindRevealed ? 'demo' : 'setup');
+    }
+
+    function renderBlindPanel() {
+      if (!crossBlindPanel) return;
+      const q = blindQuestion;
+      if (crossBlindQuestion) {
+        crossBlindQuestion.hidden = !q;
+        crossBlindQuestion.textContent = q ? q.scramble : '';
+      }
+      if (crossBlindMeta) {
+        crossBlindMeta.hidden = !q;
+        crossBlindMeta.textContent = q
+          ? '目标 ' + q.targetMoves + ' 步 · ' + q.label + '（' + q.orientation + '）' + (q.setup ? ' · 起手翻面 ' + q.setup : '')
+          : '';
+      }
+      if (crossBlindReveal) crossBlindReveal.hidden = !q || blindRevealed;
+      if (crossBlindNext) crossBlindNext.hidden = !q || !blindRevealed;
+      if (crossBlindAnswers) crossBlindAnswers.hidden = !q || !blindRevealed;
+      if (crossBlindStats) {
+        const parts = [3, 4, 5, 6].filter(n => blindStats.byMoves[n]).map(n => n + ' 步 ' + blindStats.byMoves[n] + ' 题');
+        crossBlindStats.textContent = blindStats.total
+          ? '本次已练 ' + blindStats.total + ' 题' + (parts.length ? ' · ' + parts.join(' / ') : '')
+          : '本次还没有出题';
+      }
+      syncBlindChips();
+      if (q && blindRevealed) renderBlindSolutions();
+      else if (crossBlindSolutions) crossBlindSolutions.replaceChildren();
+    }
+
+    function generateBlindQuestion() {
+      if (!CrossSolver) return;
+      const option = blindOption();
+      const result = CrossSolver.generateCrossTrainingScramble({ moves: option.moves, color: blindColor, maxSolutions: 3 });
+      if (!result || !result.ok) {
+        blindQuestion = null;
+        blindRevealed = false;
+        blindSelectedSolution = 0;
+        renderBlindPanel();
+        setBlindStatus((result && result.error) || '生成盲拧题失败，请重试', true);
+        return;
+      }
+      blindQuestion = result;
+      blindRevealed = false;
+      blindSelectedSolution = 0;
+      blindStats.total += 1;
+      if (blindStats.byMoves[result.targetMoves] !== undefined) blindStats.byMoves[result.targetMoves] += 1;
+      setBlindStatus('', false);
+      renderBlindPanel();
+      applyBlindSelection();
+    }
+
+    function setCrossPanelMode(next) {
+      const blind = next === 'blind';
+      crossPanelMode = blind ? 'blind' : 'solve';
+      if (crossModeSolveBtn) crossModeSolveBtn.setAttribute('aria-pressed', String(!blind));
+      if (crossModeBlindBtn) crossModeBlindBtn.setAttribute('aria-pressed', String(blind));
+      [crossInputRow, crossStatus, crossColorBar, crossSolutionsRow].forEach(node => { if (node) node.hidden = blind; });
+      if (crossBlindPanel) crossBlindPanel.hidden = !blind;
+      if (!blind) {
+        if (crossAllResult && crossAllResult.ok) {
+          renderCrossSolutionsBar();
+          applyCrossSelection();
+        }
+        return;
+      }
+      buildBlindChips();
+      if (!blindQuestion) generateBlindQuestion();
+      else {
+        renderBlindPanel();
+        applyBlindSelection();
+      }
+    }
+
     function solveCrossScramble(rawText, resetColor) {
       if (!CrossSolver) return;
       const result = CrossSolver.solveAll(rawText, { maxSolutions: 4 });
@@ -730,6 +942,7 @@
         initialScramble = CrossSolver.randomScramble(20);
       }
       solveCrossScramble(initialScramble, true);
+      if (crossPanelMode !== 'solve') setCrossPanelMode('solve');
       showPage(detail, title);
     }
 
@@ -893,6 +1106,31 @@
       });
     }
 
+    if (crossModeSolveBtn) crossModeSolveBtn.addEventListener('click', () => { triggerHaptic('tap'); setCrossPanelMode('solve'); });
+    if (crossModeBlindBtn) crossModeBlindBtn.addEventListener('click', () => { triggerHaptic('tap'); setCrossPanelMode('blind'); });
+    if (crossBlindGenerate) crossBlindGenerate.addEventListener('click', () => { triggerHaptic('tap'); generateBlindQuestion(); });
+    if (crossBlindReveal) crossBlindReveal.addEventListener('click', () => {
+      if (!blindQuestion) return;
+      triggerHaptic('tap');
+      blindRevealed = true;
+      renderBlindPanel();
+      applyBlindSelection();
+    });
+    if (crossBlindNext) crossBlindNext.addEventListener('click', () => { triggerHaptic('tap'); generateBlindQuestion(); });
+    if (crossBlindCopy) crossBlindCopy.addEventListener('click', () => {
+      const res = blindQuestion;
+      if (!res || !blindRevealed) return;
+      const sol = (res.solutions || [])[blindSelectedSolution];
+      const copyText = ((res.setup ? res.setup + (sol && sol.text ? ' ' : '') : '') + (sol && sol.text ? sol.text : '')).trim();
+      if (!copyText) return;
+      triggerHaptic('tap');
+      if (typeof hooks.copyText === 'function') {
+        hooks.copyText(copyText, '已复制 Cross 解法');
+      } else if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        root.navigator.clipboard.writeText(copyText).catch(() => {});
+      }
+    });
+
     search.addEventListener('input', () => filterCases());
     group.addEventListener('change', () => filterCases());
     statusFilter.addEventListener('change', () => filterCases());
@@ -988,6 +1226,7 @@
       }
     });
     modes.forEach(button => button.addEventListener('click', () => {
+      if (isCrossMode && crossPanelMode === 'blind' && !blindRevealed && button.dataset.formulaMode === 'demo') return;
       if (button.dataset.formulaMode !== mode) {
         triggerHaptic('tap');
         changeMode(button.dataset.formulaMode);

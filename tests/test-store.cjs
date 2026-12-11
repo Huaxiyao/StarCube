@@ -721,4 +721,69 @@ test('invalid formula backups write nothing, and a blocked study write can be re
   assert.strictEqual(api.formulaStudy.load()[id].custom.algorithm, 'M2 U');
 });
 
+test('CFOP splits validate strictly, round-trip in v3 backup and keep legacy fingerprints byte-identical', () => {
+  const st = storage();
+  const api = Store.create({ storage: st });
+  const splits = [1200, 5000, 1800, 3001];
+  const saved = api.put(record(1, { uid: 'splits-1', ms: 11001, splits }));
+  assert.deepStrictEqual(saved.splits, splits);
+  const plain = api.put(record(2, { uid: 'plain-2' }));
+  assert.strictEqual('splits' in plain, false);
+
+  for (const bad of [[1, 2, 3], [1, 2, 3, 4, 5], 'not-array', { 0: 1, 1: 2, 2: 3, 3: 4 },
+    [1, 2, 3, -1], [1, 2, 3, 4.5], [1, 2, 3, '4'], [1, 2, 3, NaN], [1, 2, 3, null], [1, 2, 3, Infinity]]) {
+    assert.throws(() => Store.validateRecord(record(3, { ms: 10, splits: bad })),
+      err => err.code === 'INVALID_RECORD', JSON.stringify(bad));
+  }
+  // 四段之和必须严格等于原始用时
+  assert.throws(() => Store.validateRecord(record(3, { ms: 11001, splits: [1200, 5000, 1800, 3000] })), err => err.code === 'INVALID_RECORD');
+  assert.throws(() => Store.validateRecord(record(3, { ms: 11001, splits: [1200, 5000, 1800, 3002] })), err => err.code === 'INVALID_RECORD');
+  // 未提供 splits（含 null）时不写入该键
+  assert.strictEqual('splits' in Store.validateRecord(record(3, { splits: undefined })), false);
+  assert.strictEqual('splits' in Store.validateRecord(record(3, { splits: null })), false);
+  assert.deepStrictEqual(Store.validateRecord(record(3, { ms: 0, splits: [0, 0, 0, 0] })).splits, [0, 0, 0, 0]);
+
+  const exported = api.exportData();
+  assert.deepStrictEqual(exported.records.find(r => r.uid === 'splits-1').splits, splits);
+  const target = Store.create({ storage: storage() });
+  assert.strictEqual(target.importRecords(exported).added, 2);
+  const reloaded = target.load().records;
+  assert.deepStrictEqual(reloaded.find(r => r.uid === 'splits-1').splits, splits);
+  assert.strictEqual('splits' in reloaded.find(r => r.uid === 'plain-2'), false);
+
+  // 仅 splits 不同的两条成绩内容不同，导入不会互相去重
+  const twin = Store.create({ storage: storage() });
+  const result = twin.importRecords({ format: 'starcube', version: 3, groups: [{ id: 'default', origin: 'builtin-default', name: '默认训练' }],
+    records: [record(9, { ms: 10000, splits: [1000, 5000, 1600, 2400] }), record(10, { ms: 10000 })] });
+  assert.strictEqual(result.added, 2);
+});
+
+test('legacy migration identities stay byte-identical for records without splits', () => {
+  // 独立复刻改动前的 content() 与 hash()，钉死不含 splits 的旧成绩指纹
+  function legacyContent(rec, includeId) {
+    const fields = includeId ? [rec.id, rec.ms, rec.penalty, rec.scramble, rec.at] : [rec.ms, rec.penalty, rec.scramble, rec.at];
+    if (rec.groupId && rec.groupId !== 'default') fields.push(rec.groupId);
+    if ((rec.tags && rec.tags.length) || rec.note) {
+      fields.push(rec.tags || []);
+      fields.push(rec.note || '');
+    }
+    return JSON.stringify(fields);
+  }
+  function legacyHash(text) {
+    const seeds = [2166136261, 2246822507, 3266489909, 668265263];
+    for (let p = 0; p < text.length; p++) {
+      const c = text.charCodeAt(p);
+      for (let i = 0; i < seeds.length; i++) seeds[i] = Math.imul(seeds[i] ^ (c + i * 257), 16777619) >>> 0;
+    }
+    return seeds.map(v => ('00000000' + v.toString(16)).slice(-8)).join('');
+  }
+  const rows = [record(1), record(2, { tags: ['Cross 卡顿'], note: '这把卡了' }), record(3, { groupId: 'practice' })];
+  const api = Store.create({ storage: storage({ [K.legacy]: JSON.stringify(rows) }) });
+  const migrated = api.load().records;
+  assert.strictEqual(migrated.length, 3);
+  assert.deepStrictEqual(migrated.map(r => r.uid), rows.map(row =>
+    'legacy-' + legacyHash(legacyContent(Store.validateRecord(row), true)) + '-1'));
+  assert.ok(migrated.every(r => !('splits' in r)));
+});
+
 console.log('\n' + passed + ' store regression groups passed.');

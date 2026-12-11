@@ -1121,6 +1121,35 @@ html[data-cube-skin="contrast"] {
 .cross-solution-btn { min-height:36px; min-width:0; padding:5px 10px; border-radius:10px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--text); font:500 0.82rem var(--mono); display:inline-flex; align-items:center; gap:6px; text-align:left; }
 .cross-solution-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700; }
 .cross-solution-len { font:600 0.7rem var(--ui); padding:1px 6px; border-radius:999px; background:var(--control); color:var(--muted); }
+.cross-mode-row { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-mode-btn { min-height:34px; min-width:0; padding:0 12px; border-radius:999px; border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--muted); font-size:0.78rem; font-weight:600; }
+.cross-mode-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+.cross-blind { display:flex; flex-direction:column; gap:8px; }
+.cross-blind-row { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-blind-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-blind-scramble { margin:0; padding:10px 12px; border-radius:10px; background:var(--control); font:500 0.86rem/1.6 var(--mono); color:var(--text); text-align:center; overflow-wrap:anywhere; user-select:text; }
+.cross-blind-stats { margin:0; font-size:0.75rem; color:var(--muted); }
+:root { --phase-cross:#1d4ed8; --phase-f2l:#047857; --phase-oll:#b45309; --phase-pll:#7c3aed; }
+html[data-theme="warm"] { --phase-cross:#8f3d16; --phase-f2l:#186245; --phase-oll:#8f4700; --phase-pll:#6d3b9e; }
+html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-oll:#fbbf24; --phase-pll:#c084fc; }
+.phase-bar { display:flex; height:12px; border-radius:999px; background:var(--control); overflow:hidden; }
+.phase-seg { height:100%; min-width:0; transition:width 180ms ease; }
+.phase-seg.is-cross { background:var(--phase-cross); }
+.phase-seg.is-f2l { background:var(--phase-f2l); }
+.phase-seg.is-oll { background:var(--phase-oll); }
+.phase-seg.is-pll { background:var(--phase-pll); }
+.phase-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:0.78rem; font-variant-numeric:tabular-nums; }
+.phase-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; }
+.phase-name { display:inline-flex; align-items:center; gap:6px; color:var(--text); font-weight:600; }
+.phase-name i { width:9px; height:9px; border-radius:999px; flex:none; }
+.phase-row.is-cross .phase-name i { background:var(--phase-cross); }
+.phase-row.is-f2l .phase-name i { background:var(--phase-f2l); }
+.phase-row.is-oll .phase-name i { background:var(--phase-oll); }
+.phase-row.is-pll .phase-name i { background:var(--phase-pll); }
+.phase-meta { color:var(--muted); }
+.phase-value { color:var(--text); font-weight:600; text-align:right; }
+.phase-row.is-weak .phase-value { color:var(--accent); }
+.record-splits { margin:14px 0 6px; display:flex; flex-direction:column; gap:8px; }
 .formula-workspace { display:grid; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr); gap:16px; align-items:start; }
 .formula-stage { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel-subtle); }
 /* cube3d.js paints the cube on the canvas below. touch-action:none hands every drag on the stage
@@ -1655,6 +1684,12 @@ html[data-cube-skin="contrast"] {
           <div id="reviewHeatmap" class="heatmap-grid" role="group" aria-label="本组近 16 周 7 行练习日历"></div>
         </div>
       </section>
+      <section id="reviewCfopCard" class="review-card" aria-label="CFOP 四段占比诊断">
+        <div class="review-card-head"><h3>CFOP 四段占比诊断</h3><span id="reviewCfopMeta" class="review-note"></span></div>
+        <div id="reviewCfopBar" class="phase-bar" role="img" aria-label="四段占比"></div>
+        <ul id="reviewCfopList" class="phase-list"></ul>
+        <p id="reviewCfopHint" class="review-note"></p>
+      </section>
     </div>
 
 
@@ -1768,7 +1803,11 @@ html[data-cube-skin="contrast"] {
           <p id="formulaStudyFeedback" class="formula-study-feedback" role="status"></p>
         </section>
         <section id="formulaCrossBar" class="formula-cross-bar" aria-label="Cross 一键求解设置" hidden>
-          <div class="cross-input-row">
+          <div class="cross-mode-row" role="group" aria-label="Cross 助手模式">
+            <button id="crossModeSolve" class="cross-mode-btn" type="button" aria-pressed="true">一键求解</button>
+            <button id="crossModeBlind" class="cross-mode-btn" type="button" aria-pressed="false">盲拧练习</button>
+          </div>
+          <div id="crossInputRow" class="cross-input-row">
             <input id="crossScrambleInput" type="text" aria-label="三阶打乱公式" placeholder="输入或粘贴三阶打乱，如 R U' F2 D L'..." autocomplete="off">
             <div class="cross-input-actions">
               <button id="crossSolveBtn" class="small-btn cross-solve-btn" type="button">一键补全</button>
@@ -1778,9 +1817,26 @@ html[data-cube-skin="contrast"] {
           </div>
           <p id="crossStatus" class="cross-status" role="status"></p>
           <div id="crossColorBar" class="cross-color-bar" role="group" aria-label="选择 Cross 底色"></div>
-          <div class="cross-solutions-row">
+          <div id="crossSolutionsRow" class="cross-solutions-row">
             <div id="crossSolutions" class="cross-solutions-row" role="group" aria-label="最优 Cross 解法候选"></div>
             <button id="crossCopyBtn" class="small-btn" type="button">复制解法</button>
+          </div>
+          <div id="crossBlindPanel" class="cross-blind" hidden>
+            <div id="crossBlindMoves" class="cross-blind-row" role="group" aria-label="目标步数"></div>
+            <div id="crossBlindColors" class="cross-blind-row" role="group" aria-label="目标底色"></div>
+            <div class="cross-blind-actions">
+              <button id="crossBlindGenerate" class="small-btn cross-solve-btn" type="button">生成盲拧题</button>
+              <button id="crossBlindReveal" class="small-btn" type="button" hidden>揭晓答案</button>
+              <button id="crossBlindNext" class="small-btn" type="button" hidden>下一题</button>
+            </div>
+            <p id="crossBlindQuestion" class="cross-blind-scramble" hidden></p>
+            <p id="crossBlindMeta" class="cross-status" hidden></p>
+            <p id="crossBlindStatus" class="cross-status" role="status"></p>
+            <div id="crossBlindAnswers" class="cross-solutions-row" hidden>
+              <div id="crossBlindSolutions" class="cross-solutions-row" role="group" aria-label="盲拧题最优解候选"></div>
+              <button id="crossBlindCopy" class="small-btn" type="button">复制解法</button>
+            </div>
+            <p id="crossBlindStats" class="cross-blind-stats"></p>
           </div>
         </section>
         <div class="formula-workspace">
@@ -1936,6 +1992,10 @@ html[data-cube-skin="contrast"] {
           <button id="twoHandToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="双手放屏起表"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
         <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">CFOP 四段分段计时</div><div class="setting-desc">三阶计时中轻点 3 次依次记录 Cross / F2L / OLL，第 4 次停表并补齐 PLL</div></div>
+          <button id="cfopSplitsToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="CFOP 四段分段计时"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
+        <div class="setting-row">
           <div class="setting-info"><div class="setting-name">触觉轻震动</div><div class="setting-desc">蓄力就绪与停表瞬间提供清脆震动反馈</div></div>
           <button id="hapticsToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="触觉轻震动"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
@@ -2039,6 +2099,11 @@ html[data-cube-skin="contrast"] {
   <div class="record-context"><p id="recordGroup" class="record-group"></p><button id="recordContinue" class="small-btn detail-continue" type="button" hidden>继续计时</button></div>
   <div id="recordResult" class="record-result"></div>
   <dl class="record-meta"><dt>原始用时</dt><dd id="recordRaw"></dd><dt>记录时间</dt><dd id="recordDate"></dd><dt>截至该次 Ao5</dt><dd><button id="recordAo5Detail" class="metric-link" type="button" aria-label="查看截至该次 Ao5 明细" disabled><span id="recordAo5"></span></button></dd></dl>
+  <section id="recordSplitsSection" class="record-splits" aria-label="CFOP 四段分段" hidden>
+    <div class="label">CFOP 四段分段</div>
+    <div id="recordSplitsBar" class="phase-bar" role="img" aria-label="四段占比"></div>
+    <ul id="recordSplitsList" class="phase-list"></ul>
+  </section>
   <div class="label">该次打乱</div><p id="recordScramble" class="record-scramble"></p>
   <div class="record-scramble-actions"><button id="recordCopyScramble" class="small-btn" type="button">复制打乱</button><button id="recordReplayScramble" class="small-btn detail-replay" type="button">用这条打乱再测一次</button></div>
   <section id="recordCrossSection" class="record-cross-box" aria-label="Cross 解法复盘" hidden>

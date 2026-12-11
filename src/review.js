@@ -295,6 +295,84 @@
     return nonEmpty;
   }
 
+  // 经典 CFOP 基准占比：Cross 12% / F2L 50% / OLL 16% / PLL 22%
+  var CFOP_PHASES = [
+    { key: 'cross', label: 'Cross', baseline: 0.12 },
+    { key: 'f2l', label: 'F2L', baseline: 0.5 },
+    { key: 'oll', label: 'OLL', baseline: 0.16 },
+    { key: 'pll', label: 'PLL', baseline: 0.22 }
+  ];
+
+  // 与 store 相同约束的 splits：4 个非负整数且总和等于原始用时；DNF 一律排除。
+  function validSplits(record) {
+    if (!record || record.penalty === 'dnf') return null;
+    var splits = record.splits;
+    if (!Array.isArray(splits) || splits.length !== 4) return null;
+    if (typeof record.ms !== 'number' || !isFinite(record.ms) || record.ms < 0) return null;
+    var sum = 0;
+    for (var i = 0; i < 4; i++) {
+      var value = splits[i];
+      if (typeof value !== 'number' || !isFinite(value) || value < 0 || Math.floor(value) !== value) return null;
+      sum += value;
+    }
+    return sum === record.ms ? splits : null;
+  }
+
+  // 与 analyze 一致的范围筛选：日期范围 / 全部 / 最近 50 或 100 次。
+  function scopedRecords(records, limit, now) {
+    records = Array.isArray(records) ? records : [];
+    var range = (limit === 'today' || limit === '7days' || limit === '30days') ? dateRange(limit, now) : null;
+    if (range) {
+      var scoped = [];
+      records.forEach(function (record) {
+        if (!record || typeof record.at !== 'string' || !record.at.trim()) return;
+        var at = Date.parse(record.at);
+        if (isFinite(at) && at >= range.periodStart && at <= range.periodEnd) scoped.push(record);
+      });
+      return scoped;
+    }
+    if (limit === 'all') return records.slice();
+    var win = limit === 100 ? 100 : 50;
+    return records.slice(Math.max(0, records.length - win));
+  }
+
+  // 筛选范围内带 splits 的有效成绩（排除 DNF）的四段均时、占比、与基准的偏差与最薄弱环节。
+  function cfopPhases(records, limit, now) {
+    var scoped = scopedRecords(records, limit, now);
+    var sums = [0, 0, 0, 0];
+    var count = 0;
+    var totalMs = 0;
+    scoped.forEach(function (record) {
+      var splits = validSplits(record);
+      if (!splits) return;
+      count++;
+      totalMs += record.ms;
+      for (var i = 0; i < 4; i++) sums[i] += splits[i];
+    });
+    if (!count) return { count: 0, avgTotalMs: null, phases: [], weakest: null, smallSample: true };
+    var phases = CFOP_PHASES.map(function (phase, index) {
+      var share = totalMs > 0 ? sums[index] / totalMs : 0;
+      return {
+        key: phase.key,
+        label: phase.label,
+        baseline: phase.baseline,
+        avgMs: sums[index] / count,
+        share: share,
+        delta: share - phase.baseline
+      };
+    });
+    var weakest = phases.reduce(function (worst, phase) {
+      return !worst || phase.delta > worst.delta ? phase : worst;
+    }, null);
+    return {
+      count: count,
+      avgTotalMs: totalMs / count,
+      phases: phases,
+      weakest: weakest,
+      smallSample: count < 5
+    };
+  }
+
   function analyze(records, limit, now, options) {
     records = Array.isArray(records) ? records : [];
     options = options || {};
@@ -618,6 +696,8 @@
   global.StarCubeReview = {
     build: build,
     analyze: analyze,
+    cfopPhases: cfopPhases,
+    CFOP_PHASES: CFOP_PHASES,
     activityStats: activityStats,
     dateRange: dateRange,
     filterHistory: filterHistory,

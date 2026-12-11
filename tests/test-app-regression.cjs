@@ -69,6 +69,7 @@ function harness(options = {}) {
   const document=Object.assign(eventTarget(),{hidden:false,
     getElementById(id){if(!nodes.has(id)){const node=element('div',id);if(['formulaLibrary','formulaDetail','formulaCustomForm'].includes(id))node.hidden=true;nodes.set(id,node);}return nodes.get(id);},
     createElement:tag=>element(tag),createElementNS:(ns,tag)=>element(tag),createDocumentFragment:()=>element('#fragment'),
+    createTextNode:text=>{const node=element('#text');node.textContent=String(text);return node;},
     execCommand:options.execCommand});
   document.documentElement=element('html');
   document.body=element('body');
@@ -2693,6 +2694,164 @@ test('Two-hand start converts into the hold when 15s inspection is enabled, and 
   h.click('cancelInspection');
   assert.equal(h.document.getElementById('twoHandZones').dataset.left,'idle');
   assert.equal(h.document.getElementById('twoHandZones').dataset.right,'idle');
+});
+
+test('Cross 盲拧练习：定步数出题、默认遮盖答案、揭晓后展示候选与下一题',()=>{
+  const h=harness();
+  h.click('navFormulas');
+  // 回归夹具按 id 自动建节点，输入框需要显式给出 value 才能走真实 openCross 分支
+  h.document.getElementById('crossScrambleInput').value='';
+  const seriesButtons=h.document.getElementById('formulaSeriesList').children;
+  seriesButtons[0].click();
+  // 默认仍是「一键求解」：点一次归一化夹具里缺失的初始 aria-pressed
+  h.click('crossModeSolve');
+  assert.equal(h.document.getElementById('crossModeSolve').getAttribute('aria-pressed'),'true');
+  assert.equal(h.document.getElementById('crossModeBlind').getAttribute('aria-pressed'),'false');
+  assert.equal(h.document.getElementById('crossBlindPanel').hidden,true);
+  assert.equal(h.document.getElementById('crossInputRow').hidden,false);
+  assert.ok(h.document.getElementById('crossSolutions').children.length>0,'一键求解仍给出最优解候选');
+
+  h.click('crossModeBlind');
+  assert.equal(h.document.getElementById('crossModeBlind').getAttribute('aria-pressed'),'true');
+  assert.equal(h.document.getElementById('crossBlindPanel').hidden,false);
+  assert.match(h.text('crossBlindStats'),/本次已练 1 题/,'进入盲拧模式即自动出题');
+  assert.equal(h.document.getElementById('crossInputRow').hidden,true);
+  assert.equal(h.document.getElementById('crossSolutionsRow').hidden,true);
+
+  // 目标步数与底色芯片
+  const moveChips=h.document.getElementById('crossBlindMoves').children;
+  assert.equal(moveChips.length,5);
+  assert.equal(h.document.getElementById('crossBlindColors').children.length,6);
+
+  moveChips[0].click(); // 切换步数同样重新出题
+  assert.match(h.text('crossBlindStats'),/本次已练 2 题/);
+  const question=h.text('crossBlindQuestion');
+  assert.match(question,/^[URFDLB][2']?(\s|$)/);
+  assert.match(h.text('crossBlindMeta'),/目标 3 步 · 白底/);
+  assert.equal(h.text('crossBlindStatus'),'');
+
+  // 隐藏答案阶段：揭晓可用，候选区与下一题隐藏，3D 演示只摆出打乱
+  assert.equal(h.document.getElementById('crossBlindReveal').hidden,false);
+  assert.equal(h.document.getElementById('crossBlindAnswers').hidden,true);
+  assert.equal(h.document.getElementById('crossBlindNext').hidden,true);
+  assert.equal(h.document.getElementById('crossBlindSolutions').children.length,0);
+  assert.match(h.text('formulaDescription'),/答案已遮盖/);
+  assert.doesNotMatch(h.text('formulaDescription'),/最优解法/);
+  const scrambleTokens=question.trim().split(/\s+/).length;
+  assert.ok(h.document.getElementById('formulaMoves').children.length>=scrambleTokens,'隐藏阶段只演示打乱与翻面');
+
+  // 隐藏阶段点「演示做法」不能偷看或误判已完成
+  const demoBtn=h.document.getElementById('formulaModeDemo');
+  demoBtn.dataset.formulaMode='demo';
+  demoBtn.click();
+  assert.ok(h.document.getElementById('formulaMoves').children.length>=scrambleTokens,'未揭晓前不允许切到演示答案');
+
+  h.click('crossBlindReveal');
+  assert.equal(h.document.getElementById('crossBlindReveal').hidden,true);
+  assert.equal(h.document.getElementById('crossBlindNext').hidden,false);
+  assert.equal(h.document.getElementById('crossBlindAnswers').hidden,false);
+  const solutions=h.document.getElementById('crossBlindSolutions').children;
+  assert.ok(solutions.length>=1&&solutions.length<=3,'揭晓后展示全部最优解候选');
+  assert.match(h.text('formulaDescription'),/最优解法/);
+  assert.equal(h.document.getElementById('formulaMoves').children.length,3,'3D 演示切到 3 步最优解');
+  assert.match(h.text('crossBlindStats'),/本次已练 2 题 · 3 步 \d 题/);
+
+  h.click('crossBlindNext');
+  assert.equal(h.document.getElementById('crossBlindReveal').hidden,false);
+  assert.equal(h.document.getElementById('crossBlindAnswers').hidden,true);
+  assert.match(h.text('crossBlindStats'),/本次已练 3 题/);
+
+  // 切换底色同样重新出题
+  h.document.getElementById('crossBlindColors').children[2].click();
+  assert.match(h.text('crossBlindMeta'),/目标 3 步 · 绿底/);
+  assert.match(h.text('crossBlindStats'),/本次已练 4 题/);
+
+  // 回到求解模式恢复既有结果
+  h.click('crossModeSolve');
+  assert.equal(h.document.getElementById('crossBlindPanel').hidden,true);
+  assert.equal(h.document.getElementById('crossInputRow').hidden,false);
+  assert.ok(h.document.getElementById('crossSolutions').children.length>0);
+});
+
+test('CFOP 四段分段计时：4 次拍屏写入 splits，详情弹窗与复盘卡片同步展示',()=>{
+  const haptics=[];
+  const h=harness({nativeBridge:{getVersion:()=>'2.5.0',haptic(kind){haptics.push(kind);}}});
+  assert.equal(h.document.getElementById('cfopSplitsToggle').getAttribute('aria-checked'),'false');
+  h.click('cfopSplitsToggle');
+  assert.equal(h.document.getElementById('cfopSplitsToggle').getAttribute('aria-checked'),'true');
+  assert.equal(JSON.parse(h.storage.getItem('starcube.settings.v1')).cfopSplits,true);
+
+  hold(h);
+  assert.equal(status(h),'计时中');
+  assert.match(h.text('subStatus'),/^阶段 1\/4 · Cross · 轻点记下一段$/);
+  h.advance(1200);h.key('keydown');h.key('keyup');
+  assert.equal(status(h),'计时中','第 1 次轻拍只记录阶段，不中断计时');
+  assert.match(h.text('subStatus'),/^阶段 2\/4 · F2L（Cross 1\.20s）· 轻点记下一段$/);
+  h.advance(4200);h.key('keydown');h.key('keyup');
+  assert.equal(status(h),'计时中');
+  assert.match(h.text('subStatus'),/^阶段 3\/4 · OLL（Cross 1\.20s · F2L 4\.20s）· 轻点记下一段$/);
+  h.advance(1600);h.key('keydown');h.key('keyup');
+  assert.equal(status(h),'计时中');
+  assert.match(h.text('subStatus'),/^阶段 4\/4 · PLL（Cross 1\.20s · F2L 4\.20s · OLL 1\.60s）· 轻点停表$/);
+  h.advance(3000);h.key('keydown');h.key('keyup');
+  assert.equal(h.text('count'),'1');
+  assert.equal(haptics.filter(kind=>kind==='tap').length,3,'每次分段触发一次轻触觉');
+
+  const saved=h.readRecords()[0];
+  assert.equal(saved.ms,10000);
+  // 成绩来自 vm 上下文，跨 realm 数组需先归一化再比较
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.splits)),[1200,4200,1600,3000]);
+
+  // 详情弹窗：四段占比条 + 每段毫秒与百分比
+  h.click('navReview');
+  openHistoryRecord(h,saved.uid);
+  assert.equal(h.document.getElementById('recordDialog').open,true);
+  assert.equal(h.document.getElementById('recordSplitsSection').hidden,false);
+  assert.equal(h.document.getElementById('recordSplitsBar').children.length,4);
+  const rows=h.document.getElementById('recordSplitsList').children;
+  assert.equal(rows.length,4);
+  assert.match(rows[0].textContent,/Cross/);
+  assert.match(rows[0].textContent,/1\.200/);
+  assert.match(rows[0].textContent,/12\.0%/);
+  assert.match(rows[3].textContent,/PLL/);
+  assert.match(rows[3].textContent,/3\.000/);
+  assert.match(rows[3].textContent,/30\.0%/);
+  h.click('recordClose');
+
+  // 复盘页 CFOP 四段占比诊断卡片
+  assert.equal(h.document.getElementById('reviewCfopBar').children.length,4);
+  assert.equal(h.document.getElementById('reviewCfopList').children.length,4);
+  assert.match(h.text('reviewCfopMeta'),/样本 1 把/);
+  assert.match(h.text('reviewCfopHint'),/优先突破 PLL/);
+  assert.match(h.text('reviewCfopHint'),/30\.0%/);
+
+  // 关闭开关后恢复单次停表，且不再写入 splits
+  h.click('navTimer');
+  h.click('cfopSplitsToggle');
+  assert.equal(h.document.getElementById('cfopSplitsToggle').getAttribute('aria-checked'),'false');
+  h.respond(h.requests().at(-1),ALGORITHMS[1]);
+  hold(h);h.advance(900);h.key('keydown');h.key('keyup');
+  // 防多指同拍连触：两次触控间隔 < 180ms 只记 1 段，不会误跳两段或提前停表
+  const pad=h.document.getElementById('pad');
+  h.click('cfopSplitsToggle');
+  h.respond(h.requests().at(-1),ALGORITHMS[0]);
+  hold(h);
+  h.advance(1000);
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:150,clientY:300});
+  h.advance(20);
+  pad.dispatch('pointerdown',{pointerId:2,pointerType:'touch',clientX:220,clientY:300});
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  pad.dispatch('pointerup',{pointerId:2,pointerType:'touch'});
+  assert.equal(status(h),'计时中');
+  assert.match(h.text('subStatus'),/^阶段 2\/4 · F2L（Cross 1\.00s）/,'双指同拍只记 1 段');
+  h.advance(2000);pad.dispatch('pointerdown',{pointerId:3,pointerType:'touch',clientX:150,clientY:300});pad.dispatch('pointerup',{pointerId:3,pointerType:'touch'});
+  h.advance(1500);pad.dispatch('pointerdown',{pointerId:4,pointerType:'touch',clientX:150,clientY:300});pad.dispatch('pointerup',{pointerId:4,pointerType:'touch'});
+  // 刚记完第 3 段 30ms 内误触不能直接停表
+  h.advance(30);pad.dispatch('pointerdown',{pointerId:5,pointerType:'touch',clientX:220,clientY:300});pad.dispatch('pointerup',{pointerId:5,pointerType:'touch'});
+  assert.equal(status(h),'计时中','第 3 段后防抖期内不误停表');
+  h.advance(970);pad.dispatch('pointerdown',{pointerId:6,pointerType:'touch',clientX:150,clientY:300});pad.dispatch('pointerup',{pointerId:6,pointerType:'touch'});
+  assert.equal(h.text('count'),'3');
+  assert.deepEqual(JSON.parse(JSON.stringify(h.readRecords()[2].splits)),[1000,2020,1500,1000]);
 });
 
 Promise.all(pendingTests).then(()=>{
