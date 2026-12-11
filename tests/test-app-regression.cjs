@@ -92,7 +92,7 @@ function harness(options = {}) {
     requestAnimationFrame:raf,cancelAnimationFrame:caf,
     Blob:class{constructor(parts,settings){this.parts=parts;this.type=settings&&settings.type;}},URL:{createObjectURL(blob){const url='blob:test-app-regression-'+(++urlSequence);blobUrls.set(url,blob);return url;},revokeObjectURL(url){blobUrls.delete(url);}},Date:HarnessDate,Math,JSON,String,Array,Object,Number,Map,Set,Infinity,isFinite};
   vm.createContext(context);
-  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','challenge.js','formula-catalog.js','formula-moves.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
+  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','formula-catalog.js','formula-moves.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
     const file=path.join(__dirname,'../src',name);
     if(name==='store.js'&&!fs.existsSync(file))continue;
     if(name==='app.js'&&options.audioFactory)window.StarCubeAudio={create:options.audioFactory};
@@ -1918,10 +1918,20 @@ test('Mobile focus mode, touch copy, haptics, bottom sheets, net preview, and em
   assert.doesNotMatch(h.text('subStatus'),/空格/,'Touch-only UI omits desktop spacebar copy');
   assert.equal(h.document.getElementById('app').dataset.focus,'false');
 
-  // 底部抽屉打开与返回键关闭
+  // 底部抽屉打开与返回键关闭 + 跟手下拉关闭手势
   h.click('mobileGroupBtn');
   assert.equal(h.document.getElementById('trainingPanel').classList.contains('is-sheet-open'),true);
   assert.equal(h.document.getElementById('mobileSheetBackdrop').hidden,false);
+  assert.deepEqual(haptics,['tap']);
+  const panel=h.document.getElementById('trainingPanel');
+  panel.dispatch('pointerdown',{pointerId:11,pointerType:'touch',isPrimary:true,clientX:180,clientY:20,timeStamp:100,target:panel});
+  panel.dispatch('pointermove',{pointerId:11,pointerType:'touch',isPrimary:true,clientX:180,clientY:160,timeStamp:180,cancelable:true,preventDefault(){}});
+  assert.equal(panel.classList.contains('is-sheet-dragging'),true);
+  panel.dispatch('pointerup',{pointerId:11,pointerType:'touch',isPrimary:true,clientX:180,clientY:160,timeStamp:190});
+  assert.equal(panel.classList.contains('is-sheet-open'),false);
+  assert.equal(h.document.getElementById('mobileSheetBackdrop').hidden,true);
+
+  h.click('mobileGroupBtn');
   assert.equal(h.window.StarCubeApp.handleBack(),true);
   assert.equal(h.document.getElementById('trainingPanel').classList.contains('is-sheet-open'),false);
 
@@ -1933,6 +1943,7 @@ test('Mobile focus mode, touch copy, haptics, bottom sheets, net preview, and em
   assert.equal(h.document.getElementById('netPreviewDialog').open,false);
 
   // 观察 + 准备 + 计时触发专注模式与触觉反馈
+  haptics.length=0;
   h.key('keydown');h.key('keyup');
   assert.equal(h.document.getElementById('app').dataset.focus,'true');
   hold(h);
@@ -1943,6 +1954,12 @@ test('Mobile focus mode, touch copy, haptics, bottom sheets, net preview, and em
   h.key('keydown');h.key('keyup');
   assert.deepEqual(haptics,['ready','stop']);
   assert.equal(h.document.getElementById('app').dataset.focus,'false');
+
+  // 切换 Tab 带方向感转场类
+  h.click('navRecords');
+  assert.equal(h.document.getElementById('recordsView').classList.contains('view-enter-right'),true);
+  h.click('navTimer');
+  assert.equal(h.document.getElementById('timerView').classList.contains('view-enter-left'),true);
 
   // 删掉唯一成绩后不再停留于「已保存 / 已停止」矛盾文案
   h.respond(h.requests().at(-1));
@@ -2102,7 +2119,7 @@ test('Core Ao100/Mean stats, 2-decimal precision, 0ms hold delay, hide-timer mod
   assert.equal(h.readRecords().length,3);
 });
 
-test('PB celebration banner, dedicated records menu, local profile card, and daily challenge flow',()=>{
+test('PB celebration banner, dedicated records menu, and streamlined 4-tab navigation without contest/account',()=>{
   const h=harness({width:390,inspection:false,records:[record(0,15000)]});
 
   // 1. 破单次 PB 触发庆祝横幅
@@ -2121,29 +2138,20 @@ test('PB celebration banner, dedicated records menu, local profile card, and dai
   h.click('recordsSortBtn');
   assert.equal(h.text('recordsSortBtn'),'最快在前');
 
-  // 3. 个人账号资料保存自定义名字与预设头像
-  h.click('profileTrigger');
-  assert.equal(h.document.getElementById('profileDialog').open,true);
-  h.document.getElementById('profileNameInput').value='小星魔方';
-  h.document.getElementById('profileBioInput').value='目标 Sub-10';
-  h.document.getElementById('profileForm').dispatch('submit');
-  assert.equal(h.text('topbarProfileName'),'小星魔方');
-  assert.equal(h.document.getElementById('profileDialog').open,false);
-
-  // 4. 个人赛事：开启日赛第 1 把并完成计入进度
-  h.click('navContest');
-  assert.equal(h.document.getElementById('app').dataset.view,'contest');
-  h.click('contestStartBtn');
+  // 3. 赛事与账号入口已从模板中彻底移除，仅保留核心 4 视图
+  const tpl=fs.readFileSync(path.join(__dirname,'../src/template.html'),'utf8');
+  for(const removedId of ['navContest','contestView','contestBanner','profileTrigger','profileDialog']){
+    assert.doesNotMatch(tpl,new RegExp('id="'+removedId+'"'),removedId+' must be removed from template.html');
+  }
+  h.click('navReview');
+  assert.equal(h.document.getElementById('app').dataset.view,'review');
+  h.click('navFormulas');
+  assert.equal(h.document.getElementById('app').dataset.view,'formulas');
+  h.click('navTimer');
   assert.equal(h.document.getElementById('app').dataset.view,'timer');
-  assert.equal(h.document.getElementById('contestBanner').hidden,false);
-  assert.match(h.text('contestBannerText'),/日赛 · 第 1 \/ 5 把/);
-  hold(h);
-  h.advance(11200);
-  h.key('keydown');h.key('keyup');
-  assert.match(h.text('contestBannerText'),/日赛 · 第 2 \/ 5 把/);
 });
 
-test('3D cube skin persistence, coreAo50, extended review analytics/overlays, Cross solve & notes, profile heatmap and more-menu tools',()=>{
+test('3D cube skin persistence, coreAo50, extended review analytics/overlays, Cross solve & notes, and more-menu tools',()=>{
   // 1. 皮肤读取恢复与非法回退
   const customEntries=new Map([['starcube.settings.v1',JSON.stringify({inspection:false,cubeSkin:'carbon'})]]);
   const hSkin=harness({storageEntries:customEntries});
@@ -2201,17 +2209,7 @@ test('3D cube skin persistence, coreAo50, extended review analytics/overlays, Cr
   assert.equal(h.readRecords().at(-1).note,'前两层很顺，留意观察');
   h.click('recordClose');
 
-  // 4. 账号左侧抽屉 4 项生涯指标与 7 行 16 周热力日历
-  h.click('profileTrigger');
-  assert.equal(h.document.getElementById('profileDialog').open,true);
-  assert.equal(h.text('profileTotalSolves'),'55');
-  assert.notEqual(h.text('profileTotalHours'),'0.0h');
-  assert.ok(Number(h.text('profileTotalDays'))>=1);
-  assert.ok(Number(h.text('profileStreakDays'))>=1);
-  assert.equal(h.document.getElementById('profileHeatmap').children.length,16*7);
-  h.click('profileClose');
-
-  // 5. 「更多」菜单：上/下一条打乱历史回退 + 手动添加记录
+  // 4. 「更多」菜单：上/下一条打乱历史回退 + 手动添加记录
   h.click('navTimer');
   const firstScr=h.text('scrambleText');
   h.click('newScramble');

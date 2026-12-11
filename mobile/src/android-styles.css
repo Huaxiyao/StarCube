@@ -4,6 +4,9 @@
   /* 1. 暗黑模式底部导航选中态：低饱和度蓝灰底 + 柔和亮蓝白文字，柔和暗黑开关 */
   html[data-theme="dark"] .nav-button[aria-pressed="true"],
   html[data-theme="dark"] .nav-button[aria-pressed="true"]:active:not(:disabled) { background:#202d40; color:#cfe2ff; box-shadow:inset 0 0 0 1px rgb(147 197 253 / .2), inset 0 1px 0 rgb(255 255 255 / .06); }
+  html[data-theme="dark"] .view-nav.has-indicator .nav-indicator { background:#202d40; box-shadow:inset 0 0 0 1px rgb(147 197 253 / .2), inset 0 1px 0 rgb(255 255 255 / .06); }
+  html[data-theme="dark"] .view-nav.has-indicator .nav-button[aria-pressed="true"],
+  html[data-theme="dark"] .view-nav.has-indicator .nav-button[aria-pressed="true"]:active:not(:disabled) { background:transparent; box-shadow:none; color:#cfe2ff; }
   html[data-theme="dark"] .switch[aria-checked="true"] .switch-track { background:var(--accent); }
   html[data-theme="dark"] .switch[aria-checked="true"] .switch-dot { background:#ffffff; }
 

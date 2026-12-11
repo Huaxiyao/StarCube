@@ -197,10 +197,15 @@ main { min-width:0; }
 .undo-dismiss { display:none; }
 
 /* 分段胶囊导航 */
-.view-nav { display:inline-flex; align-items:center; gap:4px; padding:4px; background:var(--control); border-radius:12px; }
-.nav-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 18px; color:var(--muted); border-radius:9px; font-size:0.875rem; font-weight:600; white-space:nowrap; }
+.view-nav { position:relative; display:inline-flex; align-items:center; gap:4px; padding:4px; background:var(--control); border-radius:12px; }
+.nav-indicator { position:absolute; top:4px; bottom:4px; left:0; width:0; border-radius:9px; background:var(--accent-fill); box-shadow:0 1px 3px rgb(15 23 42 / .18); pointer-events:none; opacity:0; z-index:0; transition:transform 280ms cubic-bezier(.22,1,.36,1), width 280ms cubic-bezier(.22,1,.36,1), opacity 160ms ease; will-change:transform,width; }
+.view-nav.has-indicator .nav-indicator { opacity:1; }
+.nav-button { position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 18px; color:var(--muted); border-radius:9px; font-size:0.875rem; font-weight:600; white-space:nowrap; transition:color 180ms ease, transform 140ms cubic-bezier(.22,1,.36,1), background-color 180ms ease; }
+.nav-button:active:not(:disabled) { transform:scale(.95); }
 .nav-button svg { width:17px; height:17px; flex:none; }
 .nav-button[aria-pressed="true"] { background:var(--accent-fill); color:var(--on-accent); box-shadow:0 1px 3px rgb(15 23 42 / .18); }
+.view-nav.has-indicator .nav-button[aria-pressed="true"],
+.view-nav.has-indicator .nav-button[aria-pressed="true"]:active:not(:disabled) { background:transparent; box-shadow:none; }
 .nav-button[aria-pressed="true"]:disabled { opacity:.72; }
 
 .topbar-right { margin-left:auto; display:flex; align-items:center; gap:10px; min-width:0; }
@@ -518,8 +523,10 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .update-notes { margin:0; padding:10px 12px; border-radius:10px; background:var(--panel); border:1px solid var(--line-soft); font-size:0.75rem; line-height:1.55; color:var(--text); white-space:pre-line; max-height:140px; overflow-y:auto; }
 
 /* 弹窗样式 */
-.record-dialog { width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin:auto; padding:24px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--panel); color:var(--text); box-shadow:var(--shadow-lg); overflow-y:auto; overscroll-behavior:contain; }
+.record-dialog { width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin:auto; padding:24px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--panel); color:var(--text); box-shadow:var(--shadow-lg); overflow-y:auto; overscroll-behavior:contain; will-change:transform; }
+.record-dialog[open] { animation:dialog-pop-in 210ms cubic-bezier(.22,1,.36,1) both; }
 .record-dialog::backdrop { background:var(--backdrop); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
+.record-dialog[open]::backdrop { animation:backdrop-fade-in 180ms ease-out both; }
 
 .average-trigger { display:block; min-height:44px; min-width:44px; padding:0; background:transparent; color:inherit; font:inherit; text-align:left; letter-spacing:inherit; }
 .average-trigger:not(:disabled) { text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:5px; }
@@ -638,41 +645,73 @@ button:active:not(:disabled) { background:var(--control-active); }
 }
 
 @keyframes sheet-up {
-  from { opacity:.6; transform:translateY(24px); }
+  from { opacity:.4; transform:translateY(100%); }
   to { opacity:1; transform:translateY(0); }
 }
+@keyframes backdrop-fade-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@keyframes dialog-pop-in {
+  from { opacity:0; transform:translateY(10px) scale(.96); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes dialog-sheet-in {
+  from { opacity:.35; transform:translateY(42px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes popover-in {
+  from { opacity:0; transform:translateY(-6px) scale(.92); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes view-in-right {
+  from { opacity:0; transform:translateX(14px); }
+  to { opacity:1; transform:translateX(0); }
+}
+@keyframes view-in-left {
+  from { opacity:0; transform:translateX(-14px); }
+  to { opacity:1; transform:translateX(0); }
+}
+.view-enter-right { animation:view-in-right 220ms cubic-bezier(.22,1,.36,1) both; }
+.view-enter-left { animation:view-in-left 220ms cubic-bezier(.22,1,.36,1) both; }
+.formula-page-push { animation:view-in-right 210ms cubic-bezier(.22,1,.36,1) both; }
+.formula-page-pop { animation:view-in-left 210ms cubic-bezier(.22,1,.36,1) both; }
+.is-sheet-dragging { animation:none !important; transition:none !important; }
+.is-sheet-settling { animation:none !important; transition:transform 240ms cubic-bezier(.22,1,.36,1) !important; }
+.formula-series-card,.formula-case,.puzzle-chip,.records-filter-btn,.review-scope-pill,.theme-card,.cube-skin-card { transition:transform 140ms cubic-bezier(.22,1,.36,1), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.formula-series-card:active,.formula-case:active,.puzzle-chip:active,.records-filter-btn:active,.review-scope-pill:active,.theme-card:active,.cube-skin-card:active { transform:scale(.97); }
 
 /* 响应式：手机原生极简设计（CubeTime × Twisty Timer 黄金结构） */
 @media (max-width:720px) {
   html { scrollbar-gutter:auto; }
-  #app { padding:6px 18px calc(86px + env(safe-area-inset-bottom)); }
-  #app[data-view="timer"] { height:100dvh; max-height:100dvh; display:flex; flex-direction:column; overflow:hidden; padding:6px 18px calc(76px + env(safe-area-inset-bottom)); }
+  #app { padding:10px 18px calc(86px + env(safe-area-inset-bottom)); }
+  #app[data-view="timer"] { height:100dvh; max-height:100dvh; display:flex; flex-direction:column; overflow:hidden; padding:10px 18px calc(76px + env(safe-area-inset-bottom)); }
   #app[data-view="timer"] main { flex:1; min-height:0; display:flex; flex-direction:column; }
   #app[data-view="timer"] #timerView { flex:1; min-height:0; display:flex; flex-direction:column; }
   #app[data-view="timer"] .timer-layout { flex:1; min-height:0; display:flex; flex-direction:column; gap:0; }
   #app[data-view="timer"] .timer-stage { flex:1; min-height:0; width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr) auto; column-gap:12px; row-gap:4px; }
 
-  /* 1. 极简无框顶栏：纯画布呼吸感，无白底胶囊与厚重描边 */
-  .topbar { position:static; min-height:44px; flex-wrap:nowrap; gap:6px; padding:2px 0 4px; margin-bottom:2px; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; transition:opacity 160ms ease; }
+  /* 1. 极简无框顶栏：左 1 右 3 舒朗排版，保留充足呼吸感 */
+  .topbar { position:static; min-height:48px; flex-wrap:nowrap; gap:8px; padding:4px 0 6px; margin-bottom:10px; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; transition:opacity 160ms ease; }
   .brand { display:none; }
   .status { display:none; }
-  .mobile-group-btn { display:inline-flex; align-items:center; gap:8px; min-height:40px; flex:1 1 0; max-width:44vw; padding:0 6px 0 2px; border-radius:10px; background:transparent; border:0; color:var(--text); font-size:1.0625rem; font-weight:700; letter-spacing:-.02em; box-shadow:none; min-width:0; }
+  .mobile-group-btn { display:inline-flex; align-items:center; gap:7px; min-height:42px; flex:1 1 auto; max-width:none; padding:0 8px 0 2px; border-radius:10px; background:transparent; border:0; color:var(--text); font-size:1.0625rem; font-weight:700; letter-spacing:-.02em; box-shadow:none; min-width:0; }
   .mobile-group-btn:active { opacity:.6; }
   .mobile-group-btn .brand-symbol { width:22px; height:22px; flex:none; }
   .mobile-group-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .mobile-group-chevron { width:16px; height:16px; color:var(--muted); flex:none; opacity:.8; }
-  .topbar-right { margin:0 0 0 auto; gap:2px; flex-wrap:nowrap; align-items:center; flex:none; }
-  .topbar-right .switch { width:38px; min-width:38px; min-height:38px; padding:0; justify-content:center; border-radius:999px; color:var(--muted); background:transparent; }
+  .topbar-right { margin:0 0 0 auto; gap:4px; flex-wrap:nowrap; align-items:center; flex:none; }
+  .topbar-right .switch { width:40px; min-width:40px; min-height:40px; padding:0; justify-content:center; border-radius:999px; color:var(--muted); background:transparent; }
   .topbar-right .switch .switch-label,.topbar-right .switch .switch-track { display:none; }
   .topbar-right .switch .switch-icon { display:block; }
   .topbar-right .switch[aria-checked="true"] { color:var(--accent); background:var(--accent-soft); }
-  .theme-btn { width:38px; min-width:38px; min-height:38px; padding:0; border:0; border-radius:999px; background:transparent; color:var(--muted); box-shadow:none; }
-  .theme-btn:active,.mobile-icon-btn:active,.topbar-right .switch:active { transform:scale(.92); }
+  .theme-btn { display:none; }
+  .mobile-icon-btn:active,.topbar-right .switch:active,.more-icon-btn:active { transform:scale(.92); }
   .theme-icon { width:19px; height:19px; }
   .theme-label { display:none; }
-  .mobile-icon-btn { position:relative; display:inline-flex; align-items:center; justify-content:center; width:38px; min-width:38px; min-height:38px; padding:0; border:0; border-radius:999px; background:transparent; color:var(--muted); box-shadow:none; flex:none; }
+  .mobile-icon-btn { position:relative; display:inline-flex; align-items:center; justify-content:center; width:40px; min-width:40px; min-height:40px; padding:0; border:0; border-radius:999px; background:transparent; color:var(--muted); box-shadow:none; flex:none; }
   .mobile-icon-btn svg { width:19px; height:19px; }
-  .mobile-icon-btn[data-badge="true"]::after { content:""; position:absolute; top:7px; right:7px; width:7px; height:7px; border-radius:50%; background:var(--red-text); box-shadow:0 0 0 2px var(--bg); }
+  .mobile-icon-btn[data-badge="true"]::after { content:""; position:absolute; top:8px; right:8px; width:7px; height:7px; border-radius:50%; background:var(--red-text); box-shadow:0 0 0 2px var(--bg); }
 
   /* 2. CubeTime 同款底部悬浮毛玻璃药丸导航栏 */
   .view-nav { position:fixed; left:50%; right:auto; bottom:calc(12px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:12; width:auto; min-width:212px; border-radius:999px; gap:4px; margin:0; padding:4px; background:var(--mobile-nav-bg); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid var(--line-soft); box-shadow:0 8px 28px rgb(15 23 42 / .12), 0 1px 3px rgb(15 23 42 / .06); transition:opacity 160ms ease,transform 160ms ease; }
@@ -681,11 +720,11 @@ button:active:not(:disabled) { background:var(--control-active); }
   .nav-button[aria-pressed="true"] { background:var(--accent-fill); color:var(--on-accent); box-shadow:0 2px 8px rgb(15 23 42 / .16); }
 
   /* 3. 底部抽屉（训练分组 & 设置/备份/关于） */
-  .mobile-sheet-backdrop:not([hidden]) { display:block; position:fixed; inset:0; z-index:35; background:rgb(15 23 42 / .42); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+  .mobile-sheet-backdrop:not([hidden]) { display:block; position:fixed; inset:0; z-index:35; background:rgb(15 23 42 / .42); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); animation:backdrop-fade-in 190ms ease-out both; transition:opacity 180ms ease; }
   .training,.footer-dock { display:none; }
-  .training.is-sheet-open,.footer-dock.is-sheet-open { display:block; position:fixed; left:0; right:0; bottom:0; z-index:40; max-height:84dvh; overflow-y:auto; margin:0; padding:10px 18px calc(24px + env(safe-area-inset-bottom)); background:var(--panel); border:0; border-top:1px solid var(--line-soft); border-radius:24px 24px 0 0; box-shadow:0 -14px 40px rgb(15 23 42 / .24); animation:sheet-up 180ms cubic-bezier(.2,.8,.2,1) both; }
+  .training.is-sheet-open,.footer-dock.is-sheet-open { display:block; position:fixed; left:0; right:0; bottom:0; z-index:40; max-height:84dvh; overflow-y:auto; overscroll-behavior:contain; margin:0; padding:10px 18px calc(24px + env(safe-area-inset-bottom)); background:var(--panel); border:0; border-top:1px solid var(--line-soft); border-radius:24px 24px 0 0; box-shadow:0 -14px 40px rgb(15 23 42 / .24); animation:sheet-up 260ms cubic-bezier(.22,1,.36,1) both; will-change:transform; }
   .training.is-sheet-open::before,.footer-dock.is-sheet-open::before { content:""; display:block; width:36px; height:4px; margin:0 auto 12px; border-radius:999px; background:var(--line); }
-  .sheet-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  .sheet-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; touch-action:none; }
   .sheet-head h3 { margin:0; font-size:1.0625rem; font-weight:700; color:var(--text); }
   .sheet-head .small-btn { min-height:34px; padding:0 14px; border-radius:var(--radius-pill); background:var(--control); border:0; box-shadow:none; }
   .training.is-sheet-open .puzzle-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:14px; }
@@ -715,14 +754,14 @@ button:active:not(:disabled) { background:var(--control-active); }
 
   /* 5. 无卡片纯画布打乱区（通过 display:contents 让展开图落位右下角） */
   .scramble { display:contents; }
-  .scramble-main { grid-column:1/-1; grid-row:1; display:flex; flex-direction:column; align-items:center; padding:6px 2px 0; transition:opacity 160ms ease; }
-  .scramble-top { order:2; display:flex; align-items:center; justify-content:center; margin:4px 0 0; }
+  .scramble-main { grid-column:1/-1; grid-row:1; display:flex; flex-direction:column; align-items:center; padding:8px 6px 4px; transition:opacity 160ms ease; }
+  .scramble-top { order:2; display:flex; align-items:center; justify-content:center; margin:8px 0 0; }
   .scramble-top .label { display:none; }
-  .scramble-text { order:1; width:100%; font-size:1.125rem; font-weight:500; line-height:1.52; min-height:3.2rem; text-align:center; letter-spacing:.015em; word-spacing:.14em; color:var(--text); }
+  .scramble-text { order:1; width:100%; font-size:1.0625rem; font-weight:500; line-height:1.62; min-height:3.3rem; text-align:center; letter-spacing:.02em; word-spacing:.16em; color:var(--text); }
   .scramble-text.is-message { font-size:0.875rem; min-height:2.4rem; }
-  .scramble-hint { order:3; margin:2px 0 0; min-height:0; justify-content:center; font-size:0.75rem; }
+  .scramble-hint { order:3; margin:4px 0 0; min-height:0; justify-content:center; font-size:0.75rem; }
   .scramble-hint:not([data-important="true"]) { display:none; }
-  .scramble-actions { display:flex; align-items:center; justify-content:center; gap:6px; }
+  .scramble-actions { display:flex; align-items:center; justify-content:center; gap:10px; }
   .scramble-actions .small-btn { min-height:34px; min-width:34px; width:34px; padding:0; border:0; border-radius:999px; flex:none; box-shadow:none; background:transparent; color:var(--muted); opacity:.72; }
   .scramble-actions .small-btn:active { opacity:1; transform:scale(.9); }
   .scramble-actions #newScramble { background:transparent; border:0; color:var(--muted); }
@@ -1167,16 +1206,6 @@ html[data-cube-skin="contrast"] {
 .timer.is-pb-pop { animation:pb-pop 520ms cubic-bezier(.22,1,.36,1); }
 .pb-celebrate { position:absolute; left:50%; top:46px; transform:translateX(-50%); margin-top:0; pointer-events:none; z-index:2; display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:var(--radius-pill); background:linear-gradient(135deg,#f59e0b,#ea580c); color:#ffffff; font-size:0.78rem; font-weight:700; letter-spacing:.01em; box-shadow:0 6px 18px rgb(245 158 11 / .32); animation:pb-banner-in 260ms cubic-bezier(.22,1,.36,1) both; }
 
-/* 顶栏个人头像按钮 */
-.profile-trigger { display:inline-flex; align-items:center; gap:7px; min-height:38px; min-width:38px; padding:2px 10px 2px 3px; border-radius:999px; border:1px solid var(--line-soft); background:var(--panel-subtle); color:var(--text); font-size:0.78rem; font-weight:600; flex:none; }
-.profile-avatar { width:30px; height:30px; border-radius:999px; overflow:hidden; display:inline-flex; align-items:center; justify-content:center; background:var(--accent-soft); color:var(--accent); font-size:0.8rem; font-weight:700; flex:none; border:1.5px solid var(--line-soft); }
-.profile-avatar img { width:100%; height:100%; object-fit:cover; display:block; }
-.profile-name-short { max-width:72px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-
-/* 计时页赛事进行中状态条 */
-.contest-banner { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; margin-bottom:6px; border-radius:12px; background:var(--accent-soft); border:1px solid var(--accent-border); color:var(--accent); font-size:0.8rem; font-weight:600; }
-.contest-banner .small-btn { min-height:28px; min-width:0; padding:0 10px; border-radius:999px; font-size:0.72rem; background:var(--panel); border:1px solid var(--accent-border); color:var(--accent); box-shadow:none; }
-
 /* 独立「记录」页 */
 .records-shell { display:flex; flex-direction:column; gap:12px; }
 .records-summary-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
@@ -1199,68 +1228,17 @@ html[data-cube-skin="contrast"] {
 .record-tile-date { font-size:0.66rem; color:var(--muted); opacity:.82; }
 .records-empty { padding:40px 16px; text-align:center; color:var(--muted); border-radius:16px; background:var(--panel); border:1px dashed var(--line); font-size:0.875rem; }
 
-/* 独立「赛事」页（日赛 & 周赛） */
-.contest-shell { display:flex; flex-direction:column; gap:14px; }
-.contest-hero { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-radius:18px; background:var(--panel); border:1px solid var(--line-soft); }
-.contest-hero-left { display:flex; align-items:center; gap:12px; min-width:0; }
-.contest-hero-avatar { width:44px; height:44px; font-size:1rem; }
-.contest-hero-name { font-size:0.95rem; font-weight:700; color:var(--text); }
-.contest-hero-bio { font-size:0.75rem; color:var(--muted); margin-top:2px; }
-.contest-streak-pill { display:inline-flex; flex-direction:column; align-items:center; padding:6px 12px; border-radius:14px; background:var(--accent-soft); color:var(--accent); flex:none; }
-.contest-streak-pill strong { font:700 1.125rem/1.1 var(--digits); }
-.contest-streak-pill span { font-size:0.68rem; font-weight:600; }
-.contest-mode-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:4px; border-radius:14px; background:var(--control); }
-.contest-mode-btn { min-height:40px; border-radius:10px; font-size:0.875rem; font-weight:700; color:var(--muted); background:transparent; }
-.contest-mode-btn[aria-pressed="true"] { background:var(--panel); color:var(--text); box-shadow:0 1px 4px rgb(15 23 42 / .12); }
-.contest-card { padding:16px; border-radius:18px; background:var(--panel); border:1px solid var(--line-soft); display:flex; flex-direction:column; gap:12px; }
-.contest-card-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-.contest-card-head h3 { margin:0; font-size:1rem; font-weight:700; }
-.contest-period-tag { font:600 0.75rem/1.4 var(--mono); color:var(--accent); padding:2px 8px; border-radius:999px; background:var(--accent-soft); }
-.contest-slots { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
-.contest-slots.is-weekly { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.contest-slot { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:54px; padding:6px 4px; border-radius:12px; border:1px solid var(--line-soft); background:var(--panel-subtle); font-variant-numeric:tabular-nums; }
-.contest-slot.is-next { border-color:var(--accent); background:var(--accent-soft); }
-.contest-slot.is-done { background:var(--panel); border-color:var(--line); }
-.contest-slot-idx { font-size:0.65rem; color:var(--muted); }
-.contest-slot-val { font:700 0.875rem/1.2 var(--digits); color:var(--text); }
-.contest-slot.is-dnf .contest-slot-val { color:var(--red-text); }
-.contest-result-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-.contest-metric { padding:10px; border-radius:12px; background:var(--panel-subtle); border:1px solid var(--line-soft); text-align:center; }
-.contest-metric span { display:block; font-size:0.7rem; color:var(--muted); }
-.contest-metric strong { display:block; margin-top:2px; font:700 1.05rem/1.2 var(--digits); color:var(--text); }
-.contest-cta { width:100%; min-height:46px; border-radius:14px; background:var(--accent-fill); color:var(--on-accent); font-size:0.9375rem; font-weight:700; }
-.contest-history-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-.contest-history-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 14px; border-radius:14px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
-.contest-history-left { display:flex; flex-direction:column; gap:2px; }
-.contest-history-period { font-size:0.84rem; font-weight:700; color:var(--text); }
-.contest-history-sub { font-size:0.72rem; color:var(--muted); }
-.contest-history-score { font:700 1.05rem/1.2 var(--digits); color:var(--accent); font-variant-numeric:tabular-nums; }
-
-/* 个人账号左侧滑出抽屉与 7 行方格热力日历 */
-@keyframes drawer-left-in {
-  from { opacity:.4; transform:translateX(-28px); }
-  to { opacity:1; transform:translateX(0); }
-}
+/* 更多工具菜单与复盘 7 行方格热力日历 */
 .more-menu-wrap { position:relative; flex:none; }
 .more-icon-btn { display:inline-flex; align-items:center; justify-content:center; width:38px; min-width:38px; min-height:38px; padding:0; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); }
 .more-icon-btn svg { width:18px; height:18px; }
-.more-menu-popover { position:absolute; top:calc(100% + 8px); right:0; z-index:45; min-width:210px; padding:6px; border:1px solid var(--line); border-radius:14px; background:var(--panel); box-shadow:var(--shadow-lg); display:flex; flex-direction:column; gap:2px; }
+.more-menu-popover { position:absolute; top:calc(100% + 8px); right:0; z-index:45; min-width:210px; padding:6px; border:1px solid var(--line); border-radius:14px; background:var(--panel); box-shadow:var(--shadow-lg); display:flex; flex-direction:column; gap:2px; transform-origin:top right; }
+.more-menu-popover:not([hidden]) { animation:popover-in 180ms cubic-bezier(.22,1,.36,1) both; }
 .more-menu-item { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:40px; padding:0 10px; border-radius:10px; text-align:left; font-size:0.82rem; font-weight:600; color:var(--text); }
 .more-menu-item:hover:not(:disabled) { background:var(--control-hover); }
 .more-menu-badge { font-size:0.68rem; font-weight:600; color:var(--muted); padding:1px 6px; border-radius:999px; background:var(--control); }
 .more-menu-divider { height:1px; margin:4px 6px; background:var(--line-soft); }
 
-.profile-dialog[open] { width:min(400px,90vw); height:100dvh; max-height:100dvh; margin:0 auto 0 0; padding:18px 18px calc(20px + env(safe-area-inset-bottom)); border-radius:0 22px 22px 0; border-left:0; display:flex; flex-direction:column; gap:12px; animation:drawer-left-in 190ms cubic-bezier(.2,.8,.2,1) both; }
-.profile-drawer-head { display:flex; align-items:center; gap:12px; }
-.profile-avatar-square { width:56px; height:56px; border-radius:14px; font-size:1.55rem; border-width:2px; }
-.profile-head-meta { min-width:0; flex:1; }
-.profile-head-name { font-size:1.05rem; font-weight:700; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.profile-head-bio { font-size:0.75rem; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.profile-career-stats4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
-.profile-stat4-item { padding:8px 6px; border-radius:12px; background:var(--panel-subtle); border:1px solid var(--line-soft); text-align:center; min-width:0; }
-.profile-stat4-item strong { display:block; font:700 1.05rem/1.2 var(--digits); font-variant-numeric:tabular-nums; color:var(--text); }
-.profile-stat4-item span { display:block; margin-top:2px; font-size:0.68rem; font-weight:600; color:var(--text); }
-.profile-stat4-item small { display:block; font-size:0.58rem; letter-spacing:.04em; color:var(--muted); font-family:var(--mono); }
 .heatmap-card { padding:10px 12px; border-radius:14px; background:var(--panel-subtle); border:1px solid var(--line-soft); display:flex; flex-direction:column; gap:6px; }
 .heatmap-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:0.74rem; font-weight:600; color:var(--muted); }
 .heatmap-grid { display:grid; grid-template-rows:repeat(7,12px); grid-auto-flow:column; grid-auto-columns:12px; gap:3px; overflow-x:auto; padding:2px 0; }
@@ -1278,24 +1256,7 @@ html[data-cube-skin="contrast"] {
 .heatmap-legend i[data-level="2"] { background:rgb(16 185 129 / .52); }
 .heatmap-legend i[data-level="3"] { background:rgb(16 185 129 / .76); }
 .heatmap-legend i[data-level="4"] { background:var(--green-bright); }
-.profile-edit-details { border-radius:14px; background:var(--panel-subtle); border:1px solid var(--line-soft); padding:8px 12px; }
-.profile-edit-details summary { cursor:pointer; font-size:0.8rem; font-weight:600; color:var(--text); min-height:34px; display:flex; align-items:center; justify-content:space-between; list-style:none; }
-.profile-edit-details summary::-webkit-details-marker { display:none; }
-.profile-edit-details[open] summary { margin-bottom:8px; border-bottom:1px solid var(--line-soft); padding-bottom:6px; }
-.profile-drawer-footer { margin-top:auto; padding-top:8px; border-top:1px solid var(--line-soft); display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.profile-settings-btn { display:inline-flex; align-items:center; gap:6px; padding:0 12px; min-height:40px; border-radius:10px; background:var(--control); color:var(--text); font-size:0.82rem; font-weight:600; }
-.profile-settings-btn svg { width:16px; height:16px; }
-.profile-editor-head { display:flex; align-items:center; gap:12px; margin:6px 0 10px; }
-.profile-avatar-lg { width:56px; height:56px; font-size:1.5rem; border-width:2px; }
-.profile-avatar-actions { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
-.profile-presets { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:8px 0 12px; }
-.profile-preset-btn { min-height:40px; min-width:0; padding:0; border-radius:999px; border:2px solid transparent; display:inline-flex; align-items:center; justify-content:center; font-size:1.15rem; background:var(--panel); }
-.profile-preset-btn[aria-pressed="true"] { border-color:var(--accent); transform:scale(1.06); }
-.profile-fields { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
-.profile-fields label { display:flex; flex-direction:column; gap:4px; font-size:0.78rem; font-weight:600; color:var(--muted); }
-.profile-fields input { min-height:40px; padding:6px 10px; border-radius:10px; border:1px solid var(--control-border); background:var(--panel); color:var(--text); font-size:0.88rem; }
-.profile-career-sub { display:flex; align-items:center; justify-content:space-between; font-size:0.74rem; color:var(--muted); margin-bottom:8px; }
-.profile-save-btn { width:100%; min-height:42px; border-radius:12px; background:var(--accent-fill); color:var(--on-accent); font-size:0.88rem; font-weight:700; }
+.dialog-primary-btn { width:100%; min-height:42px; border-radius:12px; background:var(--accent-fill); color:var(--on-accent); font-size:0.88rem; font-weight:700; }
 .manual-dialog-fields { display:flex; flex-direction:column; gap:10px; margin:12px 0; }
 .manual-dialog-fields label { display:flex; flex-direction:column; gap:4px; font-size:0.8rem; font-weight:600; color:var(--muted); }
 .manual-dialog-fields input,.manual-dialog-fields textarea,.manual-dialog-fields select { width:100%; min-height:42px; padding:8px 12px; border:1px solid var(--control-border); border-radius:10px; background:var(--panel-subtle); color:var(--text); font:500 0.9rem var(--mono); }
@@ -1304,32 +1265,30 @@ html[data-cube-skin="contrast"] {
 @media (max-width:720px) {
   .topbar-right { display:contents; }
   .pb-celebrate { top:26px; font-size:0.72rem; }
-  .profile-trigger { order:1; padding:0; width:36px; min-width:36px; min-height:36px; border:0; background:transparent; justify-content:center; flex:none; }
-  .mobile-group-btn { order:2; margin-right:auto; }
-  #app[data-view="formulas"] .brand { order:2; margin-right:auto; }
-  .topbar-right .switch { order:3; }
-  .theme-btn { order:4; }
-  .mobile-icon-btn { order:5; }
-  .more-menu-wrap { order:6; }
-  .more-icon-btn { width:38px; min-width:38px; min-height:38px; border:0; border-radius:999px; background:transparent; color:var(--muted); }
-  .profile-name-short { display:none; }
-  .profile-avatar { width:30px; height:30px; }
-  .profile-career-stats4 { gap:4px; }
+  .mobile-group-btn { order:1; margin-right:auto; }
+  #app[data-view="formulas"] .brand { order:1; margin-right:auto; }
+  .topbar-right .switch { order:2; }
+  .mobile-icon-btn { order:3; }
+  .more-menu-wrap { order:4; }
+  .more-icon-btn { width:40px; min-width:40px; min-height:40px; border:0; border-radius:999px; background:transparent; color:var(--muted); }
   .view-nav { left:12px; right:12px; transform:none; max-width:440px; width:auto; min-width:0; margin:0 auto; padding:4px; border-radius:20px; gap:2px; }
+  .nav-indicator { border-radius:15px; box-shadow:0 2px 8px rgb(15 23 42 / .16); }
   .nav-button { flex:1; flex-direction:column; min-height:46px; min-width:0; gap:2px; padding:4px 2px; border-radius:15px; font-size:0.68rem; }
   .nav-button svg { width:18px; height:18px; }
+  .record-dialog { width:100%; max-width:100%; max-height:88dvh; margin:auto 0 0; padding:12px 18px calc(22px + env(safe-area-inset-bottom)); border:0; border-top:1px solid var(--line-soft); border-radius:24px 24px 0 0; box-shadow:0 -14px 40px rgb(15 23 42 / .24); }
+  .record-dialog::before { content:""; display:block; width:36px; height:4px; margin:0 auto 12px; border-radius:999px; background:var(--line); }
+  .record-dialog[open] { animation:dialog-sheet-in 240ms cubic-bezier(.22,1,.36,1) both; }
+  .record-heading { touch-action:none; }
   .records-summary-bar { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .records-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-  #app[data-focus="true"] .contest-banner { opacity:0; pointer-events:none; }
 }
 
 @media (max-width:360px) {
-  #app,#app[data-view="timer"] { padding-left:12px; padding-right:12px; }
-  .topbar { gap:2px; }
-  .profile-trigger,.topbar-right .switch,.theme-btn,.mobile-icon-btn,.more-icon-btn { width:32px; min-width:32px; min-height:32px; }
-  .profile-avatar { width:26px; height:26px; }
-  .mobile-group-btn { gap:4px; max-width:none; padding:0 4px 0 2px; font-size:0.92rem; }
-  .mobile-group-btn .brand-symbol { width:18px; height:18px; }
+  #app,#app[data-view="timer"] { padding-left:14px; padding-right:14px; }
+  .topbar { gap:4px; }
+  .topbar-right .switch,.mobile-icon-btn,.more-icon-btn { width:36px; min-width:36px; min-height:36px; }
+  .mobile-group-btn { gap:5px; max-width:none; padding:0 4px 0 2px; font-size:0.95rem; }
+  .mobile-group-btn .brand-symbol { width:19px; height:19px; }
   .scramble-text { font-size:0.9375rem; }
   .net-wrap { width:116px; }
   .core-stat dt { width:40px; font-size:0.68rem; }
@@ -1347,13 +1306,13 @@ html[data-cube-skin="contrast"] {
     <h1 class="brand"><svg class="brand-symbol" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linejoin="round" aria-hidden="true"><path class="cube-top" stroke="none" d="M16 2.4 28 9.2 16 16 4 9.2Z"/><path class="cube-left" stroke="none" d="M4 9.2 16 16v13.6L4 22.8Z"/><path class="cube-right" stroke="none" d="M16 16 28 9.2v13.6L16 29.6Z"/><path class="cube-grid" stroke-width=".65" stroke-linecap="round" d="M12 4.67 24 11.47M8 6.93 20 13.73M20 4.67 8 11.47M24 6.93 12 13.73M8 11.47v13.6M12 13.73v13.6M4 13.73 16 20.53M4 18.27 16 25.07M20 13.73v13.6M24 11.47v13.6M16 20.53 28 13.73M16 25.07 28 18.27"/><path d="M16 2.4 28 9.2v13.6L16 29.6 4 22.8V9.2ZM16 16 4 9.2M16 16l12-6.8M16 16v13.6"/><path class="cube-star-bg" stroke="none" d="M16 11.2Q16.3 15 20.6 16 16.3 17 16 20.8 15.7 17 11.4 16 15.7 15 16 11.2Z"/><path class="cube-star" stroke="none" d="M16 12.2Q16.25 15.25 19.6 16 16.25 16.75 16 19.8 15.75 16.75 12.4 16 15.75 15.25 16 12.2Z"/></svg><span class="brand-wordmark">Star<span>Cube</span></span><span class="brand-sub">三阶魔方计时</span></h1>
     <button id="mobileGroupBtn" class="mobile-group-btn" type="button" aria-label="切换项目或管理训练分组"><svg class="brand-symbol" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linejoin="round" aria-hidden="true"><path class="cube-top" stroke="none" d="M16 2.4 28 9.2 16 16 4 9.2Z"/><path class="cube-left" stroke="none" d="M4 9.2 16 16v13.6L4 22.8Z"/><path class="cube-right" stroke="none" d="M16 16 28 9.2v13.6L16 29.6Z"/><path class="cube-grid" stroke-width=".65" stroke-linecap="round" d="M12 4.67 24 11.47M8 6.93 20 13.73M20 4.67 8 11.47M24 6.93 12 13.73M8 11.47v13.6M12 13.73v13.6M4 13.73 16 20.53M4 18.27 16 25.07M20 13.73v13.6M24 11.47v13.6M16 20.53 28 13.73M16 25.07 28 18.27"/><path d="M16 2.4 28 9.2v13.6L16 29.6 4 22.8V9.2ZM16 16 4 9.2M16 16l12-6.8M16 16v13.6"/><path class="cube-star-bg" stroke="none" d="M16 11.2Q16.3 15 20.6 16 16.3 17 16 20.8 15.7 17 11.4 16 15.7 15 16 11.2Z"/><path class="cube-star" stroke="none" d="M16 12.2Q16.25 15.25 19.6 16 16.25 16.75 16 19.8 15.75 16.75 12.4 16 15.75 15.25 16 12.2Z"/></svg><span id="mobileGroupName" class="mobile-group-name">默认训练</span><span id="mobilePuzzleBadge" class="mobile-puzzle-badge">3×3</span><svg class="mobile-group-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <nav class="view-nav" aria-label="主视图">
+      <span id="navIndicator" class="nav-indicator" aria-hidden="true"></span>
       <button id="navTimer" class="nav-button" type="button" aria-pressed="true" aria-controls="timerView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M9 2h6M12 2v4M12 10v5l3 2"/></svg>计时</button>
       <button id="navRecords" class="nav-button" type="button" aria-pressed="false" aria-controls="recordsView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>记录</button>
-      <button id="navContest" class="nav-button" type="button" aria-pressed="false" aria-controls="contestView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>赛事</button>
       <button id="navReview" class="nav-button" type="button" aria-pressed="false" aria-controls="reviewView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v17h17M7 15l4-5 4 2 6-7"/></svg>复盘</button>
       <button id="navFormulas" class="nav-button" type="button" aria-pressed="false" aria-controls="formulasView" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9"/></svg>公式</button>
     </nav>
-    <div class="topbar-right"><button id="inspectionToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="15 秒观察" title="15 秒观察"><svg class="switch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M19 5l1.5 1.5"/></svg><span class="switch-label">观察</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button><button id="themeToggle" class="theme-btn" type="button" data-theme="light" aria-label="切换主题，当前：纯净纸白，点击切换为复古暖纸" title="当前主题：纯净纸白（点击切换为复古暖纸）"><svg class="theme-icon theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><svg class="theme-icon theme-icon-warm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"/><path d="M9.5 7h5.5M9.5 11h4"/></svg><svg class="theme-icon theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.7 6.7 0 0 0 11 11Z"/></svg><span id="themeLabel" class="theme-label">纸白</span></button><button id="profileTrigger" class="profile-trigger" type="button" aria-label="个人账号资料"><span id="topbarAvatar" class="profile-avatar" aria-hidden="true">🧊</span><span id="topbarProfileName" class="profile-name-short">魔方手</span></button><button id="mobileSettingsBtn" class="mobile-icon-btn" type="button" aria-label="练习设置与数据备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button><div class="more-menu-wrap"><button id="timerMoreBtn" class="more-icon-btn" type="button" aria-label="更多计时工具" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div id="timerMoreMenu" class="more-menu-popover" role="menu" aria-label="更多操作" hidden><button id="menuPrevScramble" class="more-menu-item" type="button" role="menuitem"><span>上一个打乱</span><span class="more-menu-badge">|◀</span></button><button id="menuNextScramble" class="more-menu-item" type="button" role="menuitem"><span>下一个打乱</span><span class="more-menu-badge">▶|</span></button><button id="menuManualScramble" class="more-menu-item" type="button" role="menuitem"><span>手动输入打乱</span></button><button id="menuAddRecord" class="more-menu-item" type="button" role="menuitem"><span>添加记录</span><span class="more-menu-badge">＋</span></button><div class="more-menu-divider" role="separator"></div><button id="menuBluetoothInfo" class="more-menu-item" type="button" role="menuitem"><span>蓝牙计时器</span><span class="more-menu-badge">敬请期待</span></button><button id="menuOpenSettings" class="more-menu-item" type="button" role="menuitem"><span>设置</span><span class="more-menu-badge">⚙</span></button></div></div><span id="status" class="status" role="status">初始化中…</span></div>
+    <div class="topbar-right"><button id="inspectionToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="15 秒观察" title="15 秒观察"><svg class="switch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M19 5l1.5 1.5"/></svg><span class="switch-label">观察</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button><button id="themeToggle" class="theme-btn" type="button" data-theme="light" aria-label="切换主题，当前：纯净纸白，点击切换为复古暖纸" title="当前主题：纯净纸白（点击切换为复古暖纸）"><svg class="theme-icon theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><svg class="theme-icon theme-icon-warm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"/><path d="M9.5 7h5.5M9.5 11h4"/></svg><svg class="theme-icon theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.7 6.7 0 0 0 11 11Z"/></svg><span id="themeLabel" class="theme-label">纸白</span></button><button id="mobileSettingsBtn" class="mobile-icon-btn" type="button" aria-label="练习设置与数据备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button><div class="more-menu-wrap"><button id="timerMoreBtn" class="more-icon-btn" type="button" aria-label="更多计时工具" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div id="timerMoreMenu" class="more-menu-popover" role="menu" aria-label="更多操作" hidden><button id="menuPrevScramble" class="more-menu-item" type="button" role="menuitem"><span>上一个打乱</span><span class="more-menu-badge">|◀</span></button><button id="menuNextScramble" class="more-menu-item" type="button" role="menuitem"><span>下一个打乱</span><span class="more-menu-badge">▶|</span></button><button id="menuManualScramble" class="more-menu-item" type="button" role="menuitem"><span>手动输入打乱</span></button><button id="menuAddRecord" class="more-menu-item" type="button" role="menuitem"><span>添加记录</span><span class="more-menu-badge">＋</span></button><div class="more-menu-divider" role="separator"></div><button id="menuBluetoothInfo" class="more-menu-item" type="button" role="menuitem"><span>蓝牙计时器</span><span class="more-menu-badge">敬请期待</span></button><button id="menuOpenSettings" class="more-menu-item" type="button" role="menuitem"><span>设置</span><span class="more-menu-badge">⚙</span></button></div></div><span id="status" class="status" role="status">初始化中…</span></div>
   </header>
   <div id="storageBanner" class="banner" hidden>成绩不会被保存：浏览器存储不可用</div>
   <main>
@@ -1387,7 +1346,6 @@ html[data-cube-skin="contrast"] {
 
     <aside id="undoNotice" class="undo-notice" aria-label="删除与撤销" hidden><p id="undoMessage" role="status"></p><button id="undoDelete" class="small-btn" type="button">撤销</button><button id="undoDismiss" class="undo-dismiss" type="button" aria-label="关闭提示">×</button></aside>
     <section id="timerView" aria-label="计时">
-      <div id="contestBanner" class="contest-banner" hidden><span id="contestBannerText">日赛 · 第 1 / 5 把</span><button id="contestBannerExit" class="small-btn" type="button">退出赛事</button></div>
       <div class="timer-layout"><div class="timer-stage">
     <section class="scramble" aria-label="打乱">
       <div class="scramble-main">
@@ -1464,47 +1422,6 @@ html[data-cube-skin="contrast"] {
         <ol id="recordsGrid" class="records-grid"></ol>
         <div id="recordsEmpty" class="records-empty">当前筛选下还没有复原记录，去计时页拧几把吧！</div>
         <button id="recordsMoreBtn" class="history-more" type="button" hidden>加载更多记录</button>
-      </div>
-    </section>
-
-    <section id="contestView" aria-label="个人日赛与周赛" tabindex="-1" hidden>
-      <div class="view-heading"><h2>个人赛事</h2><p>每日 5 把 / 每周 12 把固定赛题，自己和自己较量</p></div>
-      <div class="contest-shell">
-        <div class="contest-hero">
-          <div class="contest-hero-left">
-            <span id="contestAvatar" class="profile-avatar contest-hero-avatar" aria-hidden="true">🧊</span>
-            <div>
-              <div id="contestPlayerName" class="contest-hero-name">魔方手</div>
-              <div id="contestPlayerBio" class="contest-hero-bio">点击右上角头像可自定义昵称与头像</div>
-            </div>
-          </div>
-          <div class="contest-streak-pill"><strong id="contestStreakNum">0</strong><span>天连打 🔥</span></div>
-        </div>
-        <div id="contestModeBar" class="contest-mode-bar" role="group" aria-label="赛事类型">
-          <button class="contest-mode-btn" type="button" data-contest-type="daily" aria-pressed="true">日赛 · 5 把 Ao5</button>
-          <button class="contest-mode-btn" type="button" data-contest-type="weekly" aria-pressed="false">周赛 · 12 把 Ao12</button>
-        </div>
-        <div class="contest-card">
-          <div class="contest-card-head">
-            <h3 id="contestCardTitle">今日 3×3 日赛</h3>
-            <span id="contestPeriodTag" class="contest-period-tag">2026-11-21</span>
-          </div>
-          <div id="contestSlots" class="contest-slots"></div>
-          <div class="contest-result-row">
-            <div class="contest-metric"><span id="contestAvgLabel">本场 Ao5</span><strong id="contestCurrAvg">—</strong></div>
-            <div class="contest-metric"><span>本场最佳</span><strong id="contestCurrBest">—</strong></div>
-            <div class="contest-metric"><span>历史最佳</span><strong id="contestBestEver">—</strong></div>
-          </div>
-          <button id="contestStartBtn" class="contest-cta" type="button">开始今日第 1 把</button>
-        </div>
-        <div class="contest-card">
-          <div class="contest-card-head">
-            <h3>历史赛绩记录</h3>
-            <span id="contestHistoryCount" class="label">0 场</span>
-          </div>
-          <ol id="contestHistoryList" class="contest-history-list"></ol>
-          <div id="contestHistoryEmpty" class="records-empty">还没有完成过本项目的该项赛事，马上开打第一场吧！</div>
-        </div>
       </div>
     </section>
 
@@ -1863,59 +1780,6 @@ html[data-cube-skin="contrast"] {
 <div id="mobileSheetBackdrop" class="mobile-sheet-backdrop" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
-<dialog id="profileDialog" class="record-dialog profile-dialog" aria-labelledby="profileDialogTitle">
-  <div class="record-heading"><h2 id="profileDialogTitle">我的魔方档案</h2><button id="profileClose" class="small-btn" type="button" autofocus>关闭</button></div>
-  <div class="profile-drawer-head">
-    <span id="profilePreviewAvatar" class="profile-avatar profile-avatar-square" aria-hidden="true">🧊</span>
-    <div class="profile-head-meta">
-      <div id="profileHeadName" class="profile-head-name">魔方手</div>
-      <div id="profileHeadBio" class="profile-head-bio">点击下方可自定义昵称与目标</div>
-    </div>
-  </div>
-  <div class="profile-career-stats4">
-    <div class="profile-stat4-item"><strong id="profileTotalSolves">0</strong><span>复原次数</span><small>SOLVES</small></div>
-    <div class="profile-stat4-item"><strong id="profileTotalHours">0.0h</strong><span>使用时长</span><small>HOURS</small></div>
-    <div class="profile-stat4-item"><strong id="profileTotalDays">0</strong><span>使用天数</span><small>DAYS</small></div>
-    <div class="profile-stat4-item"><strong id="profileStreakDays">0</strong><span>连续练习</span><small>STREAK</small></div>
-  </div>
-  <div class="heatmap-card">
-    <div class="heatmap-head"><span>7 行练习日历 · 近 16 周</span><div class="heatmap-legend" aria-hidden="true">少 <i></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> 多</div></div>
-    <div id="profileHeatmap" class="heatmap-grid" role="group" aria-label="7 行练习方格日历"></div>
-    <div class="heatmap-foot"><span id="profileHeatmapInfo">点击任意方格查看每日复原数</span></div>
-  </div>
-  <details id="profileEditDetails" class="profile-edit-details" open>
-    <summary><span>编辑昵称、头像与目标</span><span class="label">▾</span></summary>
-    <div class="profile-editor-head">
-      <div class="profile-avatar-actions">
-        <button id="profileUploadBtn" class="small-btn" type="button">从相册选择头像</button>
-        <input id="profileAvatarFile" type="file" accept="image/*" hidden>
-        <span class="setting-desc">离线保存于本机，也可随 JSON 备份迁移</span>
-      </div>
-    </div>
-    <div class="label">快捷预设头像</div>
-    <div id="profilePresets" class="profile-presets" role="group" aria-label="选择预设头像">
-      <button class="profile-preset-btn" type="button" data-avatar="🧊" aria-pressed="true">🧊</button>
-      <button class="profile-preset-btn" type="button" data-avatar="⚡" aria-pressed="false">⚡</button>
-      <button class="profile-preset-btn" type="button" data-avatar="🚀" aria-pressed="false">🚀</button>
-      <button class="profile-preset-btn" type="button" data-avatar="🌟" aria-pressed="false">🌟</button>
-      <button class="profile-preset-btn" type="button" data-avatar="🦊" aria-pressed="false">🦊</button>
-      <button class="profile-preset-btn" type="button" data-avatar="🏆" aria-pressed="false">🏆</button>
-    </div>
-    <form id="profileForm">
-      <div class="profile-fields">
-        <label>昵称（1–20 字）<input id="profileNameInput" type="text" maxlength="20" placeholder="例如：星际魔方手" autocomplete="off"></label>
-        <label>个人目标 / 签名（可选）<input id="profileBioInput" type="text" maxlength="40" placeholder="例如：今年冲进 Sub-10！" autocomplete="off"></label>
-      </div>
-      <div class="profile-career-sub"><span>最快单次 <strong id="profileBestSingle">—</strong></span><span>赛事完赛 <strong id="profileTotalContests">0</strong> 场</span></div>
-      <button id="profileSaveBtn" class="profile-save-btn" type="submit">保存个人资料</button>
-    </form>
-  </details>
-  <div class="profile-drawer-footer">
-    <button id="profileOpenSettingsBtn" class="profile-settings-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>设置</button>
-    <span class="setting-desc">本地离线存档</span>
-  </div>
-</dialog>
-
 <dialog id="netPreviewDialog" class="record-dialog net-preview-dialog" aria-labelledby="netPreviewTitle">
   <div class="record-heading"><h2 id="netPreviewTitle">魔方打乱展开图</h2><button id="netPreviewClose" class="small-btn" type="button" autofocus>关闭</button></div>
   <div id="netPreviewToolbar" class="net-preview-toolbar" hidden>
@@ -2011,7 +1875,7 @@ html[data-cube-skin="contrast"] {
       </label>
       <p id="manualScrambleError" class="manual-dialog-error" role="alert"></p>
     </div>
-    <button id="manualScrambleApply" class="profile-save-btn" type="submit">载入打乱</button>
+    <button id="manualScrambleApply" class="dialog-primary-btn" type="submit">载入打乱</button>
   </form>
 </dialog>
 
@@ -2031,7 +1895,7 @@ html[data-cube-skin="contrast"] {
       </label>
       <p id="manualRecordError" class="manual-dialog-error" role="alert"></p>
     </div>
-    <button id="manualRecordSave" class="profile-save-btn" type="submit">保存到当前训练</button>
+    <button id="manualRecordSave" class="dialog-primary-btn" type="submit">保存到当前训练</button>
   </form>
 </dialog>
 
@@ -6860,308 +6724,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
-(function (root) {
-  'use strict';
-
-  var STORAGE_KEY = 'starcube.challenges.v1';
-
-  function hashSeed(text) {
-    var h = 2166136261 >>> 0;
-    for (var i = 0; i < text.length; i++) {
-      h ^= text.charCodeAt(i);
-      h = Math.imul(h, 16777619) >>> 0;
-    }
-    return h >>> 0;
-  }
-
-  function mulberry32(seed) {
-    var a = seed >>> 0;
-    return function () {
-      a = (a + 0x6D2B79F5) >>> 0;
-      var t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function pad2(n) { return String(n).padStart(2, '0'); }
-
-  function localDayKey(nowMs) {
-    var d = new Date(nowMs === undefined ? Date.now() : nowMs);
-    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
-  }
-
-  function isoWeekKey(nowMs) {
-    var d = new Date(nowMs === undefined ? Date.now() : nowMs);
-    var temp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    var dayNum = temp.getUTCDay() || 7;
-    temp.setUTCDate(temp.getUTCDate() + 4 - dayNum);
-    var yearStart = new Date(Date.UTC(temp.getUTCFullYear(), 0, 1));
-    var weekNo = Math.ceil((((temp - yearStart) / 86400000) + 1) / 7);
-    return temp.getUTCFullYear() + '-W' + pad2(weekNo);
-  }
-
-  function periodKey(type, nowMs) {
-    return type === 'weekly' ? isoWeekKey(nowMs) : localDayKey(nowMs);
-  }
-
-  function totalSolvesFor(type) {
-    return type === 'weekly' ? 12 : 5;
-  }
-
-  function challengeId(type, puzzleId, period) {
-    return type + ':' + puzzleId + ':' + period;
-  }
-
-  function generateScrambles(type, puzzleId, period, puzzlesApi) {
-    var api = puzzlesApi || root.StarCubePuzzles;
-    var count = totalSolvesFor(type);
-    var list = [];
-    for (var i = 0; i < count; i++) {
-      var rng = mulberry32(hashSeed('StarCube:' + type + ':' + puzzleId + ':' + period + ':solve-' + (i + 1)));
-      var generated = api ? api.generateScramble(puzzleId, rng) : null;
-      list.push(generated || { algorithm: "R U R' U'", facelets: '', puzzle: puzzleId });
-    }
-    return list;
-  }
-
-  function computeChallengeResult(solves, type, statsApi) {
-    var Stats = statsApi || root.StarCubeStats;
-    var count = totalSolvesFor(type);
-    var records = (solves || []).map(function (s, idx) {
-      return { id: idx + 1, ms: s.ms, penalty: s.penalty || 'ok', scramble: s.scramble || '', at: s.at || '' };
-    });
-    var best = Stats ? Stats.personalBest(records) : null;
-    var average = (records.length >= count && Stats) ? Stats.aoN(records, count) : null;
-    return {
-      completed: records.length >= count,
-      count: records.length,
-      total: count,
-      average: average,
-      best: best ? best.value : null
-    };
-  }
-
-  function computeDailyStreak(entries, nowMs) {
-    var days = Object.create(null);
-    Object.keys(entries || {}).forEach(function (id) {
-      var item = entries[id];
-      if (!item || item.type !== 'daily' || !item.completedAt || !item.period) return;
-      days[item.period] = true;
-    });
-    var today = new Date(nowMs === undefined ? Date.now() : nowMs);
-    today.setHours(12, 0, 0, 0);
-    var cursor = new Date(today.getTime());
-    if (!days[localDayKey(cursor.getTime())]) {
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    var streak = 0;
-    while (days[localDayKey(cursor.getTime())]) {
-      streak++;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    return streak;
-  }
-
-  function create(options) {
-    options = options || {};
-    var storage = options.storage !== undefined ? options.storage : (typeof localStorage !== 'undefined' ? localStorage : null);
-    var statsApi = options.stats || root.StarCubeStats;
-    var puzzlesApi = options.puzzles || root.StarCubePuzzles;
-    var entries = Object.create(null);
-
-    function load() {
-      entries = Object.create(null);
-      if (!storage) return entries;
-      try {
-        var raw = storage.getItem(STORAGE_KEY);
-        var parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && typeof parsed === 'object' && parsed.entries && typeof parsed.entries === 'object') {
-          Object.keys(parsed.entries).forEach(function (key) {
-            var e = parsed.entries[key];
-            if (!e || (e.type !== 'daily' && e.type !== 'weekly') || typeof e.puzzle !== 'string' || typeof e.period !== 'string' || !Array.isArray(e.solves)) return;
-            entries[key] = e;
-          });
-        }
-      } catch (err) {}
-      return entries;
-    }
-
-    function save() {
-      if (!storage) return false;
-      try {
-        storage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, entries: entries }));
-        return true;
-      } catch (err) {
-        return false;
-      }
-    }
-
-    function getOrInit(type, puzzleId, nowMs) {
-      var period = periodKey(type, nowMs);
-      var id = challengeId(type, puzzleId, period);
-      var entry = entries[id];
-      if (!entry) {
-        entry = {
-          id: id,
-          type: type,
-          puzzle: puzzleId,
-          period: period,
-          solves: [],
-          average: null,
-          best: null,
-          completedAt: null
-        };
-      }
-      var scrambles = generateScrambles(type, puzzleId, period, puzzlesApi);
-      var summary = computeChallengeResult(entry.solves, type, statsApi);
-      return {
-        entry: entry,
-        scrambles: scrambles,
-        summary: summary
-      };
-    }
-
-    function recordSolve(type, puzzleId, period, solveIndex, record) {
-      var id = challengeId(type, puzzleId, period);
-      var total = totalSolvesFor(type);
-      var entry = entries[id] || {
-        id: id,
-        type: type,
-        puzzle: puzzleId,
-        period: period,
-        solves: [],
-        average: null,
-        best: null,
-        completedAt: null
-      };
-      if (entry.solves.length >= total || solveIndex !== entry.solves.length) {
-        return { entry: entry, summary: computeChallengeResult(entry.solves, type, statsApi), justCompleted: false, isNewBest: false };
-      }
-      var prevBestAvg = bestAverage(type, puzzleId);
-      entry.solves.push({
-        ms: record.ms,
-        penalty: record.penalty || 'ok',
-        scramble: record.scramble || '',
-        at: record.at || new Date().toISOString(),
-        uid: record.uid || ''
-      });
-      var summary = computeChallengeResult(entry.solves, type, statsApi);
-      entry.average = summary.average;
-      entry.best = summary.best;
-      var justCompleted = false;
-      var isNewBest = false;
-      if (summary.completed && !entry.completedAt) {
-        entry.completedAt = new Date().toISOString();
-        justCompleted = true;
-        if (typeof summary.average === 'number' && (prevBestAvg === null || summary.average < prevBestAvg)) {
-          isNewBest = true;
-        }
-      }
-      entries[id] = entry;
-      save();
-      return { entry: entry, summary: summary, justCompleted: justCompleted, isNewBest: isNewBest };
-    }
-
-    function updateSolvePenalty(uid, penalty) {
-      if (!uid) return false;
-      var changed = false;
-      Object.keys(entries).forEach(function (id) {
-        var entry = entries[id];
-        if (!entry || !Array.isArray(entry.solves)) return;
-        var hit = false;
-        entry.solves.forEach(function (s) {
-          if (s.uid === uid) {
-            s.penalty = penalty;
-            hit = true;
-          }
-        });
-        if (hit) {
-          var summary = computeChallengeResult(entry.solves, entry.type, statsApi);
-          entry.average = summary.average;
-          entry.best = summary.best;
-          changed = true;
-        }
-      });
-      if (changed) save();
-      return changed;
-    }
-
-    function history(type, puzzleId) {
-      return Object.keys(entries)
-        .map(function (id) { return entries[id]; })
-        .filter(function (e) {
-          return e && e.type === type && e.puzzle === puzzleId && e.solves && e.solves.length > 0;
-        })
-        .sort(function (a, b) { return a.period < b.period ? 1 : a.period > b.period ? -1 : 0; });
-    }
-
-    function bestAverage(type, puzzleId) {
-      var best = null;
-      history(type, puzzleId).forEach(function (e) {
-        if (e.completedAt && typeof e.average === 'number' && (best === null || e.average < best)) {
-          best = e.average;
-        }
-      });
-      return best;
-    }
-
-    function totalCompleted() {
-      var count = 0;
-      Object.keys(entries).forEach(function (id) {
-        if (entries[id] && entries[id].completedAt) count++;
-      });
-      return count;
-    }
-
-    function exportAll() {
-      return JSON.parse(JSON.stringify(entries));
-    }
-
-    function importAll(incoming) {
-      if (!incoming || typeof incoming !== 'object') return 0;
-      var merged = 0;
-      Object.keys(incoming).forEach(function (id) {
-        var item = incoming[id];
-        if (!item || (item.type !== 'daily' && item.type !== 'weekly') || typeof item.puzzle !== 'string' || typeof item.period !== 'string' || !Array.isArray(item.solves)) return;
-        var current = entries[id];
-        if (!current || item.solves.length > current.solves.length) {
-          entries[id] = JSON.parse(JSON.stringify(item));
-          merged++;
-        }
-      });
-      if (merged) save();
-      return merged;
-    }
-
-    load();
-    return {
-      load: load,
-      getOrInit: getOrInit,
-      recordSolve: recordSolve,
-      updateSolvePenalty: updateSolvePenalty,
-      history: history,
-      bestAverage: bestAverage,
-      dailyStreak: function (nowMs) { return computeDailyStreak(entries, nowMs); },
-      totalCompleted: totalCompleted,
-      exportAll: exportAll,
-      importAll: importAll
-    };
-  }
-
-  var api = {
-    create: create,
-    localDayKey: localDayKey,
-    isoWeekKey: isoWeekKey,
-    periodKey: periodKey,
-    generateScrambles: generateScrambles,
-    STORAGE_KEY: STORAGE_KEY
-  };
-
-  root.StarCubeChallenge = api;
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-})(typeof window !== 'undefined' ? window : globalThis);
-
 /*
  * CubingApp 3×3 algorithm catalog
  * https://github.com/spencerchubb/cubingapp/tree/613a49885dc618023368e5f0c2a25024b8c7e9a5/tanstack/src/routes/algorithms/algs
@@ -9678,7 +9240,16 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }
 
     function showPage(page, focus) {
-      pages.forEach(panel => { panel.hidden = panel !== page; });
+      const prevIdx = pages.findIndex(panel => !panel.hidden);
+      const nextIdx = pages.indexOf(page);
+      pages.forEach(panel => {
+        panel.hidden = panel !== page;
+        if (panel.classList) panel.classList.remove('formula-page-push', 'formula-page-pop');
+      });
+      if (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx && page.classList) {
+        void page.offsetWidth;
+        page.classList.add(nextIdx > prevIdx ? 'formula-page-push' : 'formula-page-pop');
+      }
       root.scrollTo(0, 0);
       if (focus && typeof focus.focus === 'function') focus.focus();
     }
@@ -10246,7 +9817,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   var INIT_TIMEOUT = 30000;
   var RECORDS_KEY = 'starcube.records.v1';
   var SETTINGS_KEY = 'starcube.settings.v1';
-  var PROFILE_KEY = 'starcube.profile.v1';
   var SELECTION_KEY = 'starcube.currentGroup.v1';
   var THEMES = ['light', 'warm', 'dark'];
   var THEME_META = {
@@ -10297,21 +9867,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   function $(id) { return document.getElementById(id); }
 
   var el = {
-    app: $('app'), navTimer: $('navTimer'), navRecords: $('navRecords'), navContest: $('navContest'), navReview: $('navReview'),
+    app: $('app'), navIndicator: $('navIndicator'), navTimer: $('navTimer'), navRecords: $('navRecords'), navReview: $('navReview'),
     navFormulas: $('navFormulas'), formulasView: $('formulasView'),
-    timerView: $('timerView'), recordsView: $('recordsView'), contestView: $('contestView'), reviewView: $('reviewView'), recentReview: $('recentReview'),
+    timerView: $('timerView'), recordsView: $('recordsView'), reviewView: $('reviewView'), recentReview: $('recentReview'),
     confettiCanvas: $('confettiCanvas'), pbCelebrateBanner: $('pbCelebrateBanner'),
-    contestBanner: $('contestBanner'), contestBannerText: $('contestBannerText'), contestBannerExit: $('contestBannerExit'),
-    profileTrigger: $('profileTrigger'), topbarAvatar: $('topbarAvatar'), topbarProfileName: $('topbarProfileName'),
-    profileDialog: $('profileDialog'), profileClose: $('profileClose'), profilePreviewAvatar: $('profilePreviewAvatar'),
-    profileUploadBtn: $('profileUploadBtn'), profileAvatarFile: $('profileAvatarFile'), profilePresets: $('profilePresets'),
-    profileForm: $('profileForm'), profileNameInput: $('profileNameInput'), profileBioInput: $('profileBioInput'),
-    profileTotalSolves: $('profileTotalSolves'), profileBestSingle: $('profileBestSingle'),
-    profileTotalContests: $('profileTotalContests'), profileStreakDays: $('profileStreakDays'),
-    profileTotalHours: $('profileTotalHours'), profileTotalDays: $('profileTotalDays'),
-    profileHeadName: $('profileHeadName'), profileHeadBio: $('profileHeadBio'),
-    profileHeatmap: $('profileHeatmap'), profileHeatmapInfo: $('profileHeatmapInfo'),
-    profileOpenSettingsBtn: $('profileOpenSettingsBtn'),
     timerMoreBtn: $('timerMoreBtn'), timerMoreMenu: $('timerMoreMenu'),
     menuPrevScramble: $('menuPrevScramble'), menuNextScramble: $('menuNextScramble'),
     menuManualScramble: $('menuManualScramble'), menuAddRecord: $('menuAddRecord'),
@@ -10325,12 +9884,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     recordsHeading: $('recordsHeading'), recSumCount: $('recSumCount'), recSumPb: $('recSumPb'), recSumMean: $('recSumMean'), recSumAo100: $('recSumAo100'),
     recordsFilters: $('recordsFilters'), recordsSortBtn: $('recordsSortBtn'), recordsCsvBtn: $('recordsCsvBtn'),
     recordsGrid: $('recordsGrid'), recordsEmpty: $('recordsEmpty'), recordsMoreBtn: $('recordsMoreBtn'),
-    contestAvatar: $('contestAvatar'), contestPlayerName: $('contestPlayerName'), contestPlayerBio: $('contestPlayerBio'),
-    contestStreakNum: $('contestStreakNum'), contestModeBar: $('contestModeBar'), contestCardTitle: $('contestCardTitle'),
-    contestPeriodTag: $('contestPeriodTag'), contestSlots: $('contestSlots'), contestAvgLabel: $('contestAvgLabel'),
-    contestCurrAvg: $('contestCurrAvg'), contestCurrBest: $('contestCurrBest'), contestBestEver: $('contestBestEver'),
-    contestStartBtn: $('contestStartBtn'), contestHistoryCount: $('contestHistoryCount'),
-    contestHistoryList: $('contestHistoryList'), contestHistoryEmpty: $('contestHistoryEmpty'),
     timerGroupName: $('timerGroupName'), coreAo5: $('coreAo5'), coreAo12: $('coreAo12'),
     coreAo50: $('coreAo50'), coreAo100: $('coreAo100'), coreMean: $('coreMean'),
     corePb: $('corePb'), coreCount: $('coreCount'), coreGlobalPb: $('coreGlobalPb'),
@@ -10502,14 +10055,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     reviewShowTarget: false
   };
   var VALID_HOLD_MS = [0, 200, 300, 500];
-  var profile = { name: '魔方手', bio: '', avatarType: 'emoji', avatar: '🧊' };
-  var profileDraftAvatar = { avatarType: 'emoji', avatar: '🧊' };
-  var profileOpen = false;
-  var challengeStore = null;
-  var contestMode = 'daily';
-  var activeContest = null;
-  var contestRandomStateCache = Object.create(null);
-  var contestBatchRequests = Object.create(null);
   var recordsFilter = 'all';
   var recordsSort = 'latest';
   var recordsPageLimit = 60;
@@ -10703,10 +10248,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       try { initBridge.setKeepScreenOn(settings.keepScreenOn); } catch (err) {}
     }
     store = window.StarCubeStore.create({ storage: storage });
-    if (window.StarCubeChallenge) {
-      challengeStore = window.StarCubeChallenge.create({ storage: storage, stats: Stats, puzzles: window.StarCubePuzzles });
-    }
-    loadProfile(storage);
     reviewLimit = settings.reviewRange === '100' ? 100 : settings.reviewRange === '50' ? 50 : settings.reviewRange;
     el.reviewRange.value = String(reviewLimit);
     backup = window.StarCubeBackup.create({ storage: storage, threshold: 100 });
@@ -10838,9 +10379,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     renderGroups();
     renderReview();
     renderRecordsView();
-    renderContestView();
-    renderContestBanner();
-    renderProfileUi();
     renderRecordDialog();
     renderAverageDialog();
     renderBackup();
@@ -10849,18 +10387,32 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     el.storageBanner.hidden = !memoryMode && !dataNotice;
   }
 
+  var VIEW_ORDER = ['timer', 'records', 'review', 'formulas'];
+
+  function syncNavIndicator() {
+    if (!el.navIndicator) return;
+    var activeBtn = currentView === 'timer' ? el.navTimer
+      : currentView === 'records' ? el.navRecords
+      : currentView === 'review' ? el.navReview
+      : el.navFormulas;
+    var nav = el.navIndicator.parentNode;
+    if (!activeBtn || activeBtn.hidden || !activeBtn.offsetWidth || !nav) return;
+    el.navIndicator.style.width = activeBtn.offsetWidth + 'px';
+    el.navIndicator.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+    if (nav.classList) nav.classList.add('has-indicator');
+  }
+
   function renderViews() {
     el.app.dataset.view = currentView;
     el.timerView.hidden = currentView !== 'timer';
     if (el.recordsView) el.recordsView.hidden = currentView !== 'records';
-    if (el.contestView) el.contestView.hidden = currentView !== 'contest';
     el.reviewView.hidden = currentView !== 'review';
     el.navTimer.setAttribute('aria-pressed', String(currentView === 'timer'));
     if (el.navRecords) el.navRecords.setAttribute('aria-pressed', String(currentView === 'records'));
-    if (el.navContest) el.navContest.setAttribute('aria-pressed', String(currentView === 'contest'));
     el.navReview.setAttribute('aria-pressed', String(currentView === 'review'));
     el.formulasView.hidden = currentView !== 'formulas';
     el.navFormulas.setAttribute('aria-pressed', String(currentView === 'formulas'));
+    syncNavIndicator();
   }
 
   function copyPlainText(text, toastMsg) {
@@ -10926,7 +10478,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   }
 
   function switchView(view) {
-    if (!canChangeGroup() || editingGroup !== null || !['timer', 'records', 'contest', 'review', 'formulas'].includes(view)) return;
+    if (!canChangeGroup() || editingGroup !== null || !VIEW_ORDER.includes(view)) return;
     if (view === 'formulas') {
       if (el.navFormulas.hidden || !window.StarCubeFormulas) return;
       ensureFormulaPractice();
@@ -10934,17 +10486,28 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     closeTimerMoreMenu();
     closeMobileSheet();
     if (currentView !== view) {
+      var prevIdx = VIEW_ORDER.indexOf(currentView);
+      var nextIdx = VIEW_ORDER.indexOf(view);
       if (currentView === 'formulas') formulaPractice.pause();
       currentView = view;
       if (view === 'records') recordsPageLimit = 60;
       if (!undoDeletions.length) undoMessage = '';
+      triggerNativeHaptic('tap');
       render();
+      var viewPanels = [el.timerView, el.recordsView, el.reviewView, el.formulasView];
+      viewPanels.forEach(function (panel) {
+        if (panel && panel.classList) panel.classList.remove('view-enter-right', 'view-enter-left');
+      });
+      var entered = view === 'timer' ? el.timerView : view === 'records' ? el.recordsView : view === 'review' ? el.reviewView : el.formulasView;
+      if (entered && entered.classList && prevIdx >= 0 && nextIdx >= 0) {
+        if (typeof entered.offsetWidth === 'number') void entered.offsetWidth;
+        entered.classList.add(nextIdx > prevIdx ? 'view-enter-right' : 'view-enter-left');
+      }
       window.scrollTo(0, 0);
     }
     if (view === 'formulas') formulaPractice.focus();
     else if (view === 'timer') el.pad.focus({ preventScroll: true });
     else if (view === 'records' && el.recordsView) el.recordsView.focus({ preventScroll: true });
-    else if (view === 'contest' && el.contestView) el.contestView.focus({ preventScroll: true });
     else el.reviewView.focus({ preventScroll: true });
   }
 
@@ -11218,18 +10781,149 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     el.net.replaceChildren(buildNetSvg(facelets, pid));
   }
 
+  function resetSheetTransform(panel, backdrop) {
+    if (panel) {
+      if (panel.classList) panel.classList.remove('is-sheet-dragging', 'is-sheet-settling');
+      if (panel.style) panel.style.transform = '';
+    }
+    if (backdrop && backdrop.style) backdrop.style.opacity = '';
+  }
+
+  function attachPullToDismiss(panel, options) {
+    if (!panel || typeof panel.addEventListener !== 'function') return;
+    var drag = null;
+    var settleTimer = 0;
+
+    function clearSettle() {
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = 0;
+      }
+      if (panel.classList) panel.classList.remove('is-sheet-settling');
+    }
+
+    function computeVelocity(samples, now) {
+      if (!samples || samples.length < 2) return 0;
+      var last = samples[samples.length - 1];
+      var i = samples.length - 2;
+      while (i > 0 && last[0] - samples[i][0] < 100) i--;
+      var dt = last[0] - samples[i][0];
+      if (dt <= 0) return 0;
+      if (now - last[0] > 120) return 0;
+      return (last[1] - samples[i][1]) / dt;
+    }
+
+    panel.addEventListener('pointerdown', function (event) {
+      if (window.innerWidth > 720 || !options.isOpen()) return;
+      if (drag || event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      var target = event.target;
+      if (target && target.closest && target.closest('#netPreview3dHost')) return;
+      var header = options.headerSelector && panel.querySelector ? panel.querySelector(options.headerSelector) : null;
+      var rect = panel.getBoundingClientRect ? panel.getBoundingClientRect() : null;
+      var inTopEdge = !!(rect && (event.clientY - rect.top) <= 40);
+      var inHeader = !!(header && target && (header === target || (header.contains && header.contains(target))));
+      var fromHeader = inTopEdge || inHeader;
+      if (fromHeader) {
+        if (target && target.closest && target.closest('button, a, input, select, textarea')) return;
+      } else {
+        if (target && target.closest && target.closest('button, a, input, select, textarea, .formula-orbit')) return;
+        if ((panel.scrollTop || 0) > 2) return;
+      }
+      clearSettle();
+      var now = event.timeStamp || Date.now();
+      drag = {
+        id: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        active: false,
+        dy: 0,
+        fromHeader: fromHeader,
+        samples: [[now, event.clientY]]
+      };
+    });
+
+    panel.addEventListener('pointermove', function (event) {
+      if (!drag || drag.id !== event.pointerId) return;
+      var dx = event.clientX - drag.startX;
+      var dy = event.clientY - drag.startY;
+      if (!drag.active) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (Math.abs(dx) >= Math.abs(dy) || (!drag.fromHeader && dy < 0)) {
+          drag = null;
+          return;
+        }
+        drag.active = true;
+        if (panel.classList) {
+          panel.classList.remove('is-sheet-settling');
+          panel.classList.add('is-sheet-dragging');
+        }
+        try { if (panel.setPointerCapture) panel.setPointerCapture(event.pointerId); } catch (err) {}
+      }
+      if (event.cancelable) event.preventDefault();
+      var events = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : null;
+      var list = events && events.length ? events : [event];
+      for (var i = 0; i < list.length; i++) {
+        drag.samples.push([list[i].timeStamp || Date.now(), list[i].clientY]);
+      }
+      if (drag.samples.length > 10) drag.samples.splice(0, drag.samples.length - 10);
+      drag.dy = dy;
+      var offset = dy >= 0 ? dy : -24 * (1 - Math.exp(dy / 48));
+      if (panel.style) panel.style.transform = 'translateY(' + offset.toFixed(1) + 'px)';
+      if (options.backdrop && options.backdrop.style) {
+        var h = Math.max(200, (panel.getBoundingClientRect && panel.getBoundingClientRect().height) || 320);
+        var ratio = Math.min(0.85, Math.max(0, offset) / h);
+        options.backdrop.style.opacity = String((1 - ratio).toFixed(2));
+      }
+    });
+
+    function finishDrag(event, cancelled) {
+      if (!drag || drag.id !== event.pointerId) return;
+      var current = drag;
+      drag = null;
+      if (!current.active) return;
+      var rect = panel.getBoundingClientRect ? panel.getBoundingClientRect() : null;
+      var panelH = Math.max(200, (rect && rect.height) || 320);
+      var velocity = computeVelocity(current.samples, event.timeStamp || Date.now());
+      var shouldDismiss = !cancelled && (current.dy > Math.min(110, panelH * 0.28) || (current.dy > 24 && velocity > 0.55));
+      if (shouldDismiss) {
+        resetSheetTransform(panel, options.backdrop);
+        triggerNativeHaptic('tap');
+        options.onDismiss();
+        return;
+      }
+      if (panel.classList) {
+        panel.classList.remove('is-sheet-dragging');
+        panel.classList.add('is-sheet-settling');
+      }
+      if (panel.style) panel.style.transform = 'translateY(0)';
+      if (options.backdrop && options.backdrop.style) options.backdrop.style.opacity = '';
+      settleTimer = setTimeout(function () {
+        settleTimer = 0;
+        resetSheetTransform(panel, options.backdrop);
+      }, 250);
+    }
+
+    panel.addEventListener('pointerup', function (event) { finishDrag(event, false); });
+    panel.addEventListener('pointercancel', function (event) { finishDrag(event, true); });
+  }
+
   function openMobileSheet(kind) {
     if (kind !== 'groups' && kind !== 'settings') return;
     if (detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY') return;
     activeMobileSheet = kind;
+    resetSheetTransform(el.trainingPanel, el.mobileSheetBackdrop);
+    resetSheetTransform(el.settingsPanel, el.mobileSheetBackdrop);
     if (el.trainingPanel) el.trainingPanel.classList.toggle('is-sheet-open', kind === 'groups');
     if (el.settingsPanel) el.settingsPanel.classList.toggle('is-sheet-open', kind === 'settings');
     if (el.mobileSheetBackdrop) el.mobileSheetBackdrop.hidden = false;
+    triggerNativeHaptic('tap');
   }
 
   function closeMobileSheet() {
     if (!activeMobileSheet) return;
     activeMobileSheet = null;
+    resetSheetTransform(el.trainingPanel, el.mobileSheetBackdrop);
+    resetSheetTransform(el.settingsPanel, el.mobileSheetBackdrop);
     if (el.trainingPanel) el.trainingPanel.classList.remove('is-sheet-open');
     if (el.settingsPanel) el.settingsPanel.classList.remove('is-sheet-open');
     if (el.mobileSheetBackdrop) el.mobileSheetBackdrop.hidden = true;
@@ -11637,12 +11331,11 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     var canToggle = canChangeGroup() && editingGroup === null;
     historyDetailButtons.forEach(function (button) { button.disabled = !canToggle; });
     recentDetailButtons.forEach(function (button) { button.disabled = !canToggle; });
-    [el.navTimer, el.navRecords, el.navContest, el.navReview, el.navFormulas, el.recentReview].forEach(function (button) {
+    [el.navTimer, el.navRecords, el.navReview, el.navFormulas, el.recentReview].forEach(function (button) {
       if (!button) return;
       button.disabled = !canToggle;
       button.title = canToggle ? '' : '请先完成当前操作';
     });
-    if (el.profileTrigger) el.profileTrigger.disabled = !canToggle;
     el.switchBtn.disabled = !canToggle;
     if (el.themeToggle) el.themeToggle.disabled = detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY';
     if (el.mobileGroupBtn) el.mobileGroupBtn.disabled = !canToggle;
@@ -11654,8 +11347,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         (!generating && (!currentPuzzle().usesWorker || (engineReady && !engineDead))));
       el.menuNextScramble.disabled = !canNextMenu;
     }
-    if (el.menuManualScramble) el.menuManualScramble.disabled = !canToggle || !!activeContest;
-    if (el.menuAddRecord) el.menuAddRecord.disabled = !canToggle || !!activeContest;
+    if (el.menuManualScramble) el.menuManualScramble.disabled = !canToggle;
+    if (el.menuAddRecord) el.menuAddRecord.disabled = !canToggle;
     el.soundToggle.disabled = !canToggle;
     el.soundToggle.setAttribute('aria-checked', String(settings.inspectionSound));
     el.soundPreview.disabled = !canToggle;
@@ -11827,43 +11520,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }, 650);
   }
 
-  function loadProfile(storage) {
-    try {
-      var raw = storage ? storage.getItem(PROFILE_KEY) : null;
-      var parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed === 'object') {
-        if (typeof parsed.name === 'string' && parsed.name.trim()) profile.name = parsed.name.trim().slice(0, 20);
-        if (typeof parsed.bio === 'string') profile.bio = parsed.bio.trim().slice(0, 40);
-        if (parsed.avatarType === 'image' && typeof parsed.avatar === 'string' && parsed.avatar.indexOf('data:image/') === 0) {
-          profile.avatarType = 'image';
-          profile.avatar = parsed.avatar;
-        } else if (typeof parsed.avatar === 'string' && parsed.avatar) {
-          profile.avatarType = 'emoji';
-          profile.avatar = parsed.avatar;
-        }
-      }
-    } catch (err) {}
-  }
-
-  function persistProfile() {
-    if (memoryMode) return;
-    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
-    catch (err) { showToast('头像或资料保存失败，可能超出存储限制'); }
-  }
-
-  function renderAvatarInto(node, data) {
-    if (!node) return;
-    var info = data || profile;
-    if (info.avatarType === 'image' && info.avatar && info.avatar.indexOf('data:image/') === 0) {
-      var img = document.createElement('img');
-      img.src = info.avatar;
-      img.alt = '';
-      node.replaceChildren(img);
-    } else {
-      node.textContent = info.avatar || '🧊';
-    }
-  }
-
   function renderHeatmap(container, infoNode, activity) {
     if (!container || !activity) return;
     var fragment = document.createDocumentFragment();
@@ -11886,120 +11542,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (infoNode) {
       infoNode.textContent = '近 ' + activity.weeks + ' 周 · 活跃 ' + activity.activeDays + ' 天 · 连续 ' + activity.streakDays + ' 天';
     }
-  }
-
-  function renderProfileUi() {
-    renderAvatarInto(el.topbarAvatar, profile);
-    if (el.topbarProfileName) el.topbarProfileName.textContent = profile.name || '魔方手';
-    renderAvatarInto(el.contestAvatar, profile);
-    if (el.contestPlayerName) el.contestPlayerName.textContent = profile.name || '魔方手';
-    if (el.contestPlayerBio) {
-      el.contestPlayerBio.textContent = profile.bio || '点击右上角头像可自定义昵称与头像';
-    }
-    if (el.profileHeadName) el.profileHeadName.textContent = profile.name || '魔方手';
-    if (el.profileHeadBio) el.profileHeadBio.textContent = profile.bio || '点击下方可自定义昵称与目标';
-    var act = Review.activityStats ? Review.activityStats(allRecords, Date.now(), 16) : null;
-    if (el.profileTotalSolves) el.profileTotalSolves.textContent = String(act ? act.totalSolves : allRecords.length);
-    if (el.profileTotalHours && act) {
-      el.profileTotalHours.textContent = (act.totalEffectiveMs / 3600000).toFixed(1) + 'h';
-    }
-    if (el.profileTotalDays && act) {
-      el.profileTotalDays.textContent = String(act.activeDays);
-    }
-    if (el.profileStreakDays) {
-      el.profileStreakDays.textContent = act ? String(act.streakDays) : '0';
-    }
-    if (el.profileBestSingle) {
-      var bestAll = Stats.personalBest(allRecords);
-      el.profileBestSingle.textContent = bestAll ? formatDisplayMs(bestAll.value) : '—';
-    }
-    if (el.profileTotalContests && challengeStore) {
-      el.profileTotalContests.textContent = String(challengeStore.totalCompleted());
-    }
-  }
-
-  function openProfileDialog() {
-    if (!el.profileDialog || detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY') return;
-    closeTimerMoreMenu();
-    closeMobileSheet();
-    profileOpen = true;
-    profileDraftAvatar = { avatarType: profile.avatarType, avatar: profile.avatar };
-    renderAvatarInto(el.profilePreviewAvatar, profileDraftAvatar);
-    if (el.profileNameInput) el.profileNameInput.value = profile.name || '';
-    if (el.profileBioInput) el.profileBioInput.value = profile.bio || '';
-    if (el.profilePresets && el.profilePresets.querySelectorAll) {
-      el.profilePresets.querySelectorAll('button').forEach(function (btn) {
-        var emoji = btn.getAttribute('data-avatar');
-        btn.setAttribute('aria-pressed', String(profileDraftAvatar.avatarType === 'emoji' && profileDraftAvatar.avatar === emoji));
-      });
-    }
-    renderProfileUi();
-    if (el.profileHeatmap && Review.activityStats) {
-      renderHeatmap(el.profileHeatmap, el.profileHeatmapInfo, Review.activityStats(allRecords, Date.now(), 16));
-    }
-    if (!el.profileDialog.open && typeof el.profileDialog.showModal === 'function') {
-      el.profileDialog.showModal();
-    }
-  }
-
-  function closeProfileDialog() {
-    if (!profileOpen && (!el.profileDialog || !el.profileDialog.open)) return;
-    profileOpen = false;
-    if (el.profileHeatmap) el.profileHeatmap.replaceChildren();
-    if (el.profileDialog && el.profileDialog.open) el.profileDialog.close();
-  }
-
-  function handleAvatarFile() {
-    var file = el.profileAvatarFile && el.profileAvatarFile.files && el.profileAvatarFile.files[0];
-    if (!file) return;
-    el.profileAvatarFile.value = '';
-    if (typeof FileReader !== 'function' || typeof Image !== 'function') {
-      showToast('当前环境不支持读取图片');
-      return;
-    }
-    var reader = new FileReader();
-    reader.onload = function () {
-      var img = new Image();
-      img.onload = function () {
-        try {
-          var canvas = document.createElement('canvas');
-          var size = 160;
-          canvas.width = size;
-          canvas.height = size;
-          var ctx = canvas.getContext('2d');
-          var minSide = Math.min(img.width, img.height);
-          var sx = (img.width - minSide) / 2;
-          var sy = (img.height - minSide) / 2;
-          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-          var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-          profileDraftAvatar = { avatarType: 'image', avatar: dataUrl };
-          renderAvatarInto(el.profilePreviewAvatar, profileDraftAvatar);
-          if (el.profilePresets && el.profilePresets.querySelectorAll) {
-            el.profilePresets.querySelectorAll('button').forEach(function (btn) { btn.setAttribute('aria-pressed', 'false'); });
-          }
-          showToast('已载入新头像，点击保存生效');
-        } catch (err) {
-          showToast('头像裁剪失败，请换一张图片');
-        }
-      };
-      img.onerror = function () { showToast('无法解析该图片文件'); };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function saveProfile(event) {
-    if (event && event.preventDefault) event.preventDefault();
-    var nextName = el.profileNameInput ? el.profileNameInput.value.trim().slice(0, 20) : '';
-    var nextBio = el.profileBioInput ? el.profileBioInput.value.trim().slice(0, 40) : '';
-    profile.name = nextName || '魔方手';
-    profile.bio = nextBio;
-    profile.avatarType = profileDraftAvatar.avatarType;
-    profile.avatar = profileDraftAvatar.avatar;
-    persistProfile();
-    renderProfileUi();
-    closeProfileDialog();
-    showToast('已保存个人名片');
   }
 
   function computePbUidSet(list) {
@@ -12101,232 +11643,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     el.recordsGrid.replaceChildren(fragment);
   }
 
-  function renderContestBanner() {
-    if (!el.contestBanner) return;
-    if (!activeContest) {
-      el.contestBanner.hidden = true;
-      return;
-    }
-    var label = activeContest.type === 'weekly' ? '周赛' : '日赛';
-    var total = activeContest.scrambles.length;
-    el.contestBannerText.textContent = currentPuzzle().name + ' ' + label + ' · 第 ' + (activeContest.index + 1) + ' / ' + total + ' 把';
-    el.contestBanner.hidden = false;
-  }
-
-  function contestCacheKey(type, puzzleId, period) {
-    return type + ':' + puzzleId + ':' + period;
-  }
-
-  function applyCachedContestScrambles(type, puzzleId, period, list) {
-    if (!activeContest || activeContest.type !== type || activeContest.puzzle !== puzzleId || activeContest.period !== period) return;
-    if (!Array.isArray(list) || !list.length) return;
-    var nextScrambles = activeContest.scrambles.slice();
-    for (var i = activeContest.index; i < nextScrambles.length && i < list.length; i++) {
-      if (list[i] && list[i].algorithm && list[i].facelets) {
-        nextScrambles[i] = {
-          algorithm: list[i].algorithm,
-          facelets: list[i].facelets,
-          puzzle: puzzleId
-        };
-      }
-    }
-    activeContest.scrambles = nextScrambles;
-    if (currentView === 'timer' && state === 'IDLE' && !scrambleUsed && !press && !activeScramble) {
-      loadActiveContestScramble();
-      render();
-    }
-  }
-
-  function ensureContestRandomState(type, puzzleId, period, total) {
-    if (puzzleId !== '333' && puzzleId !== '333oh') return;
-    var key = contestCacheKey(type, puzzleId, period);
-    var existing = contestRandomStateCache[key];
-    if (existing && existing.scrambles) {
-      applyCachedContestScrambles(type, puzzleId, period, existing.scrambles);
-      return;
-    }
-    if (!engineReady || engineDead) return;
-    if (existing && existing.pending) return;
-
-    var seeds = [];
-    for (var i = 0; i < total; i++) {
-      seeds.push('StarCube:' + key + ':solve-' + (i + 1));
-    }
-
-    if (engineMode === 'main' && self.StarCubeSolver && typeof self.StarCubeSolver.scramble === 'function') {
-      try {
-        var syncList = seeds.map(function (seed) {
-          var res = self.StarCubeSolver.scramble({ seed: seed });
-          return { algorithm: res.algorithm, facelets: res.facelets, puzzle: puzzleId };
-        });
-        contestRandomStateCache[key] = { scrambles: syncList, pending: false };
-        applyCachedContestScrambles(type, puzzleId, period, syncList);
-      } catch (err) {}
-      return;
-    }
-
-    if (engineMode === 'worker' && worker) {
-      var reqId = ++requestSerial;
-      contestRandomStateCache[key] = { scrambles: null, pending: true };
-      contestBatchRequests[reqId] = { cacheKey: key, type: type, puzzleId: puzzleId, period: period };
-      try {
-        worker.postMessage({ cmd: 'scrambleBatch', requestId: reqId, seeds: seeds });
-      } catch (err) {
-        delete contestBatchRequests[reqId];
-        delete contestRandomStateCache[key];
-      }
-    }
-  }
-
-  function renderContestView() {
-    if (currentView !== 'contest' || !challengeStore || !el.contestSlots) return;
-    var puzzle = currentPuzzle();
-    var data = challengeStore.getOrInit(contestMode, puzzle.id);
-    var entry = data.entry;
-    var summary = data.summary;
-    var isWeekly = contestMode === 'weekly';
-    if (!summary.completed) ensureContestRandomState(contestMode, puzzle.id, entry.period, summary.total);
-
-    if (el.contestStreakNum) el.contestStreakNum.textContent = String(challengeStore.dailyStreak());
-    if (el.contestModeBar && el.contestModeBar.querySelectorAll) {
-      el.contestModeBar.querySelectorAll('button').forEach(function (btn) {
-        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-contest-type') === contestMode));
-      });
-    }
-    if (el.contestCardTitle) el.contestCardTitle.textContent = (isWeekly ? '本周 ' : '今日 ') + puzzle.name + (isWeekly ? ' 周赛' : ' 日赛');
-    if (el.contestPeriodTag) el.contestPeriodTag.textContent = entry.period;
-    if (el.contestAvgLabel) el.contestAvgLabel.textContent = isWeekly ? '本场 Ao12' : '本场 Ao5';
-
-    el.contestSlots.classList.toggle('is-weekly', isWeekly);
-    var slotFrag = document.createDocumentFragment();
-    for (var i = 0; i < summary.total; i++) {
-      var solve = entry.solves[i];
-      var slot = document.createElement('div');
-      slot.className = 'contest-slot' + (solve ? ' is-done' : i === entry.solves.length ? ' is-next' : '') + (solve && solve.penalty === 'dnf' ? ' is-dnf' : '');
-      var idxEl = document.createElement('span');
-      idxEl.className = 'contest-slot-idx';
-      idxEl.textContent = '#' + (i + 1);
-      var valEl = document.createElement('span');
-      valEl.className = 'contest-slot-val';
-      valEl.textContent = solve ? formatDisplayResult(solve) : (i === entry.solves.length ? '待打' : '—');
-      slot.appendChild(idxEl);
-      slot.appendChild(valEl);
-      slotFrag.appendChild(slot);
-    }
-    el.contestSlots.replaceChildren(slotFrag);
-
-    if (el.contestCurrAvg) {
-      el.contestCurrAvg.textContent = summary.average === null ? '—' : summary.average === 'DNF' ? 'DNF' : formatDisplayMs(summary.average);
-    }
-    if (el.contestCurrBest) {
-      el.contestCurrBest.textContent = summary.best === null ? '—' : formatDisplayMs(summary.best);
-    }
-    var bestEver = challengeStore.bestAverage(contestMode, puzzle.id);
-    if (el.contestBestEver) {
-      el.contestBestEver.textContent = bestEver === null ? '—' : formatDisplayMs(bestEver);
-    }
-    if (el.contestStartBtn) {
-      if (summary.completed) {
-        el.contestStartBtn.textContent = (isWeekly ? '本周' : '今日') + '已完赛 ✓';
-        el.contestStartBtn.disabled = true;
-      } else {
-        el.contestStartBtn.disabled = false;
-        el.contestStartBtn.textContent = entry.solves.length === 0
-          ? ('开始' + (isWeekly ? '本周' : '今日') + '第 1 把')
-          : ('继续第 ' + (entry.solves.length + 1) + ' / ' + summary.total + ' 把');
-      }
-    }
-
-    var historyList = challengeStore.history(contestMode, puzzle.id);
-    if (el.contestHistoryCount) el.contestHistoryCount.textContent = historyList.length + ' 场';
-    if (el.contestHistoryEmpty) el.contestHistoryEmpty.hidden = historyList.length > 0;
-    if (el.contestHistoryList) {
-      var histFrag = document.createDocumentFragment();
-      historyList.slice(0, 30).forEach(function (item) {
-        var li = document.createElement('li');
-        li.className = 'contest-history-item';
-        var left = document.createElement('div');
-        left.className = 'contest-history-left';
-        var p = document.createElement('span');
-        p.className = 'contest-history-period';
-        p.textContent = item.period + (item.completedAt ? '' : '（进行中 ' + item.solves.length + '/' + (item.type === 'weekly' ? 12 : 5) + '）');
-        var sub = document.createElement('span');
-        sub.className = 'contest-history-sub';
-        sub.textContent = '单次最佳：' + (item.best !== null ? formatDisplayMs(item.best) : '—');
-        left.appendChild(p);
-        left.appendChild(sub);
-
-        var score = document.createElement('span');
-        score.className = 'contest-history-score';
-        score.textContent = item.average === null ? '进行中' : item.average === 'DNF' ? 'DNF' : formatDisplayMs(item.average);
-
-        li.appendChild(left);
-        li.appendChild(score);
-        histFrag.appendChild(li);
-      });
-      el.contestHistoryList.replaceChildren(histFrag);
-    }
-  }
-
-  function loadActiveContestScramble() {
-    if (!activeContest) return;
-    var scr = activeContest.scrambles[activeContest.index];
-    if (!scr) return;
-    if (genTimer) { clearTimeout(genTimer); genTimer = 0; }
-    generating = false;
-    pendingRequestId = null;
-    genFailed = false;
-    currentScramble = {
-      algorithm: scr.algorithm,
-      facelets: scr.facelets,
-      puzzle: activeContest.puzzle,
-      requestId: ++requestSerial,
-      contest: true
-    };
-    scrambleUsed = false;
-    if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
-  }
-
-  function startContestSession() {
-    if (!challengeStore || !canChangeGroup() || editingGroup !== null) return;
-    var puzzle = currentPuzzle();
-    var data = challengeStore.getOrInit(contestMode, puzzle.id);
-    if (data.summary.completed) return;
-    var scrambles = data.scrambles.slice();
-    var cacheEntry = contestRandomStateCache[contestCacheKey(contestMode, puzzle.id, data.entry.period)];
-    if (cacheEntry && cacheEntry.scrambles) {
-      for (var i = data.entry.solves.length; i < scrambles.length && i < cacheEntry.scrambles.length; i++) {
-        scrambles[i] = {
-          algorithm: cacheEntry.scrambles[i].algorithm,
-          facelets: cacheEntry.scrambles[i].facelets,
-          puzzle: puzzle.id
-        };
-      }
-    }
-    activeContest = {
-      type: contestMode,
-      puzzle: puzzle.id,
-      period: data.entry.period,
-      scrambles: scrambles,
-      index: data.entry.solves.length
-    };
-    loadActiveContestScramble();
-    ensureContestRandomState(contestMode, puzzle.id, data.entry.period, data.summary.total);
-    switchView('timer');
-    showToast((contestMode === 'weekly' ? '周赛' : '日赛') + '第 ' + (activeContest.index + 1) + ' 把准备就绪');
-  }
-
-  function exitContestSession(silent) {
-    if (!activeContest) return;
-    activeContest = null;
-    renderContestBanner();
-    requestScramble(true);
-    if (!silent) showToast('已退出赛事模式');
-  }
-
   function detailsOpen() {
     return !!selectedRecordUid || selectedAverage !== null || deletingGroupId !== null ||
-      profileOpen || manualScrambleOpen || manualRecordOpen;
+      manualScrambleOpen || manualRecordOpen;
   }
 
   function renderBackup() {
@@ -12538,7 +11857,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     reviewSelectedUid = null;
     el.historyBody.scrollTop = 0;
     if (activeMobileSheet === 'groups') closeMobileSheet();
-    if (activeContest && currentPuzzleId() !== activeContest.puzzle) activeContest = null;
     dataChanged();
     var nextPuzzle = currentPuzzleId();
     if (nextPuzzle !== prevPuzzle) {
@@ -13210,6 +12528,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     timerMoreOpen = !timerMoreOpen;
     el.timerMoreMenu.hidden = !timerMoreOpen;
     if (el.timerMoreBtn) el.timerMoreBtn.setAttribute('aria-expanded', String(timerMoreOpen));
+    if (timerMoreOpen) triggerNativeHaptic('tap');
   }
 
   function prevScrambleInHistory() {
@@ -13251,7 +12570,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
   function openManualScrambleDialog() {
     closeTimerMoreMenu();
-    if (!el.manualScrambleDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null || activeContest) return;
+    if (!el.manualScrambleDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null) return;
     closeMobileSheet();
     manualScrambleOpen = true;
     if (el.manualScrambleError) el.manualScrambleError.textContent = '';
@@ -13334,7 +12653,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
   function openManualRecordDialog() {
     closeTimerMoreMenu();
-    if (!el.manualRecordDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null || activeContest) return;
+    if (!el.manualRecordDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null) return;
     closeMobileSheet();
     manualRecordOpen = true;
     if (el.manualRecordError) el.manualRecordError.textContent = '';
@@ -13430,7 +12749,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     var record = allRecords.find(function (item) { return item.uid === uid; });
     if (!record) { render(); return; }
     saveRecord(Object.assign({}, record, { penalty: penalty }));
-    if (challengeStore) challengeStore.updateSolvePenalty(uid, penalty);
     render();
     if (selectedRecordUid) el.recordFeedback.textContent = memoryMode ? '已在本页修改；请导出备份保存。' : '已保存，统计与曲线已更新。';
   }
@@ -13647,26 +12965,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
     }
 
-    if (activeContest && challengeStore) {
-      var contestRes = challengeStore.recordSolve(activeContest.type, activeContest.puzzle, activeContest.period, activeContest.index, record);
-      if (contestRes.justCompleted) {
-        var modeName = activeContest.type === 'weekly' ? '周赛' : '日赛';
-        var avgText = contestRes.summary.average === 'DNF' ? 'DNF' : contestRes.summary.average !== null ? formatDisplayMs(contestRes.summary.average) : '—';
-        activeContest = null;
-        if (!celebrated) {
-          celebrateMilestone(contestRes.isNewBest ? ('🏆 新' + modeName + '纪录 · ' + avgText) : ('🎉 完成' + modeName + ' · ' + avgText));
-        }
-        render();
-        requestScramble(true);
-        showToast(modeName + '完赛！成绩：' + avgText);
-        return;
-      }
-      activeContest.index = contestRes.entry.solves.length;
-      loadActiveContestScramble();
-      render();
-      return;
-    }
-
     render();
     requestScramble(true);
   }
@@ -13813,31 +13111,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       acceptScramble(data);
       return;
     }
-    if (data.cmd === 'scrambleBatch') {
-      var batchMeta = contestBatchRequests[data.requestId];
-      if (!batchMeta) return;
-      delete contestBatchRequests[data.requestId];
-      var list = Array.isArray(data.results) ? data.results.map(function (item) {
-        var alg = String((item && item.algorithm) || '').replace(/\s+/g, ' ').trim();
-        var fl = String((item && item.facelets) || '');
-        if (!isValidAlgorithm(alg) || !/^[URFDLB]{54}$/.test(fl)) return null;
-        return { algorithm: alg, facelets: fl, puzzle: batchMeta.puzzleId };
-      }) : [];
-      if (list.length && list.every(Boolean)) {
-        contestRandomStateCache[batchMeta.cacheKey] = { scrambles: list, pending: false };
-        applyCachedContestScrambles(batchMeta.type, batchMeta.puzzleId, batchMeta.period, list);
-      } else {
-        delete contestRandomStateCache[batchMeta.cacheKey];
-      }
-      return;
-    }
     if (data.cmd === 'error') {
-      if (data.requestId !== undefined && Object.prototype.hasOwnProperty.call(contestBatchRequests, data.requestId)) {
-        var failedMeta = contestBatchRequests[data.requestId];
-        delete contestBatchRequests[data.requestId];
-        if (failedMeta) delete contestRandomStateCache[failedMeta.cacheKey];
-        return;
-      }
       if (!engineReady) {
         fallbackToMain(data.message || 'Worker 初始化失败');
       } else {
@@ -13953,7 +13227,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       record.penalty = record.penalty === 'dnf' ? 'ok' : 'dnf';
     }
     saveRecord(record);
-    if (challengeStore) challengeStore.updateSolvePenalty(record.uid, record.penalty);
     render();
   }
 
@@ -14462,12 +13735,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (!memoryMode) readStore();
     var payload = store.exportData({ groups: groups, records: allRecords });
     payload.exportedAt = new Date().toISOString();
-    var hasCustomProfile = profile.name !== '魔方手' || !!profile.bio || profile.avatarType !== 'emoji' || profile.avatar !== '🧊';
-    if (hasCustomProfile) payload.profile = profile;
-    if (challengeStore) {
-      var exportedChallenges = challengeStore.exportAll();
-      if (Object.keys(exportedChallenges).length > 0) payload.challenges = exportedChallenges;
-    }
     var jsonText = JSON.stringify(payload, null, 2);
     var filename = 'starcube-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     var groupCount = groups.length;
@@ -14557,24 +13824,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     render();
     file.text().then(function (raw) {
       var result = store.importRecords(raw);
-      try {
-        var extra = JSON.parse(raw);
-        if (extra && typeof extra === 'object') {
-          if (extra.challenges && challengeStore) challengeStore.importAll(extra.challenges);
-          if (extra.profile && typeof extra.profile === 'object' && typeof extra.profile.name === 'string' && extra.profile.name.trim()) {
-            profile.name = extra.profile.name.trim().slice(0, 20);
-            if (typeof extra.profile.bio === 'string') profile.bio = extra.profile.bio.trim().slice(0, 40);
-            if (extra.profile.avatarType === 'image' && typeof extra.profile.avatar === 'string' && extra.profile.avatar.indexOf('data:image/') === 0) {
-              profile.avatarType = 'image';
-              profile.avatar = extra.profile.avatar;
-            } else if (typeof extra.profile.avatar === 'string' && extra.profile.avatar) {
-              profile.avatarType = 'emoji';
-              profile.avatar = extra.profile.avatar;
-            }
-            persistProfile();
-          }
-        }
-      } catch (err) {}
       readStore();
       if (result.formulaStudyAdded && formulaPractice) formulaPractice.refreshStudy();
       el.feedback.textContent = '已导入 ' + result.added + ' 条，跳过 ' + result.skipped + ' 条重复或已删除成绩' +
@@ -14664,54 +13913,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     el.navTimer.addEventListener('click', function () { switchView('timer'); });
     if (el.navRecords) el.navRecords.addEventListener('click', function () { switchView('records'); });
-    if (el.navContest) el.navContest.addEventListener('click', function () { switchView('contest'); });
     el.navReview.addEventListener('click', function () { switchView('review'); });
-    if (el.contestBannerExit) el.contestBannerExit.addEventListener('click', function () { exitContestSession(false); });
-    if (el.profileTrigger) el.profileTrigger.addEventListener('click', openProfileDialog);
-    if (el.profileClose) el.profileClose.addEventListener('click', closeProfileDialog);
-    if (el.profileDialog) {
-      el.profileDialog.addEventListener('cancel', function (event) { event.preventDefault(); closeProfileDialog(); });
-      el.profileDialog.addEventListener('close', function () { if (!el.profileDialog.open && profileOpen) closeProfileDialog(); });
-      el.profileDialog.addEventListener('click', function (event) { if (event.target === el.profileDialog) closeProfileDialog(); });
-    }
-    if (el.profileUploadBtn && el.profileAvatarFile) {
-      el.profileUploadBtn.addEventListener('click', function () { el.profileAvatarFile.click(); });
-      el.profileAvatarFile.addEventListener('change', handleAvatarFile);
-    }
-    if (el.profilePresets && el.profilePresets.querySelectorAll) {
-      el.profilePresets.querySelectorAll('button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var emoji = btn.getAttribute('data-avatar') || '🧊';
-          profileDraftAvatar = { avatarType: 'emoji', avatar: emoji };
-          renderAvatarInto(el.profilePreviewAvatar, profileDraftAvatar);
-          el.profilePresets.querySelectorAll('button').forEach(function (other) {
-            other.setAttribute('aria-pressed', String(other === btn));
-          });
-        });
-      });
-    }
-    if (el.profileForm) el.profileForm.addEventListener('submit', saveProfile);
-    if (el.profileOpenSettingsBtn) el.profileOpenSettingsBtn.addEventListener('click', function () {
-      closeProfileDialog();
-      if (isTouchOnlyUi()) {
-        switchView('timer');
-        openMobileSheet('settings');
-      } else {
-        switchView('timer');
-        if (el.settingsPanel && typeof el.settingsPanel.scrollIntoView === 'function') {
-          el.settingsPanel.scrollIntoView({ behavior: 'auto', block: 'start' });
-        }
-        if (el.soundToggle && typeof el.soundToggle.focus === 'function') {
-          el.soundToggle.focus({ preventScroll: true });
-        }
-      }
-    });
-    if (el.profileHeatmap) el.profileHeatmap.addEventListener('click', function (event) {
-      var cell = event.target && event.target.closest ? event.target.closest('.heatmap-cell') : null;
-      if (cell && el.profileHeatmapInfo) {
-        el.profileHeatmapInfo.textContent = cell.getAttribute('data-day-info') || '';
-      }
-    });
     if (el.reviewHeatmap) el.reviewHeatmap.addEventListener('click', function (event) {
       var cell = event.target && event.target.closest ? event.target.closest('.heatmap-cell') : null;
       if (cell && el.reviewHeatmapInfo) {
@@ -14789,19 +13991,52 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       var button = event.target.closest('[data-record-uid]');
       if (button) openRecord(button.getAttribute('data-record-uid'), button);
     });
-    if (el.contestModeBar && el.contestModeBar.querySelectorAll) {
-      el.contestModeBar.querySelectorAll('button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var type = btn.getAttribute('data-contest-type');
-          if (type !== 'daily' && type !== 'weekly') return;
-          contestMode = type;
-          renderContestView();
-        });
-      });
-    }
-    if (el.contestStartBtn) el.contestStartBtn.addEventListener('click', startContestSession);
     el.navFormulas.hidden = !window.StarCubeFormulas;
     el.navFormulas.addEventListener('click', function () { switchView('formulas'); });
+    window.addEventListener('resize', syncNavIndicator);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncNavIndicator);
+    attachPullToDismiss(el.trainingPanel, {
+      isOpen: function () { return activeMobileSheet === 'groups'; },
+      onDismiss: closeMobileSheet,
+      backdrop: el.mobileSheetBackdrop,
+      headerSelector: '.sheet-head'
+    });
+    attachPullToDismiss(el.settingsPanel, {
+      isOpen: function () { return activeMobileSheet === 'settings'; },
+      onDismiss: closeMobileSheet,
+      backdrop: el.mobileSheetBackdrop,
+      headerSelector: '.sheet-head'
+    });
+    attachPullToDismiss(el.recordDialog, {
+      isOpen: function () { return !!(el.recordDialog && el.recordDialog.open); },
+      onDismiss: closeDetail,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.averageDialog, {
+      isOpen: function () { return !!(el.averageDialog && el.averageDialog.open); },
+      onDismiss: closeAverage,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.netPreviewDialog, {
+      isOpen: function () { return !!(el.netPreviewDialog && el.netPreviewDialog.open); },
+      onDismiss: closeNetPreview,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.groupDeleteDialog, {
+      isOpen: function () { return !!(el.groupDeleteDialog && el.groupDeleteDialog.open); },
+      onDismiss: closeGroupDeleteDialog,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.manualScrambleDialog, {
+      isOpen: function () { return !!(el.manualScrambleDialog && el.manualScrambleDialog.open); },
+      onDismiss: closeManualScrambleDialog,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.manualRecordDialog, {
+      isOpen: function () { return !!(el.manualRecordDialog && el.manualRecordDialog.open); },
+      onDismiss: closeManualRecordDialog,
+      headerSelector: '.record-heading'
+    });
     el.recentReview.addEventListener('click', function () { switchView('review'); });
     el.recentList.addEventListener('click', function (event) {
       if (currentView !== 'timer') return;
@@ -15238,10 +14473,6 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }
     if (manualRecordOpen || (el.manualRecordDialog && el.manualRecordDialog.open)) {
       closeManualRecordDialog();
-      return true;
-    }
-    if (profileOpen || (el.profileDialog && el.profileDialog.open)) {
-      closeProfileDialog();
       return true;
     }
     if (netPreviewOpen || (el.netPreviewDialog && el.netPreviewDialog.open)) {

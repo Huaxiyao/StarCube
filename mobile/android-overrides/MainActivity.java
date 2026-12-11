@@ -330,7 +330,7 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         webView.addJavascriptInterface(new StarCubeAndroidBridge(), "StarCubeAndroid");
-        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         int bg = parseColorSafe(prefs.getString(KEY_THEME_BG, "#f3f4f6"), prefs.getBoolean(KEY_THEME_DARK, false));
         webView.setBackgroundColor(bg);
@@ -756,9 +756,14 @@ public class MainActivity extends BridgeActivity {
                 if (target == null) {
                     return;
                 }
-                int code = "ready".equals(kind)
-                    ? HapticFeedbackConstants.CLOCK_TICK
-                    : HapticFeedbackConstants.KEYBOARD_TAP;
+                int code;
+                if ("ready".equals(kind)) {
+                    code = HapticFeedbackConstants.CLOCK_TICK;
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    code = HapticFeedbackConstants.CONTEXT_CLICK;
+                } else {
+                    code = HapticFeedbackConstants.KEYBOARD_TAP;
+                }
                 target.performHapticFeedback(code);
             });
         }

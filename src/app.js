@@ -9,7 +9,6 @@
   var INIT_TIMEOUT = 30000;
   var RECORDS_KEY = 'starcube.records.v1';
   var SETTINGS_KEY = 'starcube.settings.v1';
-  var PROFILE_KEY = 'starcube.profile.v1';
   var SELECTION_KEY = 'starcube.currentGroup.v1';
   var THEMES = ['light', 'warm', 'dark'];
   var THEME_META = {
@@ -60,21 +59,10 @@
   function $(id) { return document.getElementById(id); }
 
   var el = {
-    app: $('app'), navTimer: $('navTimer'), navRecords: $('navRecords'), navContest: $('navContest'), navReview: $('navReview'),
+    app: $('app'), navIndicator: $('navIndicator'), navTimer: $('navTimer'), navRecords: $('navRecords'), navReview: $('navReview'),
     navFormulas: $('navFormulas'), formulasView: $('formulasView'),
-    timerView: $('timerView'), recordsView: $('recordsView'), contestView: $('contestView'), reviewView: $('reviewView'), recentReview: $('recentReview'),
+    timerView: $('timerView'), recordsView: $('recordsView'), reviewView: $('reviewView'), recentReview: $('recentReview'),
     confettiCanvas: $('confettiCanvas'), pbCelebrateBanner: $('pbCelebrateBanner'),
-    contestBanner: $('contestBanner'), contestBannerText: $('contestBannerText'), contestBannerExit: $('contestBannerExit'),
-    profileTrigger: $('profileTrigger'), topbarAvatar: $('topbarAvatar'), topbarProfileName: $('topbarProfileName'),
-    profileDialog: $('profileDialog'), profileClose: $('profileClose'), profilePreviewAvatar: $('profilePreviewAvatar'),
-    profileUploadBtn: $('profileUploadBtn'), profileAvatarFile: $('profileAvatarFile'), profilePresets: $('profilePresets'),
-    profileForm: $('profileForm'), profileNameInput: $('profileNameInput'), profileBioInput: $('profileBioInput'),
-    profileTotalSolves: $('profileTotalSolves'), profileBestSingle: $('profileBestSingle'),
-    profileTotalContests: $('profileTotalContests'), profileStreakDays: $('profileStreakDays'),
-    profileTotalHours: $('profileTotalHours'), profileTotalDays: $('profileTotalDays'),
-    profileHeadName: $('profileHeadName'), profileHeadBio: $('profileHeadBio'),
-    profileHeatmap: $('profileHeatmap'), profileHeatmapInfo: $('profileHeatmapInfo'),
-    profileOpenSettingsBtn: $('profileOpenSettingsBtn'),
     timerMoreBtn: $('timerMoreBtn'), timerMoreMenu: $('timerMoreMenu'),
     menuPrevScramble: $('menuPrevScramble'), menuNextScramble: $('menuNextScramble'),
     menuManualScramble: $('menuManualScramble'), menuAddRecord: $('menuAddRecord'),
@@ -88,12 +76,6 @@
     recordsHeading: $('recordsHeading'), recSumCount: $('recSumCount'), recSumPb: $('recSumPb'), recSumMean: $('recSumMean'), recSumAo100: $('recSumAo100'),
     recordsFilters: $('recordsFilters'), recordsSortBtn: $('recordsSortBtn'), recordsCsvBtn: $('recordsCsvBtn'),
     recordsGrid: $('recordsGrid'), recordsEmpty: $('recordsEmpty'), recordsMoreBtn: $('recordsMoreBtn'),
-    contestAvatar: $('contestAvatar'), contestPlayerName: $('contestPlayerName'), contestPlayerBio: $('contestPlayerBio'),
-    contestStreakNum: $('contestStreakNum'), contestModeBar: $('contestModeBar'), contestCardTitle: $('contestCardTitle'),
-    contestPeriodTag: $('contestPeriodTag'), contestSlots: $('contestSlots'), contestAvgLabel: $('contestAvgLabel'),
-    contestCurrAvg: $('contestCurrAvg'), contestCurrBest: $('contestCurrBest'), contestBestEver: $('contestBestEver'),
-    contestStartBtn: $('contestStartBtn'), contestHistoryCount: $('contestHistoryCount'),
-    contestHistoryList: $('contestHistoryList'), contestHistoryEmpty: $('contestHistoryEmpty'),
     timerGroupName: $('timerGroupName'), coreAo5: $('coreAo5'), coreAo12: $('coreAo12'),
     coreAo50: $('coreAo50'), coreAo100: $('coreAo100'), coreMean: $('coreMean'),
     corePb: $('corePb'), coreCount: $('coreCount'), coreGlobalPb: $('coreGlobalPb'),
@@ -265,14 +247,6 @@
     reviewShowTarget: false
   };
   var VALID_HOLD_MS = [0, 200, 300, 500];
-  var profile = { name: '魔方手', bio: '', avatarType: 'emoji', avatar: '🧊' };
-  var profileDraftAvatar = { avatarType: 'emoji', avatar: '🧊' };
-  var profileOpen = false;
-  var challengeStore = null;
-  var contestMode = 'daily';
-  var activeContest = null;
-  var contestRandomStateCache = Object.create(null);
-  var contestBatchRequests = Object.create(null);
   var recordsFilter = 'all';
   var recordsSort = 'latest';
   var recordsPageLimit = 60;
@@ -466,10 +440,6 @@
       try { initBridge.setKeepScreenOn(settings.keepScreenOn); } catch (err) {}
     }
     store = window.StarCubeStore.create({ storage: storage });
-    if (window.StarCubeChallenge) {
-      challengeStore = window.StarCubeChallenge.create({ storage: storage, stats: Stats, puzzles: window.StarCubePuzzles });
-    }
-    loadProfile(storage);
     reviewLimit = settings.reviewRange === '100' ? 100 : settings.reviewRange === '50' ? 50 : settings.reviewRange;
     el.reviewRange.value = String(reviewLimit);
     backup = window.StarCubeBackup.create({ storage: storage, threshold: 100 });
@@ -601,9 +571,6 @@
     renderGroups();
     renderReview();
     renderRecordsView();
-    renderContestView();
-    renderContestBanner();
-    renderProfileUi();
     renderRecordDialog();
     renderAverageDialog();
     renderBackup();
@@ -612,18 +579,32 @@
     el.storageBanner.hidden = !memoryMode && !dataNotice;
   }
 
+  var VIEW_ORDER = ['timer', 'records', 'review', 'formulas'];
+
+  function syncNavIndicator() {
+    if (!el.navIndicator) return;
+    var activeBtn = currentView === 'timer' ? el.navTimer
+      : currentView === 'records' ? el.navRecords
+      : currentView === 'review' ? el.navReview
+      : el.navFormulas;
+    var nav = el.navIndicator.parentNode;
+    if (!activeBtn || activeBtn.hidden || !activeBtn.offsetWidth || !nav) return;
+    el.navIndicator.style.width = activeBtn.offsetWidth + 'px';
+    el.navIndicator.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+    if (nav.classList) nav.classList.add('has-indicator');
+  }
+
   function renderViews() {
     el.app.dataset.view = currentView;
     el.timerView.hidden = currentView !== 'timer';
     if (el.recordsView) el.recordsView.hidden = currentView !== 'records';
-    if (el.contestView) el.contestView.hidden = currentView !== 'contest';
     el.reviewView.hidden = currentView !== 'review';
     el.navTimer.setAttribute('aria-pressed', String(currentView === 'timer'));
     if (el.navRecords) el.navRecords.setAttribute('aria-pressed', String(currentView === 'records'));
-    if (el.navContest) el.navContest.setAttribute('aria-pressed', String(currentView === 'contest'));
     el.navReview.setAttribute('aria-pressed', String(currentView === 'review'));
     el.formulasView.hidden = currentView !== 'formulas';
     el.navFormulas.setAttribute('aria-pressed', String(currentView === 'formulas'));
+    syncNavIndicator();
   }
 
   function copyPlainText(text, toastMsg) {
@@ -689,7 +670,7 @@
   }
 
   function switchView(view) {
-    if (!canChangeGroup() || editingGroup !== null || !['timer', 'records', 'contest', 'review', 'formulas'].includes(view)) return;
+    if (!canChangeGroup() || editingGroup !== null || !VIEW_ORDER.includes(view)) return;
     if (view === 'formulas') {
       if (el.navFormulas.hidden || !window.StarCubeFormulas) return;
       ensureFormulaPractice();
@@ -697,17 +678,28 @@
     closeTimerMoreMenu();
     closeMobileSheet();
     if (currentView !== view) {
+      var prevIdx = VIEW_ORDER.indexOf(currentView);
+      var nextIdx = VIEW_ORDER.indexOf(view);
       if (currentView === 'formulas') formulaPractice.pause();
       currentView = view;
       if (view === 'records') recordsPageLimit = 60;
       if (!undoDeletions.length) undoMessage = '';
+      triggerNativeHaptic('tap');
       render();
+      var viewPanels = [el.timerView, el.recordsView, el.reviewView, el.formulasView];
+      viewPanels.forEach(function (panel) {
+        if (panel && panel.classList) panel.classList.remove('view-enter-right', 'view-enter-left');
+      });
+      var entered = view === 'timer' ? el.timerView : view === 'records' ? el.recordsView : view === 'review' ? el.reviewView : el.formulasView;
+      if (entered && entered.classList && prevIdx >= 0 && nextIdx >= 0) {
+        if (typeof entered.offsetWidth === 'number') void entered.offsetWidth;
+        entered.classList.add(nextIdx > prevIdx ? 'view-enter-right' : 'view-enter-left');
+      }
       window.scrollTo(0, 0);
     }
     if (view === 'formulas') formulaPractice.focus();
     else if (view === 'timer') el.pad.focus({ preventScroll: true });
     else if (view === 'records' && el.recordsView) el.recordsView.focus({ preventScroll: true });
-    else if (view === 'contest' && el.contestView) el.contestView.focus({ preventScroll: true });
     else el.reviewView.focus({ preventScroll: true });
   }
 
@@ -981,18 +973,149 @@
     el.net.replaceChildren(buildNetSvg(facelets, pid));
   }
 
+  function resetSheetTransform(panel, backdrop) {
+    if (panel) {
+      if (panel.classList) panel.classList.remove('is-sheet-dragging', 'is-sheet-settling');
+      if (panel.style) panel.style.transform = '';
+    }
+    if (backdrop && backdrop.style) backdrop.style.opacity = '';
+  }
+
+  function attachPullToDismiss(panel, options) {
+    if (!panel || typeof panel.addEventListener !== 'function') return;
+    var drag = null;
+    var settleTimer = 0;
+
+    function clearSettle() {
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = 0;
+      }
+      if (panel.classList) panel.classList.remove('is-sheet-settling');
+    }
+
+    function computeVelocity(samples, now) {
+      if (!samples || samples.length < 2) return 0;
+      var last = samples[samples.length - 1];
+      var i = samples.length - 2;
+      while (i > 0 && last[0] - samples[i][0] < 100) i--;
+      var dt = last[0] - samples[i][0];
+      if (dt <= 0) return 0;
+      if (now - last[0] > 120) return 0;
+      return (last[1] - samples[i][1]) / dt;
+    }
+
+    panel.addEventListener('pointerdown', function (event) {
+      if (window.innerWidth > 720 || !options.isOpen()) return;
+      if (drag || event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      var target = event.target;
+      if (target && target.closest && target.closest('#netPreview3dHost')) return;
+      var header = options.headerSelector && panel.querySelector ? panel.querySelector(options.headerSelector) : null;
+      var rect = panel.getBoundingClientRect ? panel.getBoundingClientRect() : null;
+      var inTopEdge = !!(rect && (event.clientY - rect.top) <= 40);
+      var inHeader = !!(header && target && (header === target || (header.contains && header.contains(target))));
+      var fromHeader = inTopEdge || inHeader;
+      if (fromHeader) {
+        if (target && target.closest && target.closest('button, a, input, select, textarea')) return;
+      } else {
+        if (target && target.closest && target.closest('button, a, input, select, textarea, .formula-orbit')) return;
+        if ((panel.scrollTop || 0) > 2) return;
+      }
+      clearSettle();
+      var now = event.timeStamp || Date.now();
+      drag = {
+        id: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        active: false,
+        dy: 0,
+        fromHeader: fromHeader,
+        samples: [[now, event.clientY]]
+      };
+    });
+
+    panel.addEventListener('pointermove', function (event) {
+      if (!drag || drag.id !== event.pointerId) return;
+      var dx = event.clientX - drag.startX;
+      var dy = event.clientY - drag.startY;
+      if (!drag.active) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (Math.abs(dx) >= Math.abs(dy) || (!drag.fromHeader && dy < 0)) {
+          drag = null;
+          return;
+        }
+        drag.active = true;
+        if (panel.classList) {
+          panel.classList.remove('is-sheet-settling');
+          panel.classList.add('is-sheet-dragging');
+        }
+        try { if (panel.setPointerCapture) panel.setPointerCapture(event.pointerId); } catch (err) {}
+      }
+      if (event.cancelable) event.preventDefault();
+      var events = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : null;
+      var list = events && events.length ? events : [event];
+      for (var i = 0; i < list.length; i++) {
+        drag.samples.push([list[i].timeStamp || Date.now(), list[i].clientY]);
+      }
+      if (drag.samples.length > 10) drag.samples.splice(0, drag.samples.length - 10);
+      drag.dy = dy;
+      var offset = dy >= 0 ? dy : -24 * (1 - Math.exp(dy / 48));
+      if (panel.style) panel.style.transform = 'translateY(' + offset.toFixed(1) + 'px)';
+      if (options.backdrop && options.backdrop.style) {
+        var h = Math.max(200, (panel.getBoundingClientRect && panel.getBoundingClientRect().height) || 320);
+        var ratio = Math.min(0.85, Math.max(0, offset) / h);
+        options.backdrop.style.opacity = String((1 - ratio).toFixed(2));
+      }
+    });
+
+    function finishDrag(event, cancelled) {
+      if (!drag || drag.id !== event.pointerId) return;
+      var current = drag;
+      drag = null;
+      if (!current.active) return;
+      var rect = panel.getBoundingClientRect ? panel.getBoundingClientRect() : null;
+      var panelH = Math.max(200, (rect && rect.height) || 320);
+      var velocity = computeVelocity(current.samples, event.timeStamp || Date.now());
+      var shouldDismiss = !cancelled && (current.dy > Math.min(110, panelH * 0.28) || (current.dy > 24 && velocity > 0.55));
+      if (shouldDismiss) {
+        resetSheetTransform(panel, options.backdrop);
+        triggerNativeHaptic('tap');
+        options.onDismiss();
+        return;
+      }
+      if (panel.classList) {
+        panel.classList.remove('is-sheet-dragging');
+        panel.classList.add('is-sheet-settling');
+      }
+      if (panel.style) panel.style.transform = 'translateY(0)';
+      if (options.backdrop && options.backdrop.style) options.backdrop.style.opacity = '';
+      settleTimer = setTimeout(function () {
+        settleTimer = 0;
+        resetSheetTransform(panel, options.backdrop);
+      }, 250);
+    }
+
+    panel.addEventListener('pointerup', function (event) { finishDrag(event, false); });
+    panel.addEventListener('pointercancel', function (event) { finishDrag(event, true); });
+  }
+
   function openMobileSheet(kind) {
     if (kind !== 'groups' && kind !== 'settings') return;
     if (detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY') return;
     activeMobileSheet = kind;
+    resetSheetTransform(el.trainingPanel, el.mobileSheetBackdrop);
+    resetSheetTransform(el.settingsPanel, el.mobileSheetBackdrop);
     if (el.trainingPanel) el.trainingPanel.classList.toggle('is-sheet-open', kind === 'groups');
     if (el.settingsPanel) el.settingsPanel.classList.toggle('is-sheet-open', kind === 'settings');
     if (el.mobileSheetBackdrop) el.mobileSheetBackdrop.hidden = false;
+    triggerNativeHaptic('tap');
   }
 
   function closeMobileSheet() {
     if (!activeMobileSheet) return;
     activeMobileSheet = null;
+    resetSheetTransform(el.trainingPanel, el.mobileSheetBackdrop);
+    resetSheetTransform(el.settingsPanel, el.mobileSheetBackdrop);
     if (el.trainingPanel) el.trainingPanel.classList.remove('is-sheet-open');
     if (el.settingsPanel) el.settingsPanel.classList.remove('is-sheet-open');
     if (el.mobileSheetBackdrop) el.mobileSheetBackdrop.hidden = true;
@@ -1400,12 +1523,11 @@
     var canToggle = canChangeGroup() && editingGroup === null;
     historyDetailButtons.forEach(function (button) { button.disabled = !canToggle; });
     recentDetailButtons.forEach(function (button) { button.disabled = !canToggle; });
-    [el.navTimer, el.navRecords, el.navContest, el.navReview, el.navFormulas, el.recentReview].forEach(function (button) {
+    [el.navTimer, el.navRecords, el.navReview, el.navFormulas, el.recentReview].forEach(function (button) {
       if (!button) return;
       button.disabled = !canToggle;
       button.title = canToggle ? '' : '请先完成当前操作';
     });
-    if (el.profileTrigger) el.profileTrigger.disabled = !canToggle;
     el.switchBtn.disabled = !canToggle;
     if (el.themeToggle) el.themeToggle.disabled = detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY';
     if (el.mobileGroupBtn) el.mobileGroupBtn.disabled = !canToggle;
@@ -1417,8 +1539,8 @@
         (!generating && (!currentPuzzle().usesWorker || (engineReady && !engineDead))));
       el.menuNextScramble.disabled = !canNextMenu;
     }
-    if (el.menuManualScramble) el.menuManualScramble.disabled = !canToggle || !!activeContest;
-    if (el.menuAddRecord) el.menuAddRecord.disabled = !canToggle || !!activeContest;
+    if (el.menuManualScramble) el.menuManualScramble.disabled = !canToggle;
+    if (el.menuAddRecord) el.menuAddRecord.disabled = !canToggle;
     el.soundToggle.disabled = !canToggle;
     el.soundToggle.setAttribute('aria-checked', String(settings.inspectionSound));
     el.soundPreview.disabled = !canToggle;
@@ -1590,43 +1712,6 @@
     }, 650);
   }
 
-  function loadProfile(storage) {
-    try {
-      var raw = storage ? storage.getItem(PROFILE_KEY) : null;
-      var parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed === 'object') {
-        if (typeof parsed.name === 'string' && parsed.name.trim()) profile.name = parsed.name.trim().slice(0, 20);
-        if (typeof parsed.bio === 'string') profile.bio = parsed.bio.trim().slice(0, 40);
-        if (parsed.avatarType === 'image' && typeof parsed.avatar === 'string' && parsed.avatar.indexOf('data:image/') === 0) {
-          profile.avatarType = 'image';
-          profile.avatar = parsed.avatar;
-        } else if (typeof parsed.avatar === 'string' && parsed.avatar) {
-          profile.avatarType = 'emoji';
-          profile.avatar = parsed.avatar;
-        }
-      }
-    } catch (err) {}
-  }
-
-  function persistProfile() {
-    if (memoryMode) return;
-    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
-    catch (err) { showToast('头像或资料保存失败，可能超出存储限制'); }
-  }
-
-  function renderAvatarInto(node, data) {
-    if (!node) return;
-    var info = data || profile;
-    if (info.avatarType === 'image' && info.avatar && info.avatar.indexOf('data:image/') === 0) {
-      var img = document.createElement('img');
-      img.src = info.avatar;
-      img.alt = '';
-      node.replaceChildren(img);
-    } else {
-      node.textContent = info.avatar || '🧊';
-    }
-  }
-
   function renderHeatmap(container, infoNode, activity) {
     if (!container || !activity) return;
     var fragment = document.createDocumentFragment();
@@ -1649,120 +1734,6 @@
     if (infoNode) {
       infoNode.textContent = '近 ' + activity.weeks + ' 周 · 活跃 ' + activity.activeDays + ' 天 · 连续 ' + activity.streakDays + ' 天';
     }
-  }
-
-  function renderProfileUi() {
-    renderAvatarInto(el.topbarAvatar, profile);
-    if (el.topbarProfileName) el.topbarProfileName.textContent = profile.name || '魔方手';
-    renderAvatarInto(el.contestAvatar, profile);
-    if (el.contestPlayerName) el.contestPlayerName.textContent = profile.name || '魔方手';
-    if (el.contestPlayerBio) {
-      el.contestPlayerBio.textContent = profile.bio || '点击右上角头像可自定义昵称与头像';
-    }
-    if (el.profileHeadName) el.profileHeadName.textContent = profile.name || '魔方手';
-    if (el.profileHeadBio) el.profileHeadBio.textContent = profile.bio || '点击下方可自定义昵称与目标';
-    var act = Review.activityStats ? Review.activityStats(allRecords, Date.now(), 16) : null;
-    if (el.profileTotalSolves) el.profileTotalSolves.textContent = String(act ? act.totalSolves : allRecords.length);
-    if (el.profileTotalHours && act) {
-      el.profileTotalHours.textContent = (act.totalEffectiveMs / 3600000).toFixed(1) + 'h';
-    }
-    if (el.profileTotalDays && act) {
-      el.profileTotalDays.textContent = String(act.activeDays);
-    }
-    if (el.profileStreakDays) {
-      el.profileStreakDays.textContent = act ? String(act.streakDays) : '0';
-    }
-    if (el.profileBestSingle) {
-      var bestAll = Stats.personalBest(allRecords);
-      el.profileBestSingle.textContent = bestAll ? formatDisplayMs(bestAll.value) : '—';
-    }
-    if (el.profileTotalContests && challengeStore) {
-      el.profileTotalContests.textContent = String(challengeStore.totalCompleted());
-    }
-  }
-
-  function openProfileDialog() {
-    if (!el.profileDialog || detailsOpen() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY') return;
-    closeTimerMoreMenu();
-    closeMobileSheet();
-    profileOpen = true;
-    profileDraftAvatar = { avatarType: profile.avatarType, avatar: profile.avatar };
-    renderAvatarInto(el.profilePreviewAvatar, profileDraftAvatar);
-    if (el.profileNameInput) el.profileNameInput.value = profile.name || '';
-    if (el.profileBioInput) el.profileBioInput.value = profile.bio || '';
-    if (el.profilePresets && el.profilePresets.querySelectorAll) {
-      el.profilePresets.querySelectorAll('button').forEach(function (btn) {
-        var emoji = btn.getAttribute('data-avatar');
-        btn.setAttribute('aria-pressed', String(profileDraftAvatar.avatarType === 'emoji' && profileDraftAvatar.avatar === emoji));
-      });
-    }
-    renderProfileUi();
-    if (el.profileHeatmap && Review.activityStats) {
-      renderHeatmap(el.profileHeatmap, el.profileHeatmapInfo, Review.activityStats(allRecords, Date.now(), 16));
-    }
-    if (!el.profileDialog.open && typeof el.profileDialog.showModal === 'function') {
-      el.profileDialog.showModal();
-    }
-  }
-
-  function closeProfileDialog() {
-    if (!profileOpen && (!el.profileDialog || !el.profileDialog.open)) return;
-    profileOpen = false;
-    if (el.profileHeatmap) el.profileHeatmap.replaceChildren();
-    if (el.profileDialog && el.profileDialog.open) el.profileDialog.close();
-  }
-
-  function handleAvatarFile() {
-    var file = el.profileAvatarFile && el.profileAvatarFile.files && el.profileAvatarFile.files[0];
-    if (!file) return;
-    el.profileAvatarFile.value = '';
-    if (typeof FileReader !== 'function' || typeof Image !== 'function') {
-      showToast('当前环境不支持读取图片');
-      return;
-    }
-    var reader = new FileReader();
-    reader.onload = function () {
-      var img = new Image();
-      img.onload = function () {
-        try {
-          var canvas = document.createElement('canvas');
-          var size = 160;
-          canvas.width = size;
-          canvas.height = size;
-          var ctx = canvas.getContext('2d');
-          var minSide = Math.min(img.width, img.height);
-          var sx = (img.width - minSide) / 2;
-          var sy = (img.height - minSide) / 2;
-          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-          var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-          profileDraftAvatar = { avatarType: 'image', avatar: dataUrl };
-          renderAvatarInto(el.profilePreviewAvatar, profileDraftAvatar);
-          if (el.profilePresets && el.profilePresets.querySelectorAll) {
-            el.profilePresets.querySelectorAll('button').forEach(function (btn) { btn.setAttribute('aria-pressed', 'false'); });
-          }
-          showToast('已载入新头像，点击保存生效');
-        } catch (err) {
-          showToast('头像裁剪失败，请换一张图片');
-        }
-      };
-      img.onerror = function () { showToast('无法解析该图片文件'); };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function saveProfile(event) {
-    if (event && event.preventDefault) event.preventDefault();
-    var nextName = el.profileNameInput ? el.profileNameInput.value.trim().slice(0, 20) : '';
-    var nextBio = el.profileBioInput ? el.profileBioInput.value.trim().slice(0, 40) : '';
-    profile.name = nextName || '魔方手';
-    profile.bio = nextBio;
-    profile.avatarType = profileDraftAvatar.avatarType;
-    profile.avatar = profileDraftAvatar.avatar;
-    persistProfile();
-    renderProfileUi();
-    closeProfileDialog();
-    showToast('已保存个人名片');
   }
 
   function computePbUidSet(list) {
@@ -1864,232 +1835,9 @@
     el.recordsGrid.replaceChildren(fragment);
   }
 
-  function renderContestBanner() {
-    if (!el.contestBanner) return;
-    if (!activeContest) {
-      el.contestBanner.hidden = true;
-      return;
-    }
-    var label = activeContest.type === 'weekly' ? '周赛' : '日赛';
-    var total = activeContest.scrambles.length;
-    el.contestBannerText.textContent = currentPuzzle().name + ' ' + label + ' · 第 ' + (activeContest.index + 1) + ' / ' + total + ' 把';
-    el.contestBanner.hidden = false;
-  }
-
-  function contestCacheKey(type, puzzleId, period) {
-    return type + ':' + puzzleId + ':' + period;
-  }
-
-  function applyCachedContestScrambles(type, puzzleId, period, list) {
-    if (!activeContest || activeContest.type !== type || activeContest.puzzle !== puzzleId || activeContest.period !== period) return;
-    if (!Array.isArray(list) || !list.length) return;
-    var nextScrambles = activeContest.scrambles.slice();
-    for (var i = activeContest.index; i < nextScrambles.length && i < list.length; i++) {
-      if (list[i] && list[i].algorithm && list[i].facelets) {
-        nextScrambles[i] = {
-          algorithm: list[i].algorithm,
-          facelets: list[i].facelets,
-          puzzle: puzzleId
-        };
-      }
-    }
-    activeContest.scrambles = nextScrambles;
-    if (currentView === 'timer' && state === 'IDLE' && !scrambleUsed && !press && !activeScramble) {
-      loadActiveContestScramble();
-      render();
-    }
-  }
-
-  function ensureContestRandomState(type, puzzleId, period, total) {
-    if (puzzleId !== '333' && puzzleId !== '333oh') return;
-    var key = contestCacheKey(type, puzzleId, period);
-    var existing = contestRandomStateCache[key];
-    if (existing && existing.scrambles) {
-      applyCachedContestScrambles(type, puzzleId, period, existing.scrambles);
-      return;
-    }
-    if (!engineReady || engineDead) return;
-    if (existing && existing.pending) return;
-
-    var seeds = [];
-    for (var i = 0; i < total; i++) {
-      seeds.push('StarCube:' + key + ':solve-' + (i + 1));
-    }
-
-    if (engineMode === 'main' && self.StarCubeSolver && typeof self.StarCubeSolver.scramble === 'function') {
-      try {
-        var syncList = seeds.map(function (seed) {
-          var res = self.StarCubeSolver.scramble({ seed: seed });
-          return { algorithm: res.algorithm, facelets: res.facelets, puzzle: puzzleId };
-        });
-        contestRandomStateCache[key] = { scrambles: syncList, pending: false };
-        applyCachedContestScrambles(type, puzzleId, period, syncList);
-      } catch (err) {}
-      return;
-    }
-
-    if (engineMode === 'worker' && worker) {
-      var reqId = ++requestSerial;
-      contestRandomStateCache[key] = { scrambles: null, pending: true };
-      contestBatchRequests[reqId] = { cacheKey: key, type: type, puzzleId: puzzleId, period: period };
-      try {
-        worker.postMessage({ cmd: 'scrambleBatch', requestId: reqId, seeds: seeds });
-      } catch (err) {
-        delete contestBatchRequests[reqId];
-        delete contestRandomStateCache[key];
-      }
-    }
-  }
-
-  function renderContestView() {
-    if (currentView !== 'contest' || !challengeStore || !el.contestSlots) return;
-    var puzzle = currentPuzzle();
-    var data = challengeStore.getOrInit(contestMode, puzzle.id);
-    var entry = data.entry;
-    var summary = data.summary;
-    var isWeekly = contestMode === 'weekly';
-    if (!summary.completed) ensureContestRandomState(contestMode, puzzle.id, entry.period, summary.total);
-
-    if (el.contestStreakNum) el.contestStreakNum.textContent = String(challengeStore.dailyStreak());
-    if (el.contestModeBar && el.contestModeBar.querySelectorAll) {
-      el.contestModeBar.querySelectorAll('button').forEach(function (btn) {
-        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-contest-type') === contestMode));
-      });
-    }
-    if (el.contestCardTitle) el.contestCardTitle.textContent = (isWeekly ? '本周 ' : '今日 ') + puzzle.name + (isWeekly ? ' 周赛' : ' 日赛');
-    if (el.contestPeriodTag) el.contestPeriodTag.textContent = entry.period;
-    if (el.contestAvgLabel) el.contestAvgLabel.textContent = isWeekly ? '本场 Ao12' : '本场 Ao5';
-
-    el.contestSlots.classList.toggle('is-weekly', isWeekly);
-    var slotFrag = document.createDocumentFragment();
-    for (var i = 0; i < summary.total; i++) {
-      var solve = entry.solves[i];
-      var slot = document.createElement('div');
-      slot.className = 'contest-slot' + (solve ? ' is-done' : i === entry.solves.length ? ' is-next' : '') + (solve && solve.penalty === 'dnf' ? ' is-dnf' : '');
-      var idxEl = document.createElement('span');
-      idxEl.className = 'contest-slot-idx';
-      idxEl.textContent = '#' + (i + 1);
-      var valEl = document.createElement('span');
-      valEl.className = 'contest-slot-val';
-      valEl.textContent = solve ? formatDisplayResult(solve) : (i === entry.solves.length ? '待打' : '—');
-      slot.appendChild(idxEl);
-      slot.appendChild(valEl);
-      slotFrag.appendChild(slot);
-    }
-    el.contestSlots.replaceChildren(slotFrag);
-
-    if (el.contestCurrAvg) {
-      el.contestCurrAvg.textContent = summary.average === null ? '—' : summary.average === 'DNF' ? 'DNF' : formatDisplayMs(summary.average);
-    }
-    if (el.contestCurrBest) {
-      el.contestCurrBest.textContent = summary.best === null ? '—' : formatDisplayMs(summary.best);
-    }
-    var bestEver = challengeStore.bestAverage(contestMode, puzzle.id);
-    if (el.contestBestEver) {
-      el.contestBestEver.textContent = bestEver === null ? '—' : formatDisplayMs(bestEver);
-    }
-    if (el.contestStartBtn) {
-      if (summary.completed) {
-        el.contestStartBtn.textContent = (isWeekly ? '本周' : '今日') + '已完赛 ✓';
-        el.contestStartBtn.disabled = true;
-      } else {
-        el.contestStartBtn.disabled = false;
-        el.contestStartBtn.textContent = entry.solves.length === 0
-          ? ('开始' + (isWeekly ? '本周' : '今日') + '第 1 把')
-          : ('继续第 ' + (entry.solves.length + 1) + ' / ' + summary.total + ' 把');
-      }
-    }
-
-    var historyList = challengeStore.history(contestMode, puzzle.id);
-    if (el.contestHistoryCount) el.contestHistoryCount.textContent = historyList.length + ' 场';
-    if (el.contestHistoryEmpty) el.contestHistoryEmpty.hidden = historyList.length > 0;
-    if (el.contestHistoryList) {
-      var histFrag = document.createDocumentFragment();
-      historyList.slice(0, 30).forEach(function (item) {
-        var li = document.createElement('li');
-        li.className = 'contest-history-item';
-        var left = document.createElement('div');
-        left.className = 'contest-history-left';
-        var p = document.createElement('span');
-        p.className = 'contest-history-period';
-        p.textContent = item.period + (item.completedAt ? '' : '（进行中 ' + item.solves.length + '/' + (item.type === 'weekly' ? 12 : 5) + '）');
-        var sub = document.createElement('span');
-        sub.className = 'contest-history-sub';
-        sub.textContent = '单次最佳：' + (item.best !== null ? formatDisplayMs(item.best) : '—');
-        left.appendChild(p);
-        left.appendChild(sub);
-
-        var score = document.createElement('span');
-        score.className = 'contest-history-score';
-        score.textContent = item.average === null ? '进行中' : item.average === 'DNF' ? 'DNF' : formatDisplayMs(item.average);
-
-        li.appendChild(left);
-        li.appendChild(score);
-        histFrag.appendChild(li);
-      });
-      el.contestHistoryList.replaceChildren(histFrag);
-    }
-  }
-
-  function loadActiveContestScramble() {
-    if (!activeContest) return;
-    var scr = activeContest.scrambles[activeContest.index];
-    if (!scr) return;
-    if (genTimer) { clearTimeout(genTimer); genTimer = 0; }
-    generating = false;
-    pendingRequestId = null;
-    genFailed = false;
-    currentScramble = {
-      algorithm: scr.algorithm,
-      facelets: scr.facelets,
-      puzzle: activeContest.puzzle,
-      requestId: ++requestSerial,
-      contest: true
-    };
-    scrambleUsed = false;
-    if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
-  }
-
-  function startContestSession() {
-    if (!challengeStore || !canChangeGroup() || editingGroup !== null) return;
-    var puzzle = currentPuzzle();
-    var data = challengeStore.getOrInit(contestMode, puzzle.id);
-    if (data.summary.completed) return;
-    var scrambles = data.scrambles.slice();
-    var cacheEntry = contestRandomStateCache[contestCacheKey(contestMode, puzzle.id, data.entry.period)];
-    if (cacheEntry && cacheEntry.scrambles) {
-      for (var i = data.entry.solves.length; i < scrambles.length && i < cacheEntry.scrambles.length; i++) {
-        scrambles[i] = {
-          algorithm: cacheEntry.scrambles[i].algorithm,
-          facelets: cacheEntry.scrambles[i].facelets,
-          puzzle: puzzle.id
-        };
-      }
-    }
-    activeContest = {
-      type: contestMode,
-      puzzle: puzzle.id,
-      period: data.entry.period,
-      scrambles: scrambles,
-      index: data.entry.solves.length
-    };
-    loadActiveContestScramble();
-    ensureContestRandomState(contestMode, puzzle.id, data.entry.period, data.summary.total);
-    switchView('timer');
-    showToast((contestMode === 'weekly' ? '周赛' : '日赛') + '第 ' + (activeContest.index + 1) + ' 把准备就绪');
-  }
-
-  function exitContestSession(silent) {
-    if (!activeContest) return;
-    activeContest = null;
-    renderContestBanner();
-    requestScramble(true);
-    if (!silent) showToast('已退出赛事模式');
-  }
-
   function detailsOpen() {
     return !!selectedRecordUid || selectedAverage !== null || deletingGroupId !== null ||
-      profileOpen || manualScrambleOpen || manualRecordOpen;
+      manualScrambleOpen || manualRecordOpen;
   }
 
   function renderBackup() {
@@ -2301,7 +2049,6 @@
     reviewSelectedUid = null;
     el.historyBody.scrollTop = 0;
     if (activeMobileSheet === 'groups') closeMobileSheet();
-    if (activeContest && currentPuzzleId() !== activeContest.puzzle) activeContest = null;
     dataChanged();
     var nextPuzzle = currentPuzzleId();
     if (nextPuzzle !== prevPuzzle) {
@@ -2973,6 +2720,7 @@
     timerMoreOpen = !timerMoreOpen;
     el.timerMoreMenu.hidden = !timerMoreOpen;
     if (el.timerMoreBtn) el.timerMoreBtn.setAttribute('aria-expanded', String(timerMoreOpen));
+    if (timerMoreOpen) triggerNativeHaptic('tap');
   }
 
   function prevScrambleInHistory() {
@@ -3014,7 +2762,7 @@
 
   function openManualScrambleDialog() {
     closeTimerMoreMenu();
-    if (!el.manualScrambleDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null || activeContest) return;
+    if (!el.manualScrambleDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null) return;
     closeMobileSheet();
     manualScrambleOpen = true;
     if (el.manualScrambleError) el.manualScrambleError.textContent = '';
@@ -3097,7 +2845,7 @@
 
   function openManualRecordDialog() {
     closeTimerMoreMenu();
-    if (!el.manualRecordDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null || activeContest) return;
+    if (!el.manualRecordDialog || detailsOpen() || !canChangeGroup() || editingGroup !== null) return;
     closeMobileSheet();
     manualRecordOpen = true;
     if (el.manualRecordError) el.manualRecordError.textContent = '';
@@ -3193,7 +2941,6 @@
     var record = allRecords.find(function (item) { return item.uid === uid; });
     if (!record) { render(); return; }
     saveRecord(Object.assign({}, record, { penalty: penalty }));
-    if (challengeStore) challengeStore.updateSolvePenalty(uid, penalty);
     render();
     if (selectedRecordUid) el.recordFeedback.textContent = memoryMode ? '已在本页修改；请导出备份保存。' : '已保存，统计与曲线已更新。';
   }
@@ -3410,26 +3157,6 @@
       }
     }
 
-    if (activeContest && challengeStore) {
-      var contestRes = challengeStore.recordSolve(activeContest.type, activeContest.puzzle, activeContest.period, activeContest.index, record);
-      if (contestRes.justCompleted) {
-        var modeName = activeContest.type === 'weekly' ? '周赛' : '日赛';
-        var avgText = contestRes.summary.average === 'DNF' ? 'DNF' : contestRes.summary.average !== null ? formatDisplayMs(contestRes.summary.average) : '—';
-        activeContest = null;
-        if (!celebrated) {
-          celebrateMilestone(contestRes.isNewBest ? ('🏆 新' + modeName + '纪录 · ' + avgText) : ('🎉 完成' + modeName + ' · ' + avgText));
-        }
-        render();
-        requestScramble(true);
-        showToast(modeName + '完赛！成绩：' + avgText);
-        return;
-      }
-      activeContest.index = contestRes.entry.solves.length;
-      loadActiveContestScramble();
-      render();
-      return;
-    }
-
     render();
     requestScramble(true);
   }
@@ -3576,31 +3303,7 @@
       acceptScramble(data);
       return;
     }
-    if (data.cmd === 'scrambleBatch') {
-      var batchMeta = contestBatchRequests[data.requestId];
-      if (!batchMeta) return;
-      delete contestBatchRequests[data.requestId];
-      var list = Array.isArray(data.results) ? data.results.map(function (item) {
-        var alg = String((item && item.algorithm) || '').replace(/\s+/g, ' ').trim();
-        var fl = String((item && item.facelets) || '');
-        if (!isValidAlgorithm(alg) || !/^[URFDLB]{54}$/.test(fl)) return null;
-        return { algorithm: alg, facelets: fl, puzzle: batchMeta.puzzleId };
-      }) : [];
-      if (list.length && list.every(Boolean)) {
-        contestRandomStateCache[batchMeta.cacheKey] = { scrambles: list, pending: false };
-        applyCachedContestScrambles(batchMeta.type, batchMeta.puzzleId, batchMeta.period, list);
-      } else {
-        delete contestRandomStateCache[batchMeta.cacheKey];
-      }
-      return;
-    }
     if (data.cmd === 'error') {
-      if (data.requestId !== undefined && Object.prototype.hasOwnProperty.call(contestBatchRequests, data.requestId)) {
-        var failedMeta = contestBatchRequests[data.requestId];
-        delete contestBatchRequests[data.requestId];
-        if (failedMeta) delete contestRandomStateCache[failedMeta.cacheKey];
-        return;
-      }
       if (!engineReady) {
         fallbackToMain(data.message || 'Worker 初始化失败');
       } else {
@@ -3716,7 +3419,6 @@
       record.penalty = record.penalty === 'dnf' ? 'ok' : 'dnf';
     }
     saveRecord(record);
-    if (challengeStore) challengeStore.updateSolvePenalty(record.uid, record.penalty);
     render();
   }
 
@@ -4225,12 +3927,6 @@
     if (!memoryMode) readStore();
     var payload = store.exportData({ groups: groups, records: allRecords });
     payload.exportedAt = new Date().toISOString();
-    var hasCustomProfile = profile.name !== '魔方手' || !!profile.bio || profile.avatarType !== 'emoji' || profile.avatar !== '🧊';
-    if (hasCustomProfile) payload.profile = profile;
-    if (challengeStore) {
-      var exportedChallenges = challengeStore.exportAll();
-      if (Object.keys(exportedChallenges).length > 0) payload.challenges = exportedChallenges;
-    }
     var jsonText = JSON.stringify(payload, null, 2);
     var filename = 'starcube-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     var groupCount = groups.length;
@@ -4320,24 +4016,6 @@
     render();
     file.text().then(function (raw) {
       var result = store.importRecords(raw);
-      try {
-        var extra = JSON.parse(raw);
-        if (extra && typeof extra === 'object') {
-          if (extra.challenges && challengeStore) challengeStore.importAll(extra.challenges);
-          if (extra.profile && typeof extra.profile === 'object' && typeof extra.profile.name === 'string' && extra.profile.name.trim()) {
-            profile.name = extra.profile.name.trim().slice(0, 20);
-            if (typeof extra.profile.bio === 'string') profile.bio = extra.profile.bio.trim().slice(0, 40);
-            if (extra.profile.avatarType === 'image' && typeof extra.profile.avatar === 'string' && extra.profile.avatar.indexOf('data:image/') === 0) {
-              profile.avatarType = 'image';
-              profile.avatar = extra.profile.avatar;
-            } else if (typeof extra.profile.avatar === 'string' && extra.profile.avatar) {
-              profile.avatarType = 'emoji';
-              profile.avatar = extra.profile.avatar;
-            }
-            persistProfile();
-          }
-        }
-      } catch (err) {}
       readStore();
       if (result.formulaStudyAdded && formulaPractice) formulaPractice.refreshStudy();
       el.feedback.textContent = '已导入 ' + result.added + ' 条，跳过 ' + result.skipped + ' 条重复或已删除成绩' +
@@ -4427,54 +4105,7 @@
 
     el.navTimer.addEventListener('click', function () { switchView('timer'); });
     if (el.navRecords) el.navRecords.addEventListener('click', function () { switchView('records'); });
-    if (el.navContest) el.navContest.addEventListener('click', function () { switchView('contest'); });
     el.navReview.addEventListener('click', function () { switchView('review'); });
-    if (el.contestBannerExit) el.contestBannerExit.addEventListener('click', function () { exitContestSession(false); });
-    if (el.profileTrigger) el.profileTrigger.addEventListener('click', openProfileDialog);
-    if (el.profileClose) el.profileClose.addEventListener('click', closeProfileDialog);
-    if (el.profileDialog) {
-      el.profileDialog.addEventListener('cancel', function (event) { event.preventDefault(); closeProfileDialog(); });
-      el.profileDialog.addEventListener('close', function () { if (!el.profileDialog.open && profileOpen) closeProfileDialog(); });
-      el.profileDialog.addEventListener('click', function (event) { if (event.target === el.profileDialog) closeProfileDialog(); });
-    }
-    if (el.profileUploadBtn && el.profileAvatarFile) {
-      el.profileUploadBtn.addEventListener('click', function () { el.profileAvatarFile.click(); });
-      el.profileAvatarFile.addEventListener('change', handleAvatarFile);
-    }
-    if (el.profilePresets && el.profilePresets.querySelectorAll) {
-      el.profilePresets.querySelectorAll('button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var emoji = btn.getAttribute('data-avatar') || '🧊';
-          profileDraftAvatar = { avatarType: 'emoji', avatar: emoji };
-          renderAvatarInto(el.profilePreviewAvatar, profileDraftAvatar);
-          el.profilePresets.querySelectorAll('button').forEach(function (other) {
-            other.setAttribute('aria-pressed', String(other === btn));
-          });
-        });
-      });
-    }
-    if (el.profileForm) el.profileForm.addEventListener('submit', saveProfile);
-    if (el.profileOpenSettingsBtn) el.profileOpenSettingsBtn.addEventListener('click', function () {
-      closeProfileDialog();
-      if (isTouchOnlyUi()) {
-        switchView('timer');
-        openMobileSheet('settings');
-      } else {
-        switchView('timer');
-        if (el.settingsPanel && typeof el.settingsPanel.scrollIntoView === 'function') {
-          el.settingsPanel.scrollIntoView({ behavior: 'auto', block: 'start' });
-        }
-        if (el.soundToggle && typeof el.soundToggle.focus === 'function') {
-          el.soundToggle.focus({ preventScroll: true });
-        }
-      }
-    });
-    if (el.profileHeatmap) el.profileHeatmap.addEventListener('click', function (event) {
-      var cell = event.target && event.target.closest ? event.target.closest('.heatmap-cell') : null;
-      if (cell && el.profileHeatmapInfo) {
-        el.profileHeatmapInfo.textContent = cell.getAttribute('data-day-info') || '';
-      }
-    });
     if (el.reviewHeatmap) el.reviewHeatmap.addEventListener('click', function (event) {
       var cell = event.target && event.target.closest ? event.target.closest('.heatmap-cell') : null;
       if (cell && el.reviewHeatmapInfo) {
@@ -4552,19 +4183,52 @@
       var button = event.target.closest('[data-record-uid]');
       if (button) openRecord(button.getAttribute('data-record-uid'), button);
     });
-    if (el.contestModeBar && el.contestModeBar.querySelectorAll) {
-      el.contestModeBar.querySelectorAll('button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var type = btn.getAttribute('data-contest-type');
-          if (type !== 'daily' && type !== 'weekly') return;
-          contestMode = type;
-          renderContestView();
-        });
-      });
-    }
-    if (el.contestStartBtn) el.contestStartBtn.addEventListener('click', startContestSession);
     el.navFormulas.hidden = !window.StarCubeFormulas;
     el.navFormulas.addEventListener('click', function () { switchView('formulas'); });
+    window.addEventListener('resize', syncNavIndicator);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncNavIndicator);
+    attachPullToDismiss(el.trainingPanel, {
+      isOpen: function () { return activeMobileSheet === 'groups'; },
+      onDismiss: closeMobileSheet,
+      backdrop: el.mobileSheetBackdrop,
+      headerSelector: '.sheet-head'
+    });
+    attachPullToDismiss(el.settingsPanel, {
+      isOpen: function () { return activeMobileSheet === 'settings'; },
+      onDismiss: closeMobileSheet,
+      backdrop: el.mobileSheetBackdrop,
+      headerSelector: '.sheet-head'
+    });
+    attachPullToDismiss(el.recordDialog, {
+      isOpen: function () { return !!(el.recordDialog && el.recordDialog.open); },
+      onDismiss: closeDetail,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.averageDialog, {
+      isOpen: function () { return !!(el.averageDialog && el.averageDialog.open); },
+      onDismiss: closeAverage,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.netPreviewDialog, {
+      isOpen: function () { return !!(el.netPreviewDialog && el.netPreviewDialog.open); },
+      onDismiss: closeNetPreview,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.groupDeleteDialog, {
+      isOpen: function () { return !!(el.groupDeleteDialog && el.groupDeleteDialog.open); },
+      onDismiss: closeGroupDeleteDialog,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.manualScrambleDialog, {
+      isOpen: function () { return !!(el.manualScrambleDialog && el.manualScrambleDialog.open); },
+      onDismiss: closeManualScrambleDialog,
+      headerSelector: '.record-heading'
+    });
+    attachPullToDismiss(el.manualRecordDialog, {
+      isOpen: function () { return !!(el.manualRecordDialog && el.manualRecordDialog.open); },
+      onDismiss: closeManualRecordDialog,
+      headerSelector: '.record-heading'
+    });
     el.recentReview.addEventListener('click', function () { switchView('review'); });
     el.recentList.addEventListener('click', function (event) {
       if (currentView !== 'timer') return;
@@ -5001,10 +4665,6 @@
     }
     if (manualRecordOpen || (el.manualRecordDialog && el.manualRecordDialog.open)) {
       closeManualRecordDialog();
-      return true;
-    }
-    if (profileOpen || (el.profileDialog && el.profileDialog.open)) {
-      closeProfileDialog();
       return true;
     }
     if (netPreviewOpen || (el.netPreviewDialog && el.netPreviewDialog.open)) {

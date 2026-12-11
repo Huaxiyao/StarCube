@@ -431,7 +431,16 @@
     }
 
     function showPage(page, focus) {
-      pages.forEach(panel => { panel.hidden = panel !== page; });
+      const prevIdx = pages.findIndex(panel => !panel.hidden);
+      const nextIdx = pages.indexOf(page);
+      pages.forEach(panel => {
+        panel.hidden = panel !== page;
+        if (panel.classList) panel.classList.remove('formula-page-push', 'formula-page-pop');
+      });
+      if (prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx && page.classList) {
+        void page.offsetWidth;
+        page.classList.add(nextIdx > prevIdx ? 'formula-page-push' : 'formula-page-pop');
+      }
       root.scrollTo(0, 0);
       if (focus && typeof focus.focus === 'function') focus.focus();
     }

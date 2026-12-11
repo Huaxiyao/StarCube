@@ -197,10 +197,15 @@ main { min-width:0; }
 .undo-dismiss { display:none; }
 
 /* 分段胶囊导航 */
-.view-nav { display:inline-flex; align-items:center; gap:4px; padding:4px; background:var(--control); border-radius:12px; }
-.nav-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 18px; color:var(--muted); border-radius:9px; font-size:0.875rem; font-weight:600; white-space:nowrap; }
+.view-nav { position:relative; display:inline-flex; align-items:center; gap:4px; padding:4px; background:var(--control); border-radius:12px; }
+.nav-indicator { position:absolute; top:4px; bottom:4px; left:0; width:0; border-radius:9px; background:var(--accent-fill); box-shadow:0 1px 3px rgb(15 23 42 / .18); pointer-events:none; opacity:0; z-index:0; transition:transform 280ms cubic-bezier(.22,1,.36,1), width 280ms cubic-bezier(.22,1,.36,1), opacity 160ms ease; will-change:transform,width; }
+.view-nav.has-indicator .nav-indicator { opacity:1; }
+.nav-button { position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 18px; color:var(--muted); border-radius:9px; font-size:0.875rem; font-weight:600; white-space:nowrap; transition:color 180ms ease, transform 140ms cubic-bezier(.22,1,.36,1), background-color 180ms ease; }
+.nav-button:active:not(:disabled) { transform:scale(.95); }
 .nav-button svg { width:17px; height:17px; flex:none; }
 .nav-button[aria-pressed="true"] { background:var(--accent-fill); color:var(--on-accent); box-shadow:0 1px 3px rgb(15 23 42 / .18); }
+.view-nav.has-indicator .nav-button[aria-pressed="true"],
+.view-nav.has-indicator .nav-button[aria-pressed="true"]:active:not(:disabled) { background:transparent; box-shadow:none; }
 .nav-button[aria-pressed="true"]:disabled { opacity:.72; }
 
 .topbar-right { margin-left:auto; display:flex; align-items:center; gap:10px; min-width:0; }
@@ -518,8 +523,10 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .update-notes { margin:0; padding:10px 12px; border-radius:10px; background:var(--panel); border:1px solid var(--line-soft); font-size:0.75rem; line-height:1.55; color:var(--text); white-space:pre-line; max-height:140px; overflow-y:auto; }
 
 /* 弹窗样式 */
-.record-dialog { width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin:auto; padding:24px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--panel); color:var(--text); box-shadow:var(--shadow-lg); overflow-y:auto; overscroll-behavior:contain; }
+.record-dialog { width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin:auto; padding:24px; border:1px solid var(--line-soft); border-radius:var(--radius-lg); background:var(--panel); color:var(--text); box-shadow:var(--shadow-lg); overflow-y:auto; overscroll-behavior:contain; will-change:transform; }
+.record-dialog[open] { animation:dialog-pop-in 210ms cubic-bezier(.22,1,.36,1) both; }
 .record-dialog::backdrop { background:var(--backdrop); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
+.record-dialog[open]::backdrop { animation:backdrop-fade-in 180ms ease-out both; }
 
 .average-trigger { display:block; min-height:44px; min-width:44px; padding:0; background:transparent; color:inherit; font:inherit; text-align:left; letter-spacing:inherit; }
 .average-trigger:not(:disabled) { text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:5px; }
@@ -638,41 +645,73 @@ button:active:not(:disabled) { background:var(--control-active); }
 }
 
 @keyframes sheet-up {
-  from { opacity:.6; transform:translateY(24px); }
+  from { opacity:.4; transform:translateY(100%); }
   to { opacity:1; transform:translateY(0); }
 }
+@keyframes backdrop-fade-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@keyframes dialog-pop-in {
+  from { opacity:0; transform:translateY(10px) scale(.96); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes dialog-sheet-in {
+  from { opacity:.35; transform:translateY(42px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes popover-in {
+  from { opacity:0; transform:translateY(-6px) scale(.92); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes view-in-right {
+  from { opacity:0; transform:translateX(14px); }
+  to { opacity:1; transform:translateX(0); }
+}
+@keyframes view-in-left {
+  from { opacity:0; transform:translateX(-14px); }
+  to { opacity:1; transform:translateX(0); }
+}
+.view-enter-right { animation:view-in-right 220ms cubic-bezier(.22,1,.36,1) both; }
+.view-enter-left { animation:view-in-left 220ms cubic-bezier(.22,1,.36,1) both; }
+.formula-page-push { animation:view-in-right 210ms cubic-bezier(.22,1,.36,1) both; }
+.formula-page-pop { animation:view-in-left 210ms cubic-bezier(.22,1,.36,1) both; }
+.is-sheet-dragging { animation:none !important; transition:none !important; }
+.is-sheet-settling { animation:none !important; transition:transform 240ms cubic-bezier(.22,1,.36,1) !important; }
+.formula-series-card,.formula-case,.puzzle-chip,.records-filter-btn,.review-scope-pill,.theme-card,.cube-skin-card { transition:transform 140ms cubic-bezier(.22,1,.36,1), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.formula-series-card:active,.formula-case:active,.puzzle-chip:active,.records-filter-btn:active,.review-scope-pill:active,.theme-card:active,.cube-skin-card:active { transform:scale(.97); }
 
 /* 响应式：手机原生极简设计（CubeTime × Twisty Timer 黄金结构） */
 @media (max-width:720px) {
   html { scrollbar-gutter:auto; }
-  #app { padding:6px 18px calc(86px + env(safe-area-inset-bottom)); }
-  #app[data-view="timer"] { height:100dvh; max-height:100dvh; display:flex; flex-direction:column; overflow:hidden; padding:6px 18px calc(76px + env(safe-area-inset-bottom)); }
+  #app { padding:10px 18px calc(86px + env(safe-area-inset-bottom)); }
+  #app[data-view="timer"] { height:100dvh; max-height:100dvh; display:flex; flex-direction:column; overflow:hidden; padding:10px 18px calc(76px + env(safe-area-inset-bottom)); }
   #app[data-view="timer"] main { flex:1; min-height:0; display:flex; flex-direction:column; }
   #app[data-view="timer"] #timerView { flex:1; min-height:0; display:flex; flex-direction:column; }
   #app[data-view="timer"] .timer-layout { flex:1; min-height:0; display:flex; flex-direction:column; gap:0; }
   #app[data-view="timer"] .timer-stage { flex:1; min-height:0; width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr) auto; column-gap:12px; row-gap:4px; }
 
-  /* 1. 极简无框顶栏：纯画布呼吸感，无白底胶囊与厚重描边 */
-  .topbar { position:static; min-height:44px; flex-wrap:nowrap; gap:6px; padding:2px 0 4px; margin-bottom:2px; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; transition:opacity 160ms ease; }
+  /* 1. 极简无框顶栏：左 1 右 3 舒朗排版，保留充足呼吸感 */
+  .topbar { position:static; min-height:48px; flex-wrap:nowrap; gap:8px; padding:4px 0 6px; margin-bottom:10px; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; transition:opacity 160ms ease; }
   .brand { display:none; }
   .status { display:none; }
-  .mobile-group-btn { display:inline-flex; align-items:center; gap:8px; min-height:40px; flex:1 1 0; max-width:44vw; padding:0 6px 0 2px; border-radius:10px; background:transparent; border:0; color:var(--text); font-size:1.0625rem; font-weight:700; letter-spacing:-.02em; box-shadow:none; min-width:0; }
+  .mobile-group-btn { display:inline-flex; align-items:center; gap:7px; min-height:42px; flex:1 1 auto; max-width:none; padding:0 8px 0 2px; border-radius:10px; background:transparent; border:0; color:var(--text); font-size:1.0625rem; font-weight:700; letter-spacing:-.02em; box-shadow:none; min-width:0; }
   .mobile-group-btn:active { opacity:.6; }
   .mobile-group-btn .brand-symbol { width:22px; height:22px; flex:none; }
   .mobile-group-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .mobile-group-chevron { width:16px; height:16px; color:var(--muted); flex:none; opacity:.8; }
-  .topbar-right { margin:0 0 0 auto; gap:2px; flex-wrap:nowrap; align-items:center; flex:none; }
-  .topbar-right .switch { width:38px; min-width:38px; min-height:38px; padding:0; justify-content:center; border-radius:999px; color:var(--muted); background:transparent; }
+  .topbar-right { margin:0 0 0 auto; gap:4px; flex-wrap:nowrap; align-items:center; flex:none; }
+  .topbar-right .switch { width:40px; min-width:40px; min-height:40px; padding:0; justify-content:center; border-radius:999px; color:var(--muted); background:transparent; }
   .topbar-right .switch .switch-label,.topbar-right .switch .switch-track { display:none; }
   .topbar-right .switch .switch-icon { display:block; }
   .topbar-right .switch[aria-checked="true"] { color:var(--accent); background:var(--accent-soft); }
-  .theme-btn { width:38px; min-width:38px; min-height:38px; padding:0; border:0; border-radius:999px; background:transparent; color:var(--muted); box-shadow:none; }
-  .theme-btn:active,.mobile-icon-btn:active,.topbar-right .switch:active { transform:scale(.92); }
+  .theme-btn { display:none; }
+  .mobile-icon-btn:active,.topbar-right .switch:active,.more-icon-btn:active { transform:scale(.92); }
   .theme-icon { width:19px; height:19px; }
   .theme-label { display:none; }
-  .mobile-icon-btn { position:relative; display:inline-flex; align-items:center; justify-content:center; width:38px; min-width:38px; min-height:38px; padding:0; border:0; border-radius:999px; background:transparent; color:var(--muted); box-shadow:none; flex:none; }
+  .mobile-icon-btn { position:relative; display:inline-flex; align-items:center; justify-content:center; width:40px; min-width:40px; min-height:40px; padding:0; border:0; border-radius:999px; background:transparent; color:var(--muted); box-shadow:none; flex:none; }
   .mobile-icon-btn svg { width:19px; height:19px; }
-  .mobile-icon-btn[data-badge="true"]::after { content:""; position:absolute; top:7px; right:7px; width:7px; height:7px; border-radius:50%; background:var(--red-text); box-shadow:0 0 0 2px var(--bg); }
+  .mobile-icon-btn[data-badge="true"]::after { content:""; position:absolute; top:8px; right:8px; width:7px; height:7px; border-radius:50%; background:var(--red-text); box-shadow:0 0 0 2px var(--bg); }
 
   /* 2. CubeTime 同款底部悬浮毛玻璃药丸导航栏 */
   .view-nav { position:fixed; left:50%; right:auto; bottom:calc(12px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:12; width:auto; min-width:212px; border-radius:999px; gap:4px; margin:0; padding:4px; background:var(--mobile-nav-bg); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid var(--line-soft); box-shadow:0 8px 28px rgb(15 23 42 / .12), 0 1px 3px rgb(15 23 42 / .06); transition:opacity 160ms ease,transform 160ms ease; }
@@ -681,11 +720,11 @@ button:active:not(:disabled) { background:var(--control-active); }
   .nav-button[aria-pressed="true"] { background:var(--accent-fill); color:var(--on-accent); box-shadow:0 2px 8px rgb(15 23 42 / .16); }
 
   /* 3. 底部抽屉（训练分组 & 设置/备份/关于） */
-  .mobile-sheet-backdrop:not([hidden]) { display:block; position:fixed; inset:0; z-index:35; background:rgb(15 23 42 / .42); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+  .mobile-sheet-backdrop:not([hidden]) { display:block; position:fixed; inset:0; z-index:35; background:rgb(15 23 42 / .42); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); animation:backdrop-fade-in 190ms ease-out both; transition:opacity 180ms ease; }
   .training,.footer-dock { display:none; }
-  .training.is-sheet-open,.footer-dock.is-sheet-open { display:block; position:fixed; left:0; right:0; bottom:0; z-index:40; max-height:84dvh; overflow-y:auto; margin:0; padding:10px 18px calc(24px + env(safe-area-inset-bottom)); background:var(--panel); border:0; border-top:1px solid var(--line-soft); border-radius:24px 24px 0 0; box-shadow:0 -14px 40px rgb(15 23 42 / .24); animation:sheet-up 180ms cubic-bezier(.2,.8,.2,1) both; }
+  .training.is-sheet-open,.footer-dock.is-sheet-open { display:block; position:fixed; left:0; right:0; bottom:0; z-index:40; max-height:84dvh; overflow-y:auto; overscroll-behavior:contain; margin:0; padding:10px 18px calc(24px + env(safe-area-inset-bottom)); background:var(--panel); border:0; border-top:1px solid var(--line-soft); border-radius:24px 24px 0 0; box-shadow:0 -14px 40px rgb(15 23 42 / .24); animation:sheet-up 260ms cubic-bezier(.22,1,.36,1) both; will-change:transform; }
   .training.is-sheet-open::before,.footer-dock.is-sheet-open::before { content:""; display:block; width:36px; height:4px; margin:0 auto 12px; border-radius:999px; background:var(--line); }
-  .sheet-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+  .sheet-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; touch-action:none; }
   .sheet-head h3 { margin:0; font-size:1.0625rem; font-weight:700; color:var(--text); }
   .sheet-head .small-btn { min-height:34px; padding:0 14px; border-radius:var(--radius-pill); background:var(--control); border:0; box-shadow:none; }
   .training.is-sheet-open .puzzle-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:14px; }
@@ -715,14 +754,14 @@ button:active:not(:disabled) { background:var(--control-active); }
 
   /* 5. 无卡片纯画布打乱区（通过 display:contents 让展开图落位右下角） */
   .scramble { display:contents; }
-  .scramble-main { grid-column:1/-1; grid-row:1; display:flex; flex-direction:column; align-items:center; padding:6px 2px 0; transition:opacity 160ms ease; }
-  .scramble-top { order:2; display:flex; align-items:center; justify-content:center; margin:4px 0 0; }
+  .scramble-main { grid-column:1/-1; grid-row:1; display:flex; flex-direction:column; align-items:center; padding:8px 6px 4px; transition:opacity 160ms ease; }
+  .scramble-top { order:2; display:flex; align-items:center; justify-content:center; margin:8px 0 0; }
   .scramble-top .label { display:none; }
-  .scramble-text { order:1; width:100%; font-size:1.125rem; font-weight:500; line-height:1.52; min-height:3.2rem; text-align:center; letter-spacing:.015em; word-spacing:.14em; color:var(--text); }
+  .scramble-text { order:1; width:100%; font-size:1.0625rem; font-weight:500; line-height:1.62; min-height:3.3rem; text-align:center; letter-spacing:.02em; word-spacing:.16em; color:var(--text); }
   .scramble-text.is-message { font-size:0.875rem; min-height:2.4rem; }
-  .scramble-hint { order:3; margin:2px 0 0; min-height:0; justify-content:center; font-size:0.75rem; }
+  .scramble-hint { order:3; margin:4px 0 0; min-height:0; justify-content:center; font-size:0.75rem; }
   .scramble-hint:not([data-important="true"]) { display:none; }
-  .scramble-actions { display:flex; align-items:center; justify-content:center; gap:6px; }
+  .scramble-actions { display:flex; align-items:center; justify-content:center; gap:10px; }
   .scramble-actions .small-btn { min-height:34px; min-width:34px; width:34px; padding:0; border:0; border-radius:999px; flex:none; box-shadow:none; background:transparent; color:var(--muted); opacity:.72; }
   .scramble-actions .small-btn:active { opacity:1; transform:scale(.9); }
   .scramble-actions #newScramble { background:transparent; border:0; color:var(--muted); }
@@ -1167,16 +1206,6 @@ html[data-cube-skin="contrast"] {
 .timer.is-pb-pop { animation:pb-pop 520ms cubic-bezier(.22,1,.36,1); }
 .pb-celebrate { position:absolute; left:50%; top:46px; transform:translateX(-50%); margin-top:0; pointer-events:none; z-index:2; display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:var(--radius-pill); background:linear-gradient(135deg,#f59e0b,#ea580c); color:#ffffff; font-size:0.78rem; font-weight:700; letter-spacing:.01em; box-shadow:0 6px 18px rgb(245 158 11 / .32); animation:pb-banner-in 260ms cubic-bezier(.22,1,.36,1) both; }
 
-/* 顶栏个人头像按钮 */
-.profile-trigger { display:inline-flex; align-items:center; gap:7px; min-height:38px; min-width:38px; padding:2px 10px 2px 3px; border-radius:999px; border:1px solid var(--line-soft); background:var(--panel-subtle); color:var(--text); font-size:0.78rem; font-weight:600; flex:none; }
-.profile-avatar { width:30px; height:30px; border-radius:999px; overflow:hidden; display:inline-flex; align-items:center; justify-content:center; background:var(--accent-soft); color:var(--accent); font-size:0.8rem; font-weight:700; flex:none; border:1.5px solid var(--line-soft); }
-.profile-avatar img { width:100%; height:100%; object-fit:cover; display:block; }
-.profile-name-short { max-width:72px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-
-/* 计时页赛事进行中状态条 */
-.contest-banner { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; margin-bottom:6px; border-radius:12px; background:var(--accent-soft); border:1px solid var(--accent-border); color:var(--accent); font-size:0.8rem; font-weight:600; }
-.contest-banner .small-btn { min-height:28px; min-width:0; padding:0 10px; border-radius:999px; font-size:0.72rem; background:var(--panel); border:1px solid var(--accent-border); color:var(--accent); box-shadow:none; }
-
 /* 独立「记录」页 */
 .records-shell { display:flex; flex-direction:column; gap:12px; }
 .records-summary-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
@@ -1199,68 +1228,17 @@ html[data-cube-skin="contrast"] {
 .record-tile-date { font-size:0.66rem; color:var(--muted); opacity:.82; }
 .records-empty { padding:40px 16px; text-align:center; color:var(--muted); border-radius:16px; background:var(--panel); border:1px dashed var(--line); font-size:0.875rem; }
 
-/* 独立「赛事」页（日赛 & 周赛） */
-.contest-shell { display:flex; flex-direction:column; gap:14px; }
-.contest-hero { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-radius:18px; background:var(--panel); border:1px solid var(--line-soft); }
-.contest-hero-left { display:flex; align-items:center; gap:12px; min-width:0; }
-.contest-hero-avatar { width:44px; height:44px; font-size:1rem; }
-.contest-hero-name { font-size:0.95rem; font-weight:700; color:var(--text); }
-.contest-hero-bio { font-size:0.75rem; color:var(--muted); margin-top:2px; }
-.contest-streak-pill { display:inline-flex; flex-direction:column; align-items:center; padding:6px 12px; border-radius:14px; background:var(--accent-soft); color:var(--accent); flex:none; }
-.contest-streak-pill strong { font:700 1.125rem/1.1 var(--digits); }
-.contest-streak-pill span { font-size:0.68rem; font-weight:600; }
-.contest-mode-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:4px; border-radius:14px; background:var(--control); }
-.contest-mode-btn { min-height:40px; border-radius:10px; font-size:0.875rem; font-weight:700; color:var(--muted); background:transparent; }
-.contest-mode-btn[aria-pressed="true"] { background:var(--panel); color:var(--text); box-shadow:0 1px 4px rgb(15 23 42 / .12); }
-.contest-card { padding:16px; border-radius:18px; background:var(--panel); border:1px solid var(--line-soft); display:flex; flex-direction:column; gap:12px; }
-.contest-card-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-.contest-card-head h3 { margin:0; font-size:1rem; font-weight:700; }
-.contest-period-tag { font:600 0.75rem/1.4 var(--mono); color:var(--accent); padding:2px 8px; border-radius:999px; background:var(--accent-soft); }
-.contest-slots { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
-.contest-slots.is-weekly { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.contest-slot { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:54px; padding:6px 4px; border-radius:12px; border:1px solid var(--line-soft); background:var(--panel-subtle); font-variant-numeric:tabular-nums; }
-.contest-slot.is-next { border-color:var(--accent); background:var(--accent-soft); }
-.contest-slot.is-done { background:var(--panel); border-color:var(--line); }
-.contest-slot-idx { font-size:0.65rem; color:var(--muted); }
-.contest-slot-val { font:700 0.875rem/1.2 var(--digits); color:var(--text); }
-.contest-slot.is-dnf .contest-slot-val { color:var(--red-text); }
-.contest-result-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-.contest-metric { padding:10px; border-radius:12px; background:var(--panel-subtle); border:1px solid var(--line-soft); text-align:center; }
-.contest-metric span { display:block; font-size:0.7rem; color:var(--muted); }
-.contest-metric strong { display:block; margin-top:2px; font:700 1.05rem/1.2 var(--digits); color:var(--text); }
-.contest-cta { width:100%; min-height:46px; border-radius:14px; background:var(--accent-fill); color:var(--on-accent); font-size:0.9375rem; font-weight:700; }
-.contest-history-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-.contest-history-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 14px; border-radius:14px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
-.contest-history-left { display:flex; flex-direction:column; gap:2px; }
-.contest-history-period { font-size:0.84rem; font-weight:700; color:var(--text); }
-.contest-history-sub { font-size:0.72rem; color:var(--muted); }
-.contest-history-score { font:700 1.05rem/1.2 var(--digits); color:var(--accent); font-variant-numeric:tabular-nums; }
-
-/* 个人账号左侧滑出抽屉与 7 行方格热力日历 */
-@keyframes drawer-left-in {
-  from { opacity:.4; transform:translateX(-28px); }
-  to { opacity:1; transform:translateX(0); }
-}
+/* 更多工具菜单与复盘 7 行方格热力日历 */
 .more-menu-wrap { position:relative; flex:none; }
 .more-icon-btn { display:inline-flex; align-items:center; justify-content:center; width:38px; min-width:38px; min-height:38px; padding:0; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); }
 .more-icon-btn svg { width:18px; height:18px; }
-.more-menu-popover { position:absolute; top:calc(100% + 8px); right:0; z-index:45; min-width:210px; padding:6px; border:1px solid var(--line); border-radius:14px; background:var(--panel); box-shadow:var(--shadow-lg); display:flex; flex-direction:column; gap:2px; }
+.more-menu-popover { position:absolute; top:calc(100% + 8px); right:0; z-index:45; min-width:210px; padding:6px; border:1px solid var(--line); border-radius:14px; background:var(--panel); box-shadow:var(--shadow-lg); display:flex; flex-direction:column; gap:2px; transform-origin:top right; }
+.more-menu-popover:not([hidden]) { animation:popover-in 180ms cubic-bezier(.22,1,.36,1) both; }
 .more-menu-item { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:40px; padding:0 10px; border-radius:10px; text-align:left; font-size:0.82rem; font-weight:600; color:var(--text); }
 .more-menu-item:hover:not(:disabled) { background:var(--control-hover); }
 .more-menu-badge { font-size:0.68rem; font-weight:600; color:var(--muted); padding:1px 6px; border-radius:999px; background:var(--control); }
 .more-menu-divider { height:1px; margin:4px 6px; background:var(--line-soft); }
 
-.profile-dialog[open] { width:min(400px,90vw); height:100dvh; max-height:100dvh; margin:0 auto 0 0; padding:18px 18px calc(20px + env(safe-area-inset-bottom)); border-radius:0 22px 22px 0; border-left:0; display:flex; flex-direction:column; gap:12px; animation:drawer-left-in 190ms cubic-bezier(.2,.8,.2,1) both; }
-.profile-drawer-head { display:flex; align-items:center; gap:12px; }
-.profile-avatar-square { width:56px; height:56px; border-radius:14px; font-size:1.55rem; border-width:2px; }
-.profile-head-meta { min-width:0; flex:1; }
-.profile-head-name { font-size:1.05rem; font-weight:700; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.profile-head-bio { font-size:0.75rem; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.profile-career-stats4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
-.profile-stat4-item { padding:8px 6px; border-radius:12px; background:var(--panel-subtle); border:1px solid var(--line-soft); text-align:center; min-width:0; }
-.profile-stat4-item strong { display:block; font:700 1.05rem/1.2 var(--digits); font-variant-numeric:tabular-nums; color:var(--text); }
-.profile-stat4-item span { display:block; margin-top:2px; font-size:0.68rem; font-weight:600; color:var(--text); }
-.profile-stat4-item small { display:block; font-size:0.58rem; letter-spacing:.04em; color:var(--muted); font-family:var(--mono); }
 .heatmap-card { padding:10px 12px; border-radius:14px; background:var(--panel-subtle); border:1px solid var(--line-soft); display:flex; flex-direction:column; gap:6px; }
 .heatmap-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:0.74rem; font-weight:600; color:var(--muted); }
 .heatmap-grid { display:grid; grid-template-rows:repeat(7,12px); grid-auto-flow:column; grid-auto-columns:12px; gap:3px; overflow-x:auto; padding:2px 0; }
@@ -1278,24 +1256,7 @@ html[data-cube-skin="contrast"] {
 .heatmap-legend i[data-level="2"] { background:rgb(16 185 129 / .52); }
 .heatmap-legend i[data-level="3"] { background:rgb(16 185 129 / .76); }
 .heatmap-legend i[data-level="4"] { background:var(--green-bright); }
-.profile-edit-details { border-radius:14px; background:var(--panel-subtle); border:1px solid var(--line-soft); padding:8px 12px; }
-.profile-edit-details summary { cursor:pointer; font-size:0.8rem; font-weight:600; color:var(--text); min-height:34px; display:flex; align-items:center; justify-content:space-between; list-style:none; }
-.profile-edit-details summary::-webkit-details-marker { display:none; }
-.profile-edit-details[open] summary { margin-bottom:8px; border-bottom:1px solid var(--line-soft); padding-bottom:6px; }
-.profile-drawer-footer { margin-top:auto; padding-top:8px; border-top:1px solid var(--line-soft); display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.profile-settings-btn { display:inline-flex; align-items:center; gap:6px; padding:0 12px; min-height:40px; border-radius:10px; background:var(--control); color:var(--text); font-size:0.82rem; font-weight:600; }
-.profile-settings-btn svg { width:16px; height:16px; }
-.profile-editor-head { display:flex; align-items:center; gap:12px; margin:6px 0 10px; }
-.profile-avatar-lg { width:56px; height:56px; font-size:1.5rem; border-width:2px; }
-.profile-avatar-actions { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
-.profile-presets { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; margin:8px 0 12px; }
-.profile-preset-btn { min-height:40px; min-width:0; padding:0; border-radius:999px; border:2px solid transparent; display:inline-flex; align-items:center; justify-content:center; font-size:1.15rem; background:var(--panel); }
-.profile-preset-btn[aria-pressed="true"] { border-color:var(--accent); transform:scale(1.06); }
-.profile-fields { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
-.profile-fields label { display:flex; flex-direction:column; gap:4px; font-size:0.78rem; font-weight:600; color:var(--muted); }
-.profile-fields input { min-height:40px; padding:6px 10px; border-radius:10px; border:1px solid var(--control-border); background:var(--panel); color:var(--text); font-size:0.88rem; }
-.profile-career-sub { display:flex; align-items:center; justify-content:space-between; font-size:0.74rem; color:var(--muted); margin-bottom:8px; }
-.profile-save-btn { width:100%; min-height:42px; border-radius:12px; background:var(--accent-fill); color:var(--on-accent); font-size:0.88rem; font-weight:700; }
+.dialog-primary-btn { width:100%; min-height:42px; border-radius:12px; background:var(--accent-fill); color:var(--on-accent); font-size:0.88rem; font-weight:700; }
 .manual-dialog-fields { display:flex; flex-direction:column; gap:10px; margin:12px 0; }
 .manual-dialog-fields label { display:flex; flex-direction:column; gap:4px; font-size:0.8rem; font-weight:600; color:var(--muted); }
 .manual-dialog-fields input,.manual-dialog-fields textarea,.manual-dialog-fields select { width:100%; min-height:42px; padding:8px 12px; border:1px solid var(--control-border); border-radius:10px; background:var(--panel-subtle); color:var(--text); font:500 0.9rem var(--mono); }
@@ -1304,32 +1265,30 @@ html[data-cube-skin="contrast"] {
 @media (max-width:720px) {
   .topbar-right { display:contents; }
   .pb-celebrate { top:26px; font-size:0.72rem; }
-  .profile-trigger { order:1; padding:0; width:36px; min-width:36px; min-height:36px; border:0; background:transparent; justify-content:center; flex:none; }
-  .mobile-group-btn { order:2; margin-right:auto; }
-  #app[data-view="formulas"] .brand { order:2; margin-right:auto; }
-  .topbar-right .switch { order:3; }
-  .theme-btn { order:4; }
-  .mobile-icon-btn { order:5; }
-  .more-menu-wrap { order:6; }
-  .more-icon-btn { width:38px; min-width:38px; min-height:38px; border:0; border-radius:999px; background:transparent; color:var(--muted); }
-  .profile-name-short { display:none; }
-  .profile-avatar { width:30px; height:30px; }
-  .profile-career-stats4 { gap:4px; }
+  .mobile-group-btn { order:1; margin-right:auto; }
+  #app[data-view="formulas"] .brand { order:1; margin-right:auto; }
+  .topbar-right .switch { order:2; }
+  .mobile-icon-btn { order:3; }
+  .more-menu-wrap { order:4; }
+  .more-icon-btn { width:40px; min-width:40px; min-height:40px; border:0; border-radius:999px; background:transparent; color:var(--muted); }
   .view-nav { left:12px; right:12px; transform:none; max-width:440px; width:auto; min-width:0; margin:0 auto; padding:4px; border-radius:20px; gap:2px; }
+  .nav-indicator { border-radius:15px; box-shadow:0 2px 8px rgb(15 23 42 / .16); }
   .nav-button { flex:1; flex-direction:column; min-height:46px; min-width:0; gap:2px; padding:4px 2px; border-radius:15px; font-size:0.68rem; }
   .nav-button svg { width:18px; height:18px; }
+  .record-dialog { width:100%; max-width:100%; max-height:88dvh; margin:auto 0 0; padding:12px 18px calc(22px + env(safe-area-inset-bottom)); border:0; border-top:1px solid var(--line-soft); border-radius:24px 24px 0 0; box-shadow:0 -14px 40px rgb(15 23 42 / .24); }
+  .record-dialog::before { content:""; display:block; width:36px; height:4px; margin:0 auto 12px; border-radius:999px; background:var(--line); }
+  .record-dialog[open] { animation:dialog-sheet-in 240ms cubic-bezier(.22,1,.36,1) both; }
+  .record-heading { touch-action:none; }
   .records-summary-bar { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .records-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-  #app[data-focus="true"] .contest-banner { opacity:0; pointer-events:none; }
 }
 
 @media (max-width:360px) {
-  #app,#app[data-view="timer"] { padding-left:12px; padding-right:12px; }
-  .topbar { gap:2px; }
-  .profile-trigger,.topbar-right .switch,.theme-btn,.mobile-icon-btn,.more-icon-btn { width:32px; min-width:32px; min-height:32px; }
-  .profile-avatar { width:26px; height:26px; }
-  .mobile-group-btn { gap:4px; max-width:none; padding:0 4px 0 2px; font-size:0.92rem; }
-  .mobile-group-btn .brand-symbol { width:18px; height:18px; }
+  #app,#app[data-view="timer"] { padding-left:14px; padding-right:14px; }
+  .topbar { gap:4px; }
+  .topbar-right .switch,.mobile-icon-btn,.more-icon-btn { width:36px; min-width:36px; min-height:36px; }
+  .mobile-group-btn { gap:5px; max-width:none; padding:0 4px 0 2px; font-size:0.95rem; }
+  .mobile-group-btn .brand-symbol { width:19px; height:19px; }
   .scramble-text { font-size:0.9375rem; }
   .net-wrap { width:116px; }
   .core-stat dt { width:40px; font-size:0.68rem; }
@@ -1347,13 +1306,13 @@ html[data-cube-skin="contrast"] {
     <h1 class="brand"><svg class="brand-symbol" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linejoin="round" aria-hidden="true"><path class="cube-top" stroke="none" d="M16 2.4 28 9.2 16 16 4 9.2Z"/><path class="cube-left" stroke="none" d="M4 9.2 16 16v13.6L4 22.8Z"/><path class="cube-right" stroke="none" d="M16 16 28 9.2v13.6L16 29.6Z"/><path class="cube-grid" stroke-width=".65" stroke-linecap="round" d="M12 4.67 24 11.47M8 6.93 20 13.73M20 4.67 8 11.47M24 6.93 12 13.73M8 11.47v13.6M12 13.73v13.6M4 13.73 16 20.53M4 18.27 16 25.07M20 13.73v13.6M24 11.47v13.6M16 20.53 28 13.73M16 25.07 28 18.27"/><path d="M16 2.4 28 9.2v13.6L16 29.6 4 22.8V9.2ZM16 16 4 9.2M16 16l12-6.8M16 16v13.6"/><path class="cube-star-bg" stroke="none" d="M16 11.2Q16.3 15 20.6 16 16.3 17 16 20.8 15.7 17 11.4 16 15.7 15 16 11.2Z"/><path class="cube-star" stroke="none" d="M16 12.2Q16.25 15.25 19.6 16 16.25 16.75 16 19.8 15.75 16.75 12.4 16 15.75 15.25 16 12.2Z"/></svg><span class="brand-wordmark">Star<span>Cube</span></span><span class="brand-sub">三阶魔方计时</span></h1>
     <button id="mobileGroupBtn" class="mobile-group-btn" type="button" aria-label="切换项目或管理训练分组"><svg class="brand-symbol" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linejoin="round" aria-hidden="true"><path class="cube-top" stroke="none" d="M16 2.4 28 9.2 16 16 4 9.2Z"/><path class="cube-left" stroke="none" d="M4 9.2 16 16v13.6L4 22.8Z"/><path class="cube-right" stroke="none" d="M16 16 28 9.2v13.6L16 29.6Z"/><path class="cube-grid" stroke-width=".65" stroke-linecap="round" d="M12 4.67 24 11.47M8 6.93 20 13.73M20 4.67 8 11.47M24 6.93 12 13.73M8 11.47v13.6M12 13.73v13.6M4 13.73 16 20.53M4 18.27 16 25.07M20 13.73v13.6M24 11.47v13.6M16 20.53 28 13.73M16 25.07 28 18.27"/><path d="M16 2.4 28 9.2v13.6L16 29.6 4 22.8V9.2ZM16 16 4 9.2M16 16l12-6.8M16 16v13.6"/><path class="cube-star-bg" stroke="none" d="M16 11.2Q16.3 15 20.6 16 16.3 17 16 20.8 15.7 17 11.4 16 15.7 15 16 11.2Z"/><path class="cube-star" stroke="none" d="M16 12.2Q16.25 15.25 19.6 16 16.25 16.75 16 19.8 15.75 16.75 12.4 16 15.75 15.25 16 12.2Z"/></svg><span id="mobileGroupName" class="mobile-group-name">默认训练</span><span id="mobilePuzzleBadge" class="mobile-puzzle-badge">3×3</span><svg class="mobile-group-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <nav class="view-nav" aria-label="主视图">
+      <span id="navIndicator" class="nav-indicator" aria-hidden="true"></span>
       <button id="navTimer" class="nav-button" type="button" aria-pressed="true" aria-controls="timerView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M9 2h6M12 2v4M12 10v5l3 2"/></svg>计时</button>
       <button id="navRecords" class="nav-button" type="button" aria-pressed="false" aria-controls="recordsView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>记录</button>
-      <button id="navContest" class="nav-button" type="button" aria-pressed="false" aria-controls="contestView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>赛事</button>
       <button id="navReview" class="nav-button" type="button" aria-pressed="false" aria-controls="reviewView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 3v17h17M7 15l4-5 4 2 6-7"/></svg>复盘</button>
       <button id="navFormulas" class="nav-button" type="button" aria-pressed="false" aria-controls="formulasView" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12 4 7.5M12 12v9"/></svg>公式</button>
     </nav>
-    <div class="topbar-right"><button id="inspectionToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="15 秒观察" title="15 秒观察"><svg class="switch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M19 5l1.5 1.5"/></svg><span class="switch-label">观察</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button><button id="themeToggle" class="theme-btn" type="button" data-theme="light" aria-label="切换主题，当前：纯净纸白，点击切换为复古暖纸" title="当前主题：纯净纸白（点击切换为复古暖纸）"><svg class="theme-icon theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><svg class="theme-icon theme-icon-warm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"/><path d="M9.5 7h5.5M9.5 11h4"/></svg><svg class="theme-icon theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.7 6.7 0 0 0 11 11Z"/></svg><span id="themeLabel" class="theme-label">纸白</span></button><button id="profileTrigger" class="profile-trigger" type="button" aria-label="个人账号资料"><span id="topbarAvatar" class="profile-avatar" aria-hidden="true">🧊</span><span id="topbarProfileName" class="profile-name-short">魔方手</span></button><button id="mobileSettingsBtn" class="mobile-icon-btn" type="button" aria-label="练习设置与数据备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button><div class="more-menu-wrap"><button id="timerMoreBtn" class="more-icon-btn" type="button" aria-label="更多计时工具" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div id="timerMoreMenu" class="more-menu-popover" role="menu" aria-label="更多操作" hidden><button id="menuPrevScramble" class="more-menu-item" type="button" role="menuitem"><span>上一个打乱</span><span class="more-menu-badge">|◀</span></button><button id="menuNextScramble" class="more-menu-item" type="button" role="menuitem"><span>下一个打乱</span><span class="more-menu-badge">▶|</span></button><button id="menuManualScramble" class="more-menu-item" type="button" role="menuitem"><span>手动输入打乱</span></button><button id="menuAddRecord" class="more-menu-item" type="button" role="menuitem"><span>添加记录</span><span class="more-menu-badge">＋</span></button><div class="more-menu-divider" role="separator"></div><button id="menuBluetoothInfo" class="more-menu-item" type="button" role="menuitem"><span>蓝牙计时器</span><span class="more-menu-badge">敬请期待</span></button><button id="menuOpenSettings" class="more-menu-item" type="button" role="menuitem"><span>设置</span><span class="more-menu-badge">⚙</span></button></div></div><span id="status" class="status" role="status">初始化中…</span></div>
+    <div class="topbar-right"><button id="inspectionToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="15 秒观察" title="15 秒观察"><svg class="switch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M19 5l1.5 1.5"/></svg><span class="switch-label">观察</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button><button id="themeToggle" class="theme-btn" type="button" data-theme="light" aria-label="切换主题，当前：纯净纸白，点击切换为复古暖纸" title="当前主题：纯净纸白（点击切换为复古暖纸）"><svg class="theme-icon theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg><svg class="theme-icon theme-icon-warm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22V4.5Z"/><path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19"/><path d="M9.5 7h5.5M9.5 11h4"/></svg><svg class="theme-icon theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.7 6.7 0 0 0 11 11Z"/></svg><span id="themeLabel" class="theme-label">纸白</span></button><button id="mobileSettingsBtn" class="mobile-icon-btn" type="button" aria-label="练习设置与数据备份"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button><div class="more-menu-wrap"><button id="timerMoreBtn" class="more-icon-btn" type="button" aria-label="更多计时工具" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button><div id="timerMoreMenu" class="more-menu-popover" role="menu" aria-label="更多操作" hidden><button id="menuPrevScramble" class="more-menu-item" type="button" role="menuitem"><span>上一个打乱</span><span class="more-menu-badge">|◀</span></button><button id="menuNextScramble" class="more-menu-item" type="button" role="menuitem"><span>下一个打乱</span><span class="more-menu-badge">▶|</span></button><button id="menuManualScramble" class="more-menu-item" type="button" role="menuitem"><span>手动输入打乱</span></button><button id="menuAddRecord" class="more-menu-item" type="button" role="menuitem"><span>添加记录</span><span class="more-menu-badge">＋</span></button><div class="more-menu-divider" role="separator"></div><button id="menuBluetoothInfo" class="more-menu-item" type="button" role="menuitem"><span>蓝牙计时器</span><span class="more-menu-badge">敬请期待</span></button><button id="menuOpenSettings" class="more-menu-item" type="button" role="menuitem"><span>设置</span><span class="more-menu-badge">⚙</span></button></div></div><span id="status" class="status" role="status">初始化中…</span></div>
   </header>
   <div id="storageBanner" class="banner" hidden>成绩不会被保存：浏览器存储不可用</div>
   <main>
@@ -1387,7 +1346,6 @@ html[data-cube-skin="contrast"] {
 
     <aside id="undoNotice" class="undo-notice" aria-label="删除与撤销" hidden><p id="undoMessage" role="status"></p><button id="undoDelete" class="small-btn" type="button">撤销</button><button id="undoDismiss" class="undo-dismiss" type="button" aria-label="关闭提示">×</button></aside>
     <section id="timerView" aria-label="计时">
-      <div id="contestBanner" class="contest-banner" hidden><span id="contestBannerText">日赛 · 第 1 / 5 把</span><button id="contestBannerExit" class="small-btn" type="button">退出赛事</button></div>
       <div class="timer-layout"><div class="timer-stage">
     <section class="scramble" aria-label="打乱">
       <div class="scramble-main">
@@ -1464,47 +1422,6 @@ html[data-cube-skin="contrast"] {
         <ol id="recordsGrid" class="records-grid"></ol>
         <div id="recordsEmpty" class="records-empty">当前筛选下还没有复原记录，去计时页拧几把吧！</div>
         <button id="recordsMoreBtn" class="history-more" type="button" hidden>加载更多记录</button>
-      </div>
-    </section>
-
-    <section id="contestView" aria-label="个人日赛与周赛" tabindex="-1" hidden>
-      <div class="view-heading"><h2>个人赛事</h2><p>每日 5 把 / 每周 12 把固定赛题，自己和自己较量</p></div>
-      <div class="contest-shell">
-        <div class="contest-hero">
-          <div class="contest-hero-left">
-            <span id="contestAvatar" class="profile-avatar contest-hero-avatar" aria-hidden="true">🧊</span>
-            <div>
-              <div id="contestPlayerName" class="contest-hero-name">魔方手</div>
-              <div id="contestPlayerBio" class="contest-hero-bio">点击右上角头像可自定义昵称与头像</div>
-            </div>
-          </div>
-          <div class="contest-streak-pill"><strong id="contestStreakNum">0</strong><span>天连打 🔥</span></div>
-        </div>
-        <div id="contestModeBar" class="contest-mode-bar" role="group" aria-label="赛事类型">
-          <button class="contest-mode-btn" type="button" data-contest-type="daily" aria-pressed="true">日赛 · 5 把 Ao5</button>
-          <button class="contest-mode-btn" type="button" data-contest-type="weekly" aria-pressed="false">周赛 · 12 把 Ao12</button>
-        </div>
-        <div class="contest-card">
-          <div class="contest-card-head">
-            <h3 id="contestCardTitle">今日 3×3 日赛</h3>
-            <span id="contestPeriodTag" class="contest-period-tag">2026-11-21</span>
-          </div>
-          <div id="contestSlots" class="contest-slots"></div>
-          <div class="contest-result-row">
-            <div class="contest-metric"><span id="contestAvgLabel">本场 Ao5</span><strong id="contestCurrAvg">—</strong></div>
-            <div class="contest-metric"><span>本场最佳</span><strong id="contestCurrBest">—</strong></div>
-            <div class="contest-metric"><span>历史最佳</span><strong id="contestBestEver">—</strong></div>
-          </div>
-          <button id="contestStartBtn" class="contest-cta" type="button">开始今日第 1 把</button>
-        </div>
-        <div class="contest-card">
-          <div class="contest-card-head">
-            <h3>历史赛绩记录</h3>
-            <span id="contestHistoryCount" class="label">0 场</span>
-          </div>
-          <ol id="contestHistoryList" class="contest-history-list"></ol>
-          <div id="contestHistoryEmpty" class="records-empty">还没有完成过本项目的该项赛事，马上开打第一场吧！</div>
-        </div>
       </div>
     </section>
 
@@ -1863,59 +1780,6 @@ html[data-cube-skin="contrast"] {
 <div id="mobileSheetBackdrop" class="mobile-sheet-backdrop" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
-<dialog id="profileDialog" class="record-dialog profile-dialog" aria-labelledby="profileDialogTitle">
-  <div class="record-heading"><h2 id="profileDialogTitle">我的魔方档案</h2><button id="profileClose" class="small-btn" type="button" autofocus>关闭</button></div>
-  <div class="profile-drawer-head">
-    <span id="profilePreviewAvatar" class="profile-avatar profile-avatar-square" aria-hidden="true">🧊</span>
-    <div class="profile-head-meta">
-      <div id="profileHeadName" class="profile-head-name">魔方手</div>
-      <div id="profileHeadBio" class="profile-head-bio">点击下方可自定义昵称与目标</div>
-    </div>
-  </div>
-  <div class="profile-career-stats4">
-    <div class="profile-stat4-item"><strong id="profileTotalSolves">0</strong><span>复原次数</span><small>SOLVES</small></div>
-    <div class="profile-stat4-item"><strong id="profileTotalHours">0.0h</strong><span>使用时长</span><small>HOURS</small></div>
-    <div class="profile-stat4-item"><strong id="profileTotalDays">0</strong><span>使用天数</span><small>DAYS</small></div>
-    <div class="profile-stat4-item"><strong id="profileStreakDays">0</strong><span>连续练习</span><small>STREAK</small></div>
-  </div>
-  <div class="heatmap-card">
-    <div class="heatmap-head"><span>7 行练习日历 · 近 16 周</span><div class="heatmap-legend" aria-hidden="true">少 <i></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> 多</div></div>
-    <div id="profileHeatmap" class="heatmap-grid" role="group" aria-label="7 行练习方格日历"></div>
-    <div class="heatmap-foot"><span id="profileHeatmapInfo">点击任意方格查看每日复原数</span></div>
-  </div>
-  <details id="profileEditDetails" class="profile-edit-details" open>
-    <summary><span>编辑昵称、头像与目标</span><span class="label">▾</span></summary>
-    <div class="profile-editor-head">
-      <div class="profile-avatar-actions">
-        <button id="profileUploadBtn" class="small-btn" type="button">从相册选择头像</button>
-        <input id="profileAvatarFile" type="file" accept="image/*" hidden>
-        <span class="setting-desc">离线保存于本机，也可随 JSON 备份迁移</span>
-      </div>
-    </div>
-    <div class="label">快捷预设头像</div>
-    <div id="profilePresets" class="profile-presets" role="group" aria-label="选择预设头像">
-      <button class="profile-preset-btn" type="button" data-avatar="🧊" aria-pressed="true">🧊</button>
-      <button class="profile-preset-btn" type="button" data-avatar="⚡" aria-pressed="false">⚡</button>
-      <button class="profile-preset-btn" type="button" data-avatar="🚀" aria-pressed="false">🚀</button>
-      <button class="profile-preset-btn" type="button" data-avatar="🌟" aria-pressed="false">🌟</button>
-      <button class="profile-preset-btn" type="button" data-avatar="🦊" aria-pressed="false">🦊</button>
-      <button class="profile-preset-btn" type="button" data-avatar="🏆" aria-pressed="false">🏆</button>
-    </div>
-    <form id="profileForm">
-      <div class="profile-fields">
-        <label>昵称（1–20 字）<input id="profileNameInput" type="text" maxlength="20" placeholder="例如：星际魔方手" autocomplete="off"></label>
-        <label>个人目标 / 签名（可选）<input id="profileBioInput" type="text" maxlength="40" placeholder="例如：今年冲进 Sub-10！" autocomplete="off"></label>
-      </div>
-      <div class="profile-career-sub"><span>最快单次 <strong id="profileBestSingle">—</strong></span><span>赛事完赛 <strong id="profileTotalContests">0</strong> 场</span></div>
-      <button id="profileSaveBtn" class="profile-save-btn" type="submit">保存个人资料</button>
-    </form>
-  </details>
-  <div class="profile-drawer-footer">
-    <button id="profileOpenSettingsBtn" class="profile-settings-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>设置</button>
-    <span class="setting-desc">本地离线存档</span>
-  </div>
-</dialog>
-
 <dialog id="netPreviewDialog" class="record-dialog net-preview-dialog" aria-labelledby="netPreviewTitle">
   <div class="record-heading"><h2 id="netPreviewTitle">魔方打乱展开图</h2><button id="netPreviewClose" class="small-btn" type="button" autofocus>关闭</button></div>
   <div id="netPreviewToolbar" class="net-preview-toolbar" hidden>
@@ -2011,7 +1875,7 @@ html[data-cube-skin="contrast"] {
       </label>
       <p id="manualScrambleError" class="manual-dialog-error" role="alert"></p>
     </div>
-    <button id="manualScrambleApply" class="profile-save-btn" type="submit">载入打乱</button>
+    <button id="manualScrambleApply" class="dialog-primary-btn" type="submit">载入打乱</button>
   </form>
 </dialog>
 
@@ -2031,7 +1895,7 @@ html[data-cube-skin="contrast"] {
       </label>
       <p id="manualRecordError" class="manual-dialog-error" role="alert"></p>
     </div>
-    <button id="manualRecordSave" class="profile-save-btn" type="submit">保存到当前训练</button>
+    <button id="manualRecordSave" class="dialog-primary-btn" type="submit">保存到当前训练</button>
   </form>
 </dialog>
 

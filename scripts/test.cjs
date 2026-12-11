@@ -22,7 +22,6 @@ const scripts = [
   'test-formula-catalog.cjs',
   'test-cube3d.cjs',
   'test-cross-solver.cjs',
-  'test-challenge.cjs',
   'test-domain-regression.cjs',
   'test-app-regression.cjs',
   'test-mobile.cjs',
