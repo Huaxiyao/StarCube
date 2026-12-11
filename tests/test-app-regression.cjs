@@ -92,12 +92,12 @@ function harness(options = {}) {
     requestAnimationFrame:raf,cancelAnimationFrame:caf,
     Blob:class{constructor(parts,settings){this.parts=parts;this.type=settings&&settings.type;}},URL:{createObjectURL(blob){const url='blob:test-app-regression-'+(++urlSequence);blobUrls.set(url,blob);return url;},revokeObjectURL(url){blobUrls.delete(url);}},Date:HarnessDate,Math,JSON,String,Array,Object,Number,Map,Set,Infinity,isFinite};
   vm.createContext(context);
-  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','formula-catalog.js','formula-moves.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
+  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','formula-catalog.js','formula-moves.js','formula-trainer.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
     const file=path.join(__dirname,'../src',name);
     if(name==='store.js'&&!fs.existsSync(file))continue;
     if(name==='app.js'&&options.audioFactory)window.StarCubeAudio={create:options.audioFactory};
+    if(name==='app.js'&&options.importedRecords)window.StarCubeStore.create({storage}).importRecords(options.importedRecords);
     vm.runInContext(fs.readFileSync(file,'utf8'),context,{filename:name});
-    if(name==='store.js'&&options.importedRecords)window.StarCubeStore.create({storage}).importRecords(options.importedRecords);
   }
   function advance(milliseconds){const end=now+milliseconds;while(true){let next=null;for(const [id,timer] of timers)if(timer.at<=end&&(!next||timer.at<next[1].at))next=[id,timer];if(!next)break;now=next[1].at;if(next[1].interval)next[1].at+=next[1].interval;else timers.delete(next[0]);next[1].callback();}now=end;const frames=[...rafs.values()];rafs.clear();for(const callback of frames)callback(now);}
   function setNow(value){wallEpoch=new Date(value).getTime()-now+1000;}
@@ -881,14 +881,19 @@ test('backup metadata write failure does not put record storage into memory mode
   assert.equal(h.document.getElementById('storageBanner').hidden,true);
 });
 
-test('application JSON export includes formula study and legacy file import leaves it intact', async()=>{
+test('application JSON export includes formula study and trainer, and legacy file import preserves both', async()=>{
   const h=harness();
   const store=h.window.StarCubeStore.create({storage:h.storage});
   const study={favorite:true,status:'mastered',custom:{algorithm:'R U2',active:true}};
   const id='PLL:T Perm';
   store.formulaStudy.update(id,study);
+  const attempt={ms:3200,rating:'good',at:Date.UTC(2026,11,11)};
+  store.formulaTrainer.record(id,attempt);
   h.click('exportData');
   assert.deepEqual(h.exportedPayloads().at(-1).formulaStudy[id],study);
+  assert.deepEqual(h.exportedPayloads().at(-1).formulaTrainer[id].recentAttempts,[attempt]);
+  h.window.dispatch('storage',{key:h.window.StarCubeStore.keys.formulaTrainer});
+  assert.doesNotMatch(h.text('backupStatus'),/此后数据有更改/);
 
   const payload=JSON.stringify({format:'starcube',version:2,records:[record(0)]});
   const file=h.document.getElementById('importFile');
@@ -899,6 +904,10 @@ test('application JSON export includes formula study and legacy file import leav
   assert.equal(h.readRecords().length,1);
   h.click('exportData');
   assert.deepEqual(h.exportedPayloads().at(-1).formulaStudy[id],study);
+  assert.deepEqual(h.exportedPayloads().at(-1).formulaTrainer[id].recentAttempts,[attempt]);
+  store.formulaTrainer.record(id,{...attempt,rating:'hard'});
+  h.window.dispatch('storage',{key:h.window.StarCubeStore.keys.formulaTrainer});
+  assert.match(h.text('backupStatus'),/此后数据有更改/);
 });
 
 test('cross-tab backup-only events refresh reminders without changing records',()=>{

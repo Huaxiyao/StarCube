@@ -11,7 +11,7 @@
 
   // A compact content fingerprint, not a security primitive. Sorting canonical
   // rows makes display order irrelevant while preserving every exported field.
-  function fingerprint(records, groups, formulaStudy) {
+  function fingerprint(records, groups, formulaStudy, formulaTrainer) {
     function row(record) {
       record = record || {};
       var base = [record.uid, record.id, record.ms, record.penalty,
@@ -33,6 +33,13 @@
       var entry = formulaStudy[id];
       return [id, entry.favorite, entry.status, entry.custom && [entry.custom.algorithm, entry.custom.active], entry.custom === null];
     }));
+    var trainerIds = Object.keys(formulaTrainer || {}).sort();
+    if (trainerIds.length) rows.push(['formulaTrainer', trainerIds.map(function (id) {
+      var entry = formulaTrainer[id];
+      return [id, entry.count, entry.bestMs, entry.consecutiveGood, entry.recentAttempts.map(function (attempt) {
+        return [attempt.ms, attempt.rating, attempt.at];
+      })];
+    })]);
     var text = JSON.stringify(rows);
     var seeds = [2166136261, 2246822507, 3266489909, 668265263];
     for (var p = 0; p < text.length; p++) {
@@ -131,10 +138,10 @@
 
     function refresh() { readLatest(); return describe(); }
 
-    function observe(records, groups, formulaStudy) {
+    function observe(records, groups, formulaStudy, formulaTrainer) {
       records = Array.isArray(records) ? records : [];
       groups = Array.isArray(groups) ? groups : [];
-      currentFingerprint = fingerprint(records, groups, formulaStudy);
+      currentFingerprint = fingerprint(records, groups, formulaStudy, formulaTrainer);
       count = records.length;
       observed = true;
       return refresh();

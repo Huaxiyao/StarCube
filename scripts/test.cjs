@@ -20,6 +20,7 @@ const scripts = [
   'test-store.cjs',
   'test-puzzles.cjs',
   'test-formula-catalog.cjs',
+  'test-formula-trainer.cjs',
   'test-cube3d.cjs',
   'test-cross-solver.cjs',
   'test-domain-regression.cjs',

@@ -9,6 +9,7 @@
   var BACKUP_PREFIX = PREFIX + 'backup.';
   var GROUP_PREFIX = 'starcube.groups.v1.item.';
   var FORMULA_STUDY_KEY = 'starcube.formula-study.v1';
+  var FORMULA_TRAINER_KEY = 'starcube.formulaTrainer.v1';
   var DEFAULT_GROUP = 'default';
   var MAX_SAFE = 9007199254740991;
   var serial = 0;
@@ -233,11 +234,61 @@
     return { model: { load: load, update: update }, merge: merge };
   }
 
+  function createFormulaTrainer(storage) {
+    var trainer = typeof module !== 'undefined' && module.exports ? require('./formula-trainer.js') : root.StarCubeFormulaTrainer;
+    var rawSnapshot = null;
+    var snapshot = trainer.emptyStats;
+
+    function read() {
+      if (!storage) throw error('本地存储不可用', 'STORAGE_UNAVAILABLE');
+      var raw = storage.getItem(FORMULA_TRAINER_KEY);
+      if (raw !== rawSnapshot) {
+        snapshot = raw === null ? trainer.emptyStats : trainer.validateStats(JSON.parse(raw));
+        rawSnapshot = raw;
+      }
+      return snapshot;
+    }
+
+    function load() {
+      // Keep the last validated snapshot readable and leave damaged storage intact.
+      try { return read(); } catch (err) { return snapshot; }
+    }
+
+    function save(entries) {
+      var raw = JSON.stringify(entries);
+      storage.setItem(FORMULA_TRAINER_KEY, raw);
+      snapshot = Object.freeze(entries);
+      rawSnapshot = raw;
+    }
+
+    function record(id, attempt) {
+      var current = read();
+      var entry = trainer.recordAttempt(id, typeof id === 'string' ? current[id] : undefined, attempt);
+      save(Object.assign(Object.create(null), current, { [id]: entry }));
+      return entry;
+    }
+
+    function merge(incoming) {
+      var current = read();
+      var newIds = Object.keys(incoming).filter(function (id) { return !Object.hasOwn(current, id); });
+      if (newIds.length) {
+        // Bounded histories cannot identify all overlapping attempts. Preserve the local history for each present case.
+        var merged = Object.assign(Object.create(null), current);
+        newIds.forEach(function (id) { merged[id] = incoming[id]; });
+        save(merged);
+      }
+      return newIds.length;
+    }
+
+    return { model: { load: load, record: record }, merge: merge, validate: trainer.validateStats };
+  }
+
   function create(options) {
     options = options || {};
     var storage = options.storage || null;
     var memoryBackups = new Map();
     var formulaStudy = createFormulaStudy(storage);
+    var formulaTrainer = createFormulaTrainer(storage);
 
     function requireStorage() {
       if (!storage) throw error('浏览器存储不可用', 'STORAGE_UNAVAILABLE');
@@ -534,6 +585,7 @@
       var inputBackups = [];
       var inputGroups = [];
       var inputStudy;
+      var inputTrainer;
       var rawRecords = input;
       if (!Array.isArray(input)) {
         if (!input || input.format !== 'starcube' || (input.version !== 2 && input.version !== 3) || !Array.isArray(input.records)) throw error('导入文件格式或版本不受支持', 'INVALID_IMPORT');
@@ -553,6 +605,11 @@
           inputBackups = input.backups;
         }
         if (Object.hasOwn(input, 'formulaStudy')) inputStudy = validateFormulaStudy(input.formulaStudy);
+        var trainerField = Object.getOwnPropertyDescriptor(input, 'formulaTrainer');
+        if (trainerField) {
+          if (!trainerField.enumerable || !Object.hasOwn(trainerField, 'value')) throw error('公式抽测备份字段无效', 'INVALID_FORMULA_TRAINER');
+          inputTrainer = formulaTrainer.validate(trainerField.value);
+        }
       }
       // Complete validation precedes every import write.
       var incoming = rawRecords.map(function (value, index) {
@@ -594,10 +651,10 @@
             } while (prior && prior.origin !== group.origin);
           }
           remap.set(originalId, targetId);
-          if (targetId === DEFAULT_GROUP && group.name !== '默认训练' && storage.getItem(groupKey(DEFAULT_GROUP)) === null) prior = null;
+          if (targetId === DEFAULT_GROUP && (group.name !== '默认训练' || group.puzzle) && storage.getItem(groupKey(DEFAULT_GROUP)) === null) prior = null;
           // Names are mutable; the local name wins for the same immutable identity.
           if (!prior) {
-            var savedGroup = putGroup({ id: targetId, origin: group.origin, name: group.name });
+            var savedGroup = putGroup(Object.assign({}, group, { id: targetId }));
             groupMap.set(targetId, savedGroup); progress.groupsAdded++;
           }
         });
@@ -629,6 +686,7 @@
           rememberBackup(backup.sourceKey, backup.raw, backup.reason || '导入的原始备份', true);
         });
         if (inputStudy && Object.keys(inputStudy).length) progress.formulaStudyAdded = formulaStudy.merge(inputStudy);
+        if (inputTrainer && Object.keys(inputTrainer).length) progress.formulaTrainerAdded = formulaTrainer.merge(inputTrainer);
       } catch (err) {
         err.partial = Object.assign({}, progress);
         err.message = '导入中断：已写入 ' + progress.added + ' 条成绩、' + progress.groupsAdded + ' 个训练，可重试去重；' + err.message;
@@ -644,6 +702,8 @@
       var payload = { format: 'starcube', version: 3, groups: result.groups, records: result.records, backups: backups() };
       var study = formulaStudy.model.load();
       if (Object.keys(study).length) payload.formulaStudy = study;
+      var trainer = formulaTrainer.model.load();
+      if (Object.keys(trainer).length) payload.formulaTrainer = trainer;
       return payload;
     }
 
@@ -657,12 +717,12 @@
       return result;
     }
 
-    return { load: load, put: put, putGroup: putGroup, removeGroup: removeGroup, remove: remove, restore: restore, importRecords: importRecords, backups: backups, exportData: exportData, readRaw: readRaw, formulaStudy: formulaStudy.model };
+    return { load: load, put: put, putGroup: putGroup, removeGroup: removeGroup, remove: remove, restore: restore, importRecords: importRecords, backups: backups, exportData: exportData, readRaw: readRaw, formulaStudy: formulaStudy.model, formulaTrainer: formulaTrainer.model };
   }
 
   var api = { create: create, validateRecord: validateRecord, isValidRecord: isValidRecord,
     validateGroup: validateGroup, validateName: validateName, newUid: newUid, defaultGroup: defaultGroup, defaultGroupId: DEFAULT_GROUP,
-    compareRecords: compareRecords, keys: { legacy: LEGACY_KEY, itemPrefix: ITEM_PREFIX, deletedPrefix: DELETED_PREFIX, restoredPrefix: RESTORED_PREFIX, backupPrefix: BACKUP_PREFIX, groupPrefix: GROUP_PREFIX, formulaStudy: FORMULA_STUDY_KEY } };
+    compareRecords: compareRecords, keys: { legacy: LEGACY_KEY, itemPrefix: ITEM_PREFIX, deletedPrefix: DELETED_PREFIX, restoredPrefix: RESTORED_PREFIX, backupPrefix: BACKUP_PREFIX, groupPrefix: GROUP_PREFIX, formulaStudy: FORMULA_STUDY_KEY, formulaTrainer: FORMULA_TRAINER_KEY } };
   root.StarCubeStore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

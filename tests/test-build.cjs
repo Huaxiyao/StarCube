@@ -1,9 +1,10 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),crypto=require('crypto');
+const vm = require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'../src',name),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../starcube.html'),'utf8');
 const escapeInline=source=>source.replace(/<\/script/gi,'<\\/script');
-const appFiles=['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','formula-catalog.js','formula-moves.js','cube3d.js','cross-solver.js','formulas.js','app.js'];
+const appFiles=['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','formula-catalog.js','formula-moves.js','formula-trainer.js','cube3d.js','cross-solver.js','formulas.js','app.js'];
 const expected=read('template.html').replace('__SOLVER_SOURCE__',()=>escapeInline(read('solver.bundle.js'))).replace('//__APP_SCRIPTS__',()=>escapeInline(appFiles.map(read).join('\n')));
 assert.equal(html,expected,'Shipping single file must contain the current store, timer, stats and solver');
 assert.doesNotMatch(html,/<(?:script|link)\b[^>]*(?:src|href)\s*=/i,'No external script or stylesheet dependencies');
@@ -11,4 +12,11 @@ assert.doesNotMatch(html,/__(?:SOLVER_SOURCE|APP_SCRIPTS)__/,'No unresolved temp
 assert.doesNotMatch(html,/(?:user-scalable\s*=\s*no|maximum-scale\s*=\s*1)/i,'Mobile zoom must remain available');
 for(const name of [...appFiles,'solver.bundle.js']) new Function(read(name));
 console.log('PASS Single-file build includes exact current sources, standalone resources, resolved placeholders, zoom and parseable scripts');
+const browser = { window: {} };
+vm.runInNewContext(appFiles.slice(0, appFiles.indexOf('cube3d.js')).map(read).join('\n'), browser);
+const { StarCubeFormulaTrainer, StarCubeStore } = browser.window;
+const trainer = StarCubeFormulaTrainer.createSession({ random: () => 0 });
+const store = StarCubeStore.create();
+assert.equal(trainer.draw({ filters: { series: 'F2L' }, stats: store.formulaTrainer.load() }).id, 'F2L:F2L 1');
+console.log('PASS Bundled trainer resolves its offline dependencies and is available to the browser store');
 console.log('SHA256 '+crypto.createHash('sha256').update(html).digest('hex'));

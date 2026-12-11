@@ -452,7 +452,7 @@
 
   function dataChanged() {
     dataVersion++;
-    if (backup) backup.observe(allRecords, groups, store.formulaStudy.load());
+    if (backup) backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
     records = allRecords.filter(function (record) { return record.groupId === currentGroupId; });
     historyLimit = Math.max(50, historyLimit);
     nextId = allRecords.reduce(function (max, record) {
@@ -630,7 +630,7 @@
     formulaPractice = window.StarCubeFormulas.create(el.formulasView, {
       study: store.formulaStudy,
       onStudyChange: function (message) {
-        backup.observe(allRecords, groups, store.formulaStudy.load());
+        backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();
         showToast(message);
       },
@@ -3931,7 +3931,7 @@
     var filename = 'starcube-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     var groupCount = groups.length;
     var recordCount = allRecords.length;
-    backup.observe(payload.records, payload.groups, payload.formulaStudy);
+    backup.observe(payload.records, payload.groups, payload.formulaStudy, payload.formulaTrainer);
     var markExported = backup.captureExport();
     var nativeBridge = getNativeBridge();
     if (nativeBridge && typeof nativeBridge.exportFile === 'function') {
@@ -4639,9 +4639,10 @@
         return;
       }
       if (key === 'starcube.backup.v1') { backup.refresh(); renderBackup(); return; }
-      if (!key || key === window.StarCubeStore.keys.formulaStudy) {
-        if (formulaPractice) formulaPractice.refreshStudy();
-        backup.observe(allRecords, groups, store.formulaStudy.load());
+      var studyChanged = !key || key === window.StarCubeStore.keys.formulaStudy;
+      if (studyChanged || key === window.StarCubeStore.keys.formulaTrainer) {
+        if (studyChanged && formulaPractice) formulaPractice.refreshStudy();
+        backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();
         if (key) return;
       }
