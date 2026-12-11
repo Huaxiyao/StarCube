@@ -629,6 +629,11 @@
     if (!window.StarCubeFormulas || !el.formulasView) return null;
     formulaPractice = window.StarCubeFormulas.create(el.formulasView, {
       study: store.formulaStudy,
+      trainer: store.formulaTrainer,
+      onTrainerChange: function () {
+        backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
+        renderBackup();
+      },
       onStudyChange: function (message) {
         backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();

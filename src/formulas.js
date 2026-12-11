@@ -181,7 +181,45 @@
     const count = byId('Count');
     const more = byId('More');
     const detail = byId('Detail');
-    const pages = [seriesIndex, library, detail];
+    const trainerSetup = byId('TrainerSetup');
+    const trainerRun = byId('TrainerRun');
+    const trainerSetupTitle = byId('TrainerSetupTitle');
+    const trainerRunTitle = byId('TrainerTitle');
+    const trainerMeta = byId('TrainerMeta');
+    const trainerCard = byId('TrainerCard');
+    const trainerPatternHost = byId('TrainerPattern');
+    const trainerOrbit = byId('TrainerOrbit');
+    const trainerStageCaption = byId('TrainerStageCaption');
+    const trainerCameraReset = byId('TrainerCameraReset');
+    const trainerView2d = byId('TrainerView2d');
+    const trainerView3d = byId('TrainerView3d');
+    const trainerScrambleToggle = byId('TrainerScrambleToggle');
+    const trainerScramble = byId('TrainerScramble');
+    const trainerAnswerToggle = byId('TrainerAnswerToggle');
+    const trainerAnswer = byId('TrainerAnswer');
+    const trainerDemo = byId('TrainerDemo');
+    const trainerStats = byId('TrainerStats');
+    const trainerRating = byId('TrainerRating');
+    const trainerRatings = [['good', byId('TrainerGood')], ['hard', byId('TrainerHard')], ['forgot', byId('TrainerForgot')]];
+    const trainerPad = byId('TrainerPad');
+    const trainerTime = byId('TrainerTime');
+    const trainerPadHint = byId('TrainerPadHint');
+    const trainerSkip = byId('TrainerSkipTimer');
+    const trainerFeedback = byId('TrainerFeedback');
+    const trainerPool = byId('TrainerPool');
+    const trainerStart = byId('TrainerStart');
+    const trainerFavorites = byId('TrainerFavorites');
+    const trainerAuf = byId('TrainerAuf');
+    const trainerSeriesHost = byId('TrainerSeries');
+    const trainerStatusHost = byId('TrainerStatus');
+    const trainerEntry = byId('TrainerEntry');
+    const trainerLibraryEntry = byId('LibraryTrainerEntry');
+    const trainerSetupBack = byId('TrainerSetupBack');
+    const trainerRunBack = byId('TrainerRunBack');
+    // The trainer pages stay hidden until they are opened, even if the host markup differs.
+    trainerSetup.hidden = true;
+    trainerRun.hidden = true;
+    const pages = [seriesIndex, library, trainerSetup, trainerRun, detail];
     const title = byId('Title');
     const description = byId('Description');
     const studyPanel = byId('Study');
@@ -340,6 +378,7 @@
       clearTimeout(delay);
       playing = false;
       if (moves) render();
+      pauseTrainerTimer();
     }
 
     function scheduleNext() {
@@ -506,6 +545,7 @@
         if (focusedId) focusCaseAfterRefresh(focusedId).focus({ preventScroll: true });
       }
       if (!detail.hidden && !isCrossMode) renderStudyControls();
+      if (!trainerSetup.hidden) renderTrainerConfig();
     }
 
     function updateStudy(changes, message) {
@@ -666,6 +706,8 @@
 
     function openCross(scrambleText, triggerButton) {
       if (!CrossSolver) return;
+      trainerDemoReturn = false;
+      trainerSavedCollection = null;
       isCrossMode = true;
       collection = series[0];
       selectedSeriesButton = triggerButton || crossSeriesButton || null;
@@ -746,6 +788,8 @@
 
     function openSeries(chosen, button) {
       isCrossMode = false;
+      trainerDemoReturn = false;
+      trainerSavedCollection = null;
       collection = chosen;
       selectedSeriesButton = button;
       libraryTitle.textContent = collection.name + ' · ' + collection.title;
@@ -909,6 +953,13 @@
     function backFromDetail() {
       pause();
       finishTurn();
+      if (trainerDemoReturn) {
+        // The 3D demo was opened from the quiz: return to the same question instead of the library.
+        trainerDemoReturn = false;
+        restoreTrainerCollection();
+        showPage(trainerRun, trainerRunTitle);
+        return;
+      }
       if (isCrossMode) {
         isCrossMode = false;
         showPage(seriesIndex, selectedSeriesButton || crossSeriesButton);
@@ -969,13 +1020,485 @@
       if (doc.hidden) {
         pause();
         finishTurn();
+        pauseTrainerTimer();
       }
     });
+
+    // ===== 公式抽测训练器：配置、抽题、轻计时与自评落盘 =====
+    const Trainer = root.StarCubeFormulaTrainer || null;
+    const trainerReady = !!(Trainer && hooks.trainer && typeof hooks.trainer.load === 'function' &&
+      typeof hooks.trainer.record === 'function');
+    const trainerSeriesNames = ['F2L', 'OLL', 'PLL', 'COLL', 'ZBLL'];
+    const trainerStatusOptions = [['', '全部'], ['unlearned', '未学'], ['practicing', '练习中'], ['mastered', '已掌握']];
+    const trainerRatingLabels = { good: '秒出', hard: '卡顿', forgot: '忘了' };
+    const trainerConfig = { series: new Set(), status: '', favoritesOnly: false, randomAuf: false };
+    const trainerTimer = { running: false, accumulated: 0, startedAt: 0, stoppedMs: null, frame: 0 };
+    const trainerSeriesButtons = [];
+    const trainerStatusButtons = [];
+    let trainerSession = null;
+    let trainerQuestion = null;
+    let trainerScene = null;
+    let trainerView = '2d';
+    let trainerScrambleOpen = true;
+    let trainerAnswerShown = false;
+    let trainerRated = false;
+    let trainerDemoReturn = false;
+    let trainerSavedCollection = null;
+    let trainerSavedSeriesButton = null;
+    let trainerOrigin = { page: seriesIndex, focus: null };
+    let trainerRevealAt = 0;
+    let trainerPointerDownAt = 0;
+
+    function armTrainerReveal() {
+      trainerRevealAt = trainerNow();
+    }
+
+    // The dock re-lays out when the rating row appears, so the tap that caused it can land on a
+    // control that just moved under the finger. Only a gesture that started after the change counts.
+    function trainerGestureStale() {
+      const stale = trainerPointerDownAt !== 0 && trainerPointerDownAt <= trainerRevealAt;
+      trainerPointerDownAt = 0;
+      return stale;
+    }
+
+    function restoreTrainerCollection() {
+      if (!trainerSavedCollection) return;
+      collection = trainerSavedCollection;
+      selectedSeriesButton = trainerSavedSeriesButton;
+      trainerSavedCollection = null;
+      trainerSavedSeriesButton = null;
+    }
+
+    function trainerNow() {
+      return root.performance && typeof root.performance.now === 'function' ? root.performance.now() : Date.now();
+    }
+
+    function showTrainerFeedback(message, invalid = false) {
+      trainerFeedback.textContent = message || '';
+      trainerFeedback.classList.toggle('is-error', !!invalid);
+    }
+
+    function trainerFilters() {
+      const picked = trainerSeriesNames.filter(name => trainerConfig.series.has(name));
+      const filters = {};
+      if (picked.length && picked.length < trainerSeriesNames.length) filters.series = picked;
+      if (trainerConfig.status) filters.status = trainerConfig.status;
+      if (trainerConfig.favoritesOnly) filters.favoritesOnly = true;
+      return filters;
+    }
+
+    function renderTrainerConfig() {
+      if (!trainerReady) return;
+      const picked = trainerConfig.series;
+      for (const { button, name } of trainerSeriesButtons) {
+        button.setAttribute('aria-pressed', String(name ? picked.has(name) : picked.size === 0));
+      }
+      for (const { button, value } of trainerStatusButtons) {
+        button.setAttribute('aria-pressed', String(trainerConfig.status === value));
+      }
+      trainerFavorites.setAttribute('aria-pressed', String(trainerConfig.favoritesOnly));
+      trainerAuf.setAttribute('aria-pressed', String(trainerConfig.randomAuf));
+      const size = Trainer.filterPool(trainerFilters(), hooks.study.load()).length;
+      trainerPool.classList.toggle('is-empty', size === 0);
+      trainerPool.textContent = size
+        ? '当前题池 ' + size + ' 条公式'
+        : '当前筛选下没有可抽测的公式，放宽系列、状态或「仅收藏」后再试。';
+      trainerStart.disabled = size === 0;
+      trainerStart.textContent = size ? '开始抽测 · ' + size + ' 条' : '暂无可抽测公式';
+    }
+
+    function trainerElapsed() {
+      return trainerTimer.accumulated + (trainerTimer.running ? trainerNow() - trainerTimer.startedAt : 0);
+    }
+
+    function formatTrainerMs(ms) {
+      return ms === null || ms === undefined ? '—' : (ms / 1000).toFixed(2) + 's';
+    }
+
+    function renderTrainerTimer() {
+      const timer = trainerTimer;
+      const shown = timer.running ? trainerElapsed() : (timer.stoppedMs !== null ? timer.stoppedMs : timer.accumulated);
+      trainerTime.textContent = (Math.max(0, shown) / 1000).toFixed(2);
+      const state = timer.running ? 'running'
+        : timer.stoppedMs !== null ? 'stopped'
+        : timer.accumulated > 0 ? 'paused'
+        : 'idle';
+      trainerPad.setAttribute('data-state', state);
+      trainerPadHint.textContent = state === 'running' ? '轻点停表'
+        : state === 'stopped' ? '轻点重新计时'
+        : state === 'paused' ? '已暂停 · 轻点继续'
+        : '轻点开始计时';
+    }
+
+    function tickTrainerTimer() {
+      trainerTimer.frame = 0;
+      if (!trainerTimer.running) return;
+      renderTrainerTimer();
+      trainerTimer.frame = requestAnimationFrame(tickTrainerTimer);
+    }
+
+    function resetTrainerTimer() {
+      const timer = trainerTimer;
+      if (timer.frame) cancelAnimationFrame(timer.frame);
+      timer.frame = 0;
+      timer.running = false;
+      timer.accumulated = 0;
+      timer.startedAt = 0;
+      timer.stoppedMs = null;
+      trainerRating.hidden = true;
+      trainerSkip.hidden = false;
+      trainerStats.textContent = '';
+      armTrainerReveal();
+      renderTrainerTimer();
+    }
+
+    function startTrainerTimer() {
+      const timer = trainerTimer;
+      if (timer.running || !trainerQuestion) return;
+      if (timer.stoppedMs !== null) {
+        timer.accumulated = 0;
+        timer.stoppedMs = null;
+      }
+      timer.startedAt = trainerNow();
+      timer.running = true;
+      triggerHaptic('ready');
+      trainerRating.hidden = true;
+      trainerSkip.hidden = true;
+      trainerStats.textContent = '';
+      showTrainerFeedback('');
+      renderTrainerTimer();
+      timer.frame = requestAnimationFrame(tickTrainerTimer);
+    }
+
+    function stopTrainerTimer() {
+      const timer = trainerTimer;
+      if (!timer.running) return;
+      timer.accumulated = trainerElapsed();
+      timer.running = false;
+      timer.stoppedMs = Math.max(0, Math.round(timer.accumulated));
+      if (timer.frame) cancelAnimationFrame(timer.frame);
+      timer.frame = 0;
+      triggerHaptic('tap');
+      renderTrainerTimer();
+      renderTrainerStats();
+      trainerRating.hidden = false;
+      armTrainerReveal();
+    }
+
+    function pauseTrainerTimer() {
+      const timer = trainerTimer;
+      if (!timer.running) return;
+      timer.accumulated = trainerElapsed();
+      timer.running = false;
+      if (timer.frame) cancelAnimationFrame(timer.frame);
+      timer.frame = 0;
+      renderTrainerTimer();
+    }
+
+    function renderTrainerStats() {
+      const question = trainerQuestion;
+      if (!question || !trainerReady) {
+        trainerStats.textContent = '';
+        return;
+      }
+      const entry = hooks.trainer.load()[question.id];
+      const report = Trainer.summarize(entry, Date.now());
+      const timedAttempts = entry && Array.isArray(entry.recentAttempts)
+        ? entry.recentAttempts.filter(item => item.ms > 0)
+        : [];
+      const avgMs = timedAttempts.length
+        ? timedAttempts.reduce((sum, item) => sum + item.ms, 0) / timedAttempts.length
+        : null;
+      const bestMs = report.bestMs > 0
+        ? report.bestMs
+        : (timedAttempts.length ? Math.min(...timedAttempts.map(item => item.ms)) : null);
+      const parts = [];
+      if (trainerTimer.stoppedMs !== null) parts.push('本次 ' + formatTrainerMs(trainerTimer.stoppedMs));
+      parts.push('历史 ' + report.count + ' 次');
+      parts.push('近 5 次均值 ' + (avgMs !== null ? formatTrainerMs(avgMs) : '—'));
+      parts.push('最佳 ' + (bestMs !== null ? formatTrainerMs(bestMs) : '—'));
+      trainerStats.textContent = parts.join(' · ');
+    }
+
+    function trainerCaseTitle(question) {
+      const item = series.find(entry => entry.name === question.series);
+      return item ? caseName(item, question.name) : question.series + ' ' + question.name;
+    }
+
+    function showTrainerScene() {
+      if (!trainerQuestion) return;
+      if (!trainerScene) trainerScene = createScene(trainerOrbit);
+      trainerScene.show(facelets(trainerQuestion.setupMoves), 'formulaColor');
+    }
+
+    function syncTrainerView() {
+      const threeD = trainerView === '3d';
+      trainerView2d.setAttribute('aria-pressed', String(!threeD));
+      trainerView3d.setAttribute('aria-pressed', String(threeD));
+      trainerPatternHost.hidden = threeD;
+      trainerOrbit.hidden = !threeD;
+      trainerStageCaption.hidden = !threeD;
+    }
+
+    function setTrainerView(view) {
+      const next = view === '3d' ? '3d' : '2d';
+      if (next === trainerView) return;
+      trainerView = next;
+      triggerHaptic('tap');
+      syncTrainerView();
+      if (trainerView === '3d') showTrainerScene();
+    }
+
+    function renderTrainerQuestion() {
+      const question = trainerQuestion;
+      if (!question) return;
+      trainerRunTitle.textContent = trainerCaseTitle(question);
+      trainerMeta.textContent = question.series + ' · ' + subsetLabel(question.subset) +
+        (question.auf ? ' · 顶层预转 ' + question.auf : '');
+      trainerPatternHost.replaceChildren(pattern(doc, facelets(question.setupMoves), question.series === 'F2L'));
+      trainerScramble.textContent = question.setupMoves.join(' ');
+      trainerScramble.hidden = !trainerScrambleOpen;
+      trainerScrambleToggle.setAttribute('aria-expanded', String(trainerScrambleOpen));
+      trainerScrambleToggle.textContent = trainerScrambleOpen ? '收起打乱' : '展开打乱';
+      trainerAnswer.textContent = question.algorithm;
+      trainerAnswer.hidden = !trainerAnswerShown;
+      trainerAnswerToggle.setAttribute('aria-pressed', String(trainerAnswerShown));
+      trainerAnswerToggle.textContent = trainerAnswerShown ? '隐藏答案' : '显示答案';
+      syncTrainerView();
+      if (trainerView === '3d') showTrainerScene();
+    }
+
+    function drawTrainerQuestion() {
+      if (!trainerReady) return false;
+      if (!trainerSession) trainerSession = Trainer.createSession();
+      let question = null;
+      try {
+        question = trainerSession.draw({
+          filters: trainerFilters(),
+          study: hooks.study.load(),
+          stats: hooks.trainer.load(),
+          randomAuf: trainerConfig.randomAuf
+        });
+      } catch (err) {
+        question = null;
+      }
+      if (!question) return false;
+      trainerQuestion = question;
+      trainerAnswerShown = false;
+      trainerRated = false;
+      resetTrainerTimer();
+      showTrainerFeedback('');
+      renderTrainerQuestion();
+      if (trainerCard.classList) {
+        trainerCard.classList.remove('is-entering');
+        void trainerCard.offsetWidth;
+        trainerCard.classList.add('is-entering');
+      }
+      return true;
+    }
+
+    function nextTrainerQuestion(message) {
+      if (!drawTrainerQuestion()) {
+        exitTrainer();
+        renderTrainerConfig();
+        return;
+      }
+      if (message) showTrainerFeedback(message);
+    }
+
+    function rateTrainerQuestion(rating) {
+      const question = trainerQuestion;
+      if (!question || !trainerReady || trainerRated) return;
+      const timed = trainerTimer.stoppedMs !== null;
+      const ms = timed ? trainerTimer.stoppedMs : 0;
+      // The store validates attempts strictly and explicitly accepts a null-prototype record,
+      // so the write stays valid no matter which realm the caller builds the object in.
+      const attempt = Object.create(null);
+      attempt.ms = ms;
+      attempt.rating = rating;
+      attempt.at = Date.now();
+      try {
+        hooks.trainer.record(question.id, attempt);
+      } catch (err) {
+        showTrainerFeedback(err && err.code === 'INVALID_FORMULA_TRAINER' ? err.message : '本地存储写入失败，本次自评未保存。', true);
+        return;
+      }
+      trainerRated = true;
+      triggerHaptic('tap');
+      if (typeof hooks.onTrainerChange === 'function') {
+        try { hooks.onTrainerChange(); } catch (err) {}
+      }
+      // The next draw clears the previous feedback, so the receipt is shown once the new question is up.
+      nextTrainerQuestion('已记录：' + (trainerRatingLabels[rating] || rating) + (timed ? ' ' + formatTrainerMs(ms) : '（未计时）'));
+    }
+
+    function openTrainerSetup(originPage, originFocus, presetSeries) {
+      pauseTrainerTimer();
+      trainerDemoReturn = false;
+      trainerOrigin = { page: originPage === library ? library : seriesIndex, focus: originFocus || null };
+      if (presetSeries) trainerConfig.series = new Set([presetSeries]);
+      renderTrainerConfig();
+      showPage(trainerSetup, trainerSetupTitle);
+    }
+
+    function startTrainerRun() {
+      if (!trainerReady || trainerStart.disabled) return;
+      if (!drawTrainerQuestion()) {
+        renderTrainerConfig();
+        return;
+      }
+      showPage(trainerRun, trainerRunTitle);
+    }
+
+    function exitTrainer() {
+      pauseTrainerTimer();
+      restoreTrainerCollection();
+      trainerQuestion = null;
+      trainerDemoReturn = false;
+      const target = trainerOrigin.page === library ? library : seriesIndex;
+      if (target === library && listStudy !== studyEntries) filterCases(visible);
+      showPage(target, trainerOrigin.focus || (target === library ? libraryTitle : seriesTitle));
+    }
+
+    function openTrainerDemo() {
+      const question = trainerQuestion;
+      if (!question) return;
+      const item = series.find(entry => entry.name === question.series);
+      if (!item) return;
+      pauseTrainerTimer();
+      triggerHaptic('tap');
+      trainerSavedCollection = collection || null;
+      trainerSavedSeriesButton = selectedSeriesButton || null;
+      collection = item;
+      trainerDemoReturn = true;
+      const noteKey = item.name === 'COLL' ? 'COLL ' + question.name : question.name;
+      const catalogEntry = (catalog[item.name] || []).find(([entryName]) => entryName === question.name);
+      openCase({
+        id: question.id,
+        name: caseName(item, question.name),
+        recognize: recognition[noteKey] || subsetLabel(question.subset) + ' · ' + item.description,
+        defaultAlgorithm: catalogEntry ? catalogEntry[2] : question.algorithm,
+        completion: item.completion
+      });
+      byId('Back').textContent = '← 返回抽测';
+    }
+
+    if (trainerReady) {
+      const allChip = element(doc, 'button', 'trainer-chip', '全部');
+      allChip.type = 'button';
+      allChip.addEventListener('click', () => {
+        trainerConfig.series.clear();
+        triggerHaptic('tap');
+        renderTrainerConfig();
+      });
+      trainerSeriesHost.append(allChip);
+      trainerSeriesButtons.push({ button: allChip, name: '' });
+      for (const name of trainerSeriesNames) {
+        const chip = element(doc, 'button', 'trainer-chip', name);
+        chip.type = 'button';
+        chip.addEventListener('click', () => {
+          if (trainerConfig.series.has(name)) trainerConfig.series.delete(name);
+          else trainerConfig.series.add(name);
+          if (trainerConfig.series.size === trainerSeriesNames.length) trainerConfig.series.clear();
+          triggerHaptic('tap');
+          renderTrainerConfig();
+        });
+        trainerSeriesHost.append(chip);
+        trainerSeriesButtons.push({ button: chip, name });
+      }
+      for (const [value, label] of trainerStatusOptions) {
+        const chip = element(doc, 'button', 'trainer-chip', label);
+        chip.type = 'button';
+        chip.addEventListener('click', () => {
+          trainerConfig.status = value;
+          triggerHaptic('tap');
+          renderTrainerConfig();
+        });
+        trainerStatusHost.append(chip);
+        trainerStatusButtons.push({ button: chip, value });
+      }
+      trainerFavorites.addEventListener('click', () => {
+        trainerConfig.favoritesOnly = !trainerConfig.favoritesOnly;
+        triggerHaptic('tap');
+        renderTrainerConfig();
+      });
+      trainerAuf.addEventListener('click', () => {
+        trainerConfig.randomAuf = !trainerConfig.randomAuf;
+        triggerHaptic('tap');
+        renderTrainerConfig();
+      });
+      trainerStart.addEventListener('click', () => {
+        triggerHaptic('tap');
+        startTrainerRun();
+      });
+      if (trainerSetupBack) trainerSetupBack.addEventListener('click', exitTrainer);
+      if (trainerRunBack) trainerRunBack.addEventListener('click', exitTrainer);
+      trainerView2d.addEventListener('click', () => setTrainerView('2d'));
+      trainerView3d.addEventListener('click', () => setTrainerView('3d'));
+      if (trainerCameraReset) trainerCameraReset.addEventListener('click', () => {
+        if (trainerScene) trainerScene.resetCamera();
+        triggerHaptic('tap');
+      });
+      trainerScrambleToggle.addEventListener('click', () => {
+        trainerScrambleOpen = !trainerScrambleOpen;
+        triggerHaptic('tap');
+        renderTrainerQuestion();
+      });
+      trainerAnswerToggle.addEventListener('click', () => {
+        trainerAnswerShown = !trainerAnswerShown;
+        triggerHaptic('tap');
+        renderTrainerQuestion();
+      });
+      trainerDemo.addEventListener('click', openTrainerDemo);
+      const padDown = event => {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault();
+        if (trainerTimer.running) stopTrainerTimer();
+        else startTrainerTimer();
+      };
+      trainerPad.addEventListener('pointerdown', padDown);
+      trainerPad.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+          event.preventDefault();
+          padDown(event);
+        }
+      });
+      trainerSkip.addEventListener('click', () => {
+        if (trainerTimer.running) return;
+        triggerHaptic('tap');
+        trainerRating.hidden = false;
+        trainerSkip.hidden = true;
+        trainerStats.textContent = '未计时：自评只记录熟练度，不计入用时。';
+        armTrainerReveal();
+      });
+      trainerRun.addEventListener('pointerdown', () => { trainerPointerDownAt = trainerNow(); }, true);
+      for (const [rating, button] of trainerRatings) {
+        if (!button) continue;
+        button.addEventListener('click', () => {
+          if (trainerGestureStale()) return;
+          rateTrainerQuestion(rating);
+        });
+      }
+      if (trainerEntry) trainerEntry.addEventListener('click', () => {
+        triggerHaptic('tap');
+        openTrainerSetup(seriesIndex, trainerEntry, '');
+      });
+      if (trainerLibraryEntry) trainerLibraryEntry.addEventListener('click', () => {
+        triggerHaptic('tap');
+        openTrainerSetup(library, trainerLibraryEntry, collection && !collection.isCrossSolver ? collection.name : '');
+      });
+    } else {
+      if (trainerEntry) trainerEntry.hidden = true;
+      if (trainerLibraryEntry) trainerLibraryEntry.hidden = true;
+    }
 
     return {
       pause() { pause(); finishTurn(); },
       openCross(scrambleText) { openCross(scrambleText, crossSeriesButton); },
       back() {
+        if (!trainerRun.hidden || !trainerSetup.hidden) {
+          exitTrainer();
+          return true;
+        }
         if (!detail.hidden) {
           if (!isCrossMode && !customForm.hidden) {
             showStudyFeedback('');
@@ -988,7 +1511,11 @@
       refreshStudy,
       syncSkin,
       focus() {
-        const heading = !seriesIndex.hidden ? seriesTitle : !library.hidden ? libraryTitle : title;
+        const heading = !seriesIndex.hidden ? seriesTitle
+          : !library.hidden ? libraryTitle
+          : !trainerSetup.hidden ? trainerSetupTitle
+          : !trainerRun.hidden ? trainerRunTitle
+          : title;
         heading.focus({ preventScroll: true });
       }
     };

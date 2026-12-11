@@ -2281,6 +2281,222 @@ test('Formula practice emits layered native haptics and respects haptics setting
   assert.deepEqual(haptics,[]);
 });
 
+test('Formula trainer setup: entries on both pages, live pool, series/status/favorite filters and empty-pool guard',()=>{
+  const h=harness({width:390});
+  h.click('navFormulas');
+  assert.equal(h.document.getElementById('formulaTrainerSetup').hidden,true);
+  assert.equal(h.document.getElementById('formulaTrainerRun').hidden,true);
+  assert.equal(h.document.getElementById('formulaTrainerEntry').hidden,false);
+
+  // 系列页入口：默认全部系列，实时题池 631 条
+  h.click('formulaTrainerEntry');
+  assert.equal(h.document.getElementById('formulaTrainerSetup').hidden,false);
+  assert.match(h.text('formulaTrainerPool'),/当前题池 631 条/);
+  assert.equal(h.document.getElementById('formulaTrainerStart').disabled,false);
+
+  // 系列可多选：PLL 21 条，叠加 F2L 后 62 条
+  const seriesChips=h.document.getElementById('formulaTrainerSeries').children;
+  assert.equal(seriesChips.length,6);
+  seriesChips[3].click();
+  assert.match(h.text('formulaTrainerPool'),/当前题池 21 条/);
+  assert.equal(seriesChips[3].getAttribute('aria-pressed'),'true');
+  assert.equal(seriesChips[0].getAttribute('aria-pressed'),'false');
+  seriesChips[1].click();
+  assert.match(h.text('formulaTrainerPool'),/当前题池 62 条/);
+  seriesChips[0].click();
+  assert.match(h.text('formulaTrainerPool'),/当前题池 631 条/);
+
+  // 仅收藏：没有任何收藏时题池为 0，禁用开始并给出友好提示
+  h.click('formulaTrainerFavorites');
+  assert.match(h.text('formulaTrainerPool'),/没有可抽测的公式/);
+  assert.equal(h.document.getElementById('formulaTrainerStart').disabled,true);
+  h.click('formulaTrainerStart');
+  assert.equal(h.document.getElementById('formulaTrainerRun').hidden,true);
+  h.click('formulaTrainerFavorites');
+  assert.equal(h.document.getElementById('formulaTrainerStart').disabled,false);
+
+  // 学习状态：没有学习记录时「练习中」题池为 0
+  const statusChips=h.document.getElementById('formulaTrainerStatus').children;
+  assert.equal(statusChips.length,4);
+  statusChips[2].click();
+  assert.match(h.text('formulaTrainerPool'),/没有可抽测的公式/);
+  statusChips[0].click();
+  assert.match(h.text('formulaTrainerPool'),/当前题池 631 条/);
+
+  // 随机 AUF 开关
+  h.click('formulaTrainerAuf');
+  assert.equal(h.document.getElementById('formulaTrainerAuf').getAttribute('aria-pressed'),'true');
+  h.click('formulaTrainerAuf');
+  assert.equal(h.document.getElementById('formulaTrainerAuf').getAttribute('aria-pressed'),'false');
+
+  // 返回：回到系列页，不退出公式页
+  h.click('formulaTrainerSetupBack');
+  assert.equal(h.document.getElementById('formulaTrainerSetup').hidden,true);
+  assert.equal(h.document.getElementById('formulaSeriesIndex').hidden,false);
+  assert.equal(h.document.getElementById('app').dataset.view,'formulas');
+});
+
+test('Formula trainer run: hidden answer, 2D/3D toggle, tap timer, rating persistence and auto next',()=>{
+  const haptics=[];
+  const h=harness({width:390,nativeBridge:{getVersion:()=>'2.5.0',haptic(kind){haptics.push(kind);}}});
+  h.click('exportData');
+  h.click('navFormulas');
+  h.click('formulaTrainerEntry');
+  h.document.getElementById('formulaTrainerSeries').children[3].click();
+  assert.match(h.text('formulaTrainerPool'),/当前题池 21 条/);
+  h.click('formulaTrainerStart');
+  assert.equal(h.document.getElementById('formulaTrainerRun').hidden,false);
+  const firstTitle=h.text('formulaTrainerTitle');
+  assert.match(firstTitle,/\S/);
+  assert.match(h.text('formulaTrainerMeta'),/^PLL · /);
+
+  // 答案默认隐藏，打乱步骤默认展示且可折叠
+  assert.equal(h.document.getElementById('formulaTrainerAnswer').hidden,true);
+  assert.equal(h.document.getElementById('formulaTrainerScramble').hidden,false);
+  assert.match(h.text('formulaTrainerScramble'),/\S/);
+  assert.equal(h.document.getElementById('formulaTrainerPattern').children.length,1);
+  assert.equal(h.document.getElementById('formulaTrainerRating').hidden,true);
+  h.click('formulaTrainerAnswerToggle');
+  assert.equal(h.document.getElementById('formulaTrainerAnswer').hidden,false);
+  assert.match(h.text('formulaTrainerAnswer'),/\S/);
+  h.click('formulaTrainerScrambleToggle');
+  assert.equal(h.document.getElementById('formulaTrainerScramble').hidden,true);
+  h.click('formulaTrainerScrambleToggle');
+  assert.equal(h.document.getElementById('formulaTrainerScramble').hidden,false);
+
+  // 2D 图案 / 3D 魔方一键切换，3D 复用现有场景
+  h.click('formulaTrainerView3d');
+  assert.equal(h.document.getElementById('formulaTrainerOrbit').hidden,false);
+  assert.equal(h.document.getElementById('formulaTrainerPattern').hidden,true);
+  assert.equal(typeof h.document.getElementById('formulaTrainerOrbit').starCubeScene.show,'function');
+  h.click('formulaTrainerView2d');
+  assert.equal(h.document.getElementById('formulaTrainerOrbit').hidden,true);
+  assert.equal(h.document.getElementById('formulaTrainerPattern').hidden,false);
+
+  // 轻点开始计时 → 轻点停表，与主计时页状态机互不干扰
+  const pad=h.document.getElementById('formulaTrainerPad');
+  pad.dispatch('pointerdown');
+  assert.equal(pad.getAttribute('data-state'),'running');
+  h.advance(1500);
+  pad.dispatch('pointerdown');
+  assert.equal(pad.getAttribute('data-state'),'stopped');
+  assert.equal(h.text('formulaTrainerTime'),'1.50');
+  assert.match(h.text('formulaTrainerStats'),/本次 1\.50s · 历史 0 次 · 近 5 次均值 — · 最佳 —/);
+  assert.equal(h.document.getElementById('formulaTrainerRating').hidden,false);
+  assert.equal(h.text('count'),'0');
+
+  // 自评落盘、触发轻触震动并自动切到下一题
+  haptics.length=0;
+  h.click('formulaTrainerGood');
+  const saved=JSON.parse(h.storage.getItem('starcube.formulaTrainer.v1'));
+  const ids=Object.keys(saved);
+  assert.equal(ids.length,1);
+  assert.match(ids[0],/^PLL:/);
+  assert.equal(saved[ids[0]].count,1);
+  assert.equal(saved[ids[0]].bestMs,1500);
+  assert.equal(saved[ids[0]].consecutiveGood,1);
+  assert.deepEqual(saved[ids[0]].recentAttempts.map(item=>[item.ms,item.rating]),[[1500,'good']]);
+  assert.deepEqual(haptics,['tap']);
+  assert.match(h.text('formulaTrainerFeedback'),/已记录：秒出 1\.50s/);
+  // app.js 的 onTrainerChange 会把抽测统计交给备份观察并重绘备份状态
+  assert.match(h.text('backupStatus'),/此后数据有更改/);
+  assert.notEqual(h.text('formulaTrainerTitle'),firstTitle);
+  assert.equal(h.document.getElementById('formulaTrainerAnswer').hidden,true);
+  assert.equal(h.document.getElementById('formulaTrainerRating').hidden,true);
+  assert.equal(h.text('formulaTrainerTime'),'0.00');
+  assert.equal(pad.getAttribute('data-state'),'idle');
+
+  // 跳过计时直接自评：按 0 毫秒落盘，只记录熟练度
+  h.click('formulaTrainerSkipTimer');
+  assert.equal(h.document.getElementById('formulaTrainerRating').hidden,false);
+  h.click('formulaTrainerForgot');
+  const after=JSON.parse(h.storage.getItem('starcube.formulaTrainer.v1'));
+  const attempts=Object.values(after).flatMap(entry=>entry.recentAttempts);
+  assert.deepEqual(attempts.map(item=>[item.ms,item.rating]),[[1500,'good'],[0,'forgot']]);
+  assert.match(h.text('formulaTrainerFeedback'),/已记录：忘了（未计时）/);
+
+  // 回归：同一条公式曾有未计时 0ms 自评后，再正常计时，展示均值与最佳不应被 0ms 污染
+  const firstId=ids[0];
+  const savedStudy={[firstId]:{favorite:true,custom:{active:true,algorithm:"R U R' U'"}}};
+  const h2=harness({
+    width:390,
+    storageEntries:new Map([
+      ['starcube.formula-study.v1',JSON.stringify(savedStudy)],
+      ['starcube.formulaTrainer.v1',JSON.stringify({
+        [firstId]:{count:2,bestMs:0,consecutiveGood:1,recentAttempts:[{ms:0,rating:'forgot',at:1000},{ms:2400,rating:'good',at:2000}]}
+      })]
+    ])
+  });
+  h2.click('navFormulas');
+  h2.click('formulaTrainerEntry');
+  h2.click('formulaTrainerFavorites');
+  h2.click('formulaTrainerStart');
+  const pad2=h2.document.getElementById('formulaTrainerPad');
+  pad2.dispatch('pointerdown');
+  h2.advance(1800);
+  pad2.dispatch('pointerdown');
+  assert.match(h2.text('formulaTrainerStats'),/本次 1\.80s · 历史 2 次 · 近 5 次均值 2\.40s · 最佳 2\.40s/);
+  // 从抽测点进 3D 演示时，默认公式必须保留目录原公式而非自定义公式
+  h2.click('formulaTrainerDemo');
+  h2.click('formulaResetCustom');
+  assert.notEqual(h2.text('formulaMoves').replace(/\s+/g,' '),"R U R' U'");
+});
+
+test('Formula trainer: library preset, 3D demo round trip, tab-switch/hidden pause and system back exit',()=>{
+  const h=harness({width:390});
+  h.click('navFormulas');
+  h.document.getElementById('formulaSeriesList').children[3].click();
+  assert.equal(h.document.getElementById('formulaLibrary').hidden,false);
+
+  // 列表页入口：预设当前系列
+  h.click('formulaLibraryTrainerEntry');
+  assert.equal(h.document.getElementById('formulaTrainerSetup').hidden,false);
+  assert.match(h.text('formulaTrainerPool'),/当前题池 21 条/);
+  h.click('formulaTrainerStart');
+
+  // 一键跳进该公式的 3D 步法演示，再返回继续抽测
+  h.click('formulaTrainerDemo');
+  assert.equal(h.document.getElementById('formulaDetail').hidden,false);
+  assert.equal(h.text('formulaBack'),'← 返回抽测');
+  h.click('formulaBack');
+  assert.equal(h.document.getElementById('formulaTrainerRun').hidden,false);
+  assert.equal(h.document.getElementById('formulaDetail').hidden,true);
+
+  // 计时中切换底部 Tab 自动暂停，回到抽测后轻点继续
+  const pad=h.document.getElementById('formulaTrainerPad');
+  pad.dispatch('pointerdown');
+  h.advance(800);
+  h.click('navTimer');
+  assert.equal(h.document.getElementById('app').dataset.view,'timer');
+  assert.equal(pad.getAttribute('data-state'),'paused');
+  h.click('navFormulas');
+  assert.equal(h.document.getElementById('formulaTrainerRun').hidden,false);
+  pad.dispatch('pointerdown');
+  assert.equal(pad.getAttribute('data-state'),'running');
+  h.advance(700);
+  pad.dispatch('pointerdown');
+  assert.equal(h.text('formulaTrainerTime'),'1.50');
+
+  // 页面隐藏时同样自动暂停
+  pad.dispatch('pointerdown');
+  assert.equal(pad.getAttribute('data-state'),'running');
+  h.advance(300);
+  h.document.hidden=true;
+  h.document.dispatch('visibilitychange');
+  assert.equal(pad.getAttribute('data-state'),'paused');
+  h.document.hidden=false;
+
+  // 系统返回键：先退出抽测回到公式列表，不直接退回计时页或退出应用
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(h.document.getElementById('app').dataset.view,'formulas');
+  assert.equal(h.document.getElementById('formulaLibrary').hidden,false);
+  assert.equal(h.document.getElementById('formulaTrainerRun').hidden,true);
+  assert.equal(h.document.getElementById('formulaTrainerSetup').hidden,true);
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(h.document.getElementById('formulaSeriesIndex').hidden,false);
+  assert.equal(h.document.getElementById('app').dataset.view,'formulas');
+});
+
 Promise.all(pendingTests).then(()=>{
   console.log('\n'+passed+' passed, '+failures+' failed');
   if(failures)process.exitCode=1;

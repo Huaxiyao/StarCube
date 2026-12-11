@@ -1113,6 +1113,73 @@ html[data-cube-skin="contrast"] {
 .formula-speed { display:flex; align-items:center; gap:8px; font-size:.875rem; color:var(--muted); }
 .formula-speed select { min-height:44px; padding:0 8px; border:1px solid var(--line); border-radius:8px; background:var(--panel-subtle); color:var(--text); font:inherit; }
 .formula-hint { margin:8px 0 0; }
+/* 公式抽测训练器：配置面板与单手抽测主界面，沿用现有主题变量与 Push/Pop 转场。 */
+.formula-trainer-entry {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; width:100%;
+  margin:0 0 12px; padding:14px 16px; border:1px solid var(--accent-border); border-radius:var(--radius);
+  background:var(--accent-soft); color:var(--text); text-align:left;
+}
+.formula-trainer-entry strong { display:block; font-size:1rem; color:var(--accent); }
+.formula-trainer-entry-text span { display:block; margin-top:3px; font-size:.82rem; line-height:1.45; color:var(--muted); }
+.formula-trainer-inline { margin:0 0 10px; }
+.trainer-config { display:grid; gap:14px; max-width:760px; margin:0 auto; }
+.trainer-field { display:grid; gap:7px; }
+.trainer-label { font-size:.8rem; font-weight:700; color:var(--muted); }
+.trainer-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.trainer-chip {
+  min-height:40px; padding:0 14px; border:1px solid var(--line); border-radius:var(--radius-pill);
+  background:var(--panel); color:var(--text); font-size:.86rem; font-weight:600;
+}
+.trainer-chip[aria-pressed="true"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-switches { display:flex; flex-wrap:wrap; gap:8px; }
+.trainer-switches .small-btn[aria-pressed="true"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-pool { margin:0; font-size:.86rem; line-height:1.5; color:var(--muted); }
+.trainer-pool.is-empty { color:var(--red-text); }
+.trainer-start {
+  min-height:52px; border-color:transparent; background:var(--accent-fill); color:var(--on-accent);
+  font-size:1rem; font-weight:750;
+}
+.trainer-start:disabled { border-color:var(--line); background:var(--control); color:var(--muted); }
+.trainer-card {
+  display:grid; gap:10px; max-width:760px; margin:0 auto; padding:14px;
+  border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel);
+}
+.trainer-card.is-entering { animation:trainer-card-in 220ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes trainer-card-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.trainer-stage { display:grid; justify-items:center; gap:8px; }
+.trainer-pattern { display:grid; justify-items:center; padding:4px 0; }
+.trainer-pattern .formula-case-pattern { width:132px; }
+.trainer-orbit { width:100%; height:clamp(220px,30vw,300px); }
+.trainer-stage-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; width:100%; color:var(--muted); font-size:.78rem; }
+.trainer-view-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border-radius:var(--radius-control); background:var(--control); }
+.trainer-view-switch button { min-height:38px; border-radius:8px; color:var(--muted); font-size:.86rem; font-weight:600; }
+.trainer-view-switch button[aria-pressed="true"] { background:var(--panel); color:var(--text); box-shadow:var(--shadow-sm); font-weight:700; }
+.trainer-scramble,.trainer-answer { display:grid; gap:6px; }
+.trainer-scramble-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.trainer-answer-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.trainer-moves { margin:0; font:.9rem/1.6 var(--mono); color:var(--text); word-break:break-word; }
+.trainer-stats { max-width:760px; margin:10px auto 0; font-size:.84rem; line-height:1.5; color:var(--muted); font-variant-numeric:tabular-nums; }
+.trainer-dock { display:grid; gap:8px; max-width:760px; margin:12px auto 0; }
+.trainer-rating { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.trainer-rating button {
+  min-height:54px; border:1px solid var(--line); border-radius:14px; background:var(--panel);
+  color:var(--text); font-size:.95rem; font-weight:750;
+}
+.trainer-rating button[data-rating="good"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-pad {
+  display:grid; justify-items:center; align-content:center; gap:4px; width:100%; min-height:104px;
+  border:1px solid var(--line); border-radius:18px; background:var(--panel-subtle); color:var(--text);
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+.trainer-pad[data-state="running"] { border-color:var(--accent-border); background:var(--accent-soft); }
+.trainer-time { font:750 2.4rem/1.1 var(--digits); font-variant-numeric:tabular-nums; }
+.trainer-pad-hint { font-size:.84rem; color:var(--muted); }
+.trainer-skip { justify-self:center; min-height:36px; }
+.trainer-chip,.trainer-rating button,.trainer-pad { transition:transform 140ms cubic-bezier(.22,1,.36,1), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.trainer-chip:active,.trainer-rating button:active,.trainer-pad:active { transform:scale(.97); }
+.trainer-feedback { max-width:760px; margin:8px auto 0; min-height:1.4em; font-size:.84rem; line-height:1.5; color:var(--muted); }
+.trainer-feedback.is-error { color:var(--red-text); }
+@media (prefers-reduced-motion: reduce) { .trainer-card.is-entering { animation:none; } }
 #app[data-view="formulas"] .footer-dock:not(.is-sheet-open),
 #app[data-view="formulas"] #inspectionToggle,
 #app[data-view="formulas"] #trainingPanel,
@@ -1182,9 +1249,25 @@ html[data-cube-skin="contrast"] {
   }
   .formula-controls .small-btn { min-height:46px; border-radius:11px; font-size:.92rem; font-weight:700; }
   .formula-controls .small-btn:active:not(:disabled) { transform:scale(.97); }
+  .formula-trainer-entry { margin-bottom:9px; padding:11px 13px; }
+  .trainer-config { gap:11px; }
+  .trainer-chip { min-height:38px; padding:0 12px; font-size:.82rem; }
+  .trainer-start { min-height:48px; font-size:.95rem; }
+  .trainer-card { gap:8px; padding:11px; }
+  .trainer-pattern .formula-case-pattern { width:112px; }
+  .trainer-orbit { height:clamp(196px,52vw,250px); }
+  .trainer-moves { font-size:.86rem; line-height:1.55; }
+  .trainer-rating button { min-height:50px; font-size:.92rem; }
+  .trainer-pad { min-height:96px; }
+  .trainer-time { font-size:2.1rem; }
 }
 @media (max-width:720px) and (min-height:560px) {
   .formula-controls { position:sticky; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:9; }
+  .trainer-dock {
+    position:sticky; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:9; padding:8px;
+    border:1px solid var(--line-soft); border-radius:16px; background:var(--mobile-nav-bg);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 6px 20px rgb(15 23 42 / .10);
+  }
 }
 @media (max-width:420px) {
   .view-nav:has(#navFormulas:not([hidden])) .nav-button { padding-inline:6px; }
@@ -1562,6 +1645,13 @@ html[data-cube-skin="contrast"] {
           <h2 id="formulaSeriesTitle" tabindex="-1">公式系列</h2>
           <p>三阶魔方</p>
         </header>
+        <button id="formulaTrainerEntry" class="formula-trainer-entry" type="button">
+          <span class="formula-trainer-entry-text">
+            <strong>抽测训练</strong>
+            <span>随机抽一条公式，计时后自评，自动安排复习。</span>
+          </span>
+          <span class="formula-series-arrow" aria-hidden="true">›</span>
+        </button>
         <div id="formulaSeriesList" class="formula-series-list"></div>
       </div>
       <div id="formulaLibrary" hidden>
@@ -1570,6 +1660,7 @@ html[data-cube-skin="contrast"] {
           <h2 id="formulaLibraryTitle" tabindex="-1"></h2>
           <p id="formulaLibraryDescription"></p>
         </header>
+        <button id="formulaLibraryTrainerEntry" class="small-btn formula-trainer-inline" type="button">抽测训练</button>
         <div class="formula-filters">
           <input id="formulaSearch" type="search" aria-label="搜索公式" placeholder="搜索编号、名称或分组" autocomplete="off">
           <select id="formulaGroup" aria-label="公式分组"></select>
@@ -1682,6 +1773,78 @@ html[data-cube-skin="contrast"] {
             </div>
           </div>
         </div>
+      </div>
+      <div id="formulaTrainerSetup" hidden>
+        <button id="formulaTrainerSetupBack" class="text-btn formula-back-button" type="button">← 返回</button>
+        <header class="formula-heading">
+          <h2 id="formulaTrainerSetupTitle" tabindex="-1">抽测训练</h2>
+          <p>选好范围后开始，随机抽题、计时、自评。</p>
+        </header>
+        <div class="trainer-config">
+          <div class="trainer-field">
+            <span class="trainer-label" id="formulaTrainerSeriesLabel">系列</span>
+            <div id="formulaTrainerSeries" class="trainer-chips" role="group" aria-labelledby="formulaTrainerSeriesLabel"></div>
+          </div>
+          <div class="trainer-field">
+            <span class="trainer-label" id="formulaTrainerStatusLabel">学习状态</span>
+            <div id="formulaTrainerStatus" class="trainer-chips" role="group" aria-labelledby="formulaTrainerStatusLabel"></div>
+          </div>
+          <div class="trainer-switches" role="group" aria-label="抽测选项">
+            <button id="formulaTrainerFavorites" class="small-btn" type="button" aria-pressed="false">仅收藏</button>
+            <button id="formulaTrainerAuf" class="small-btn" type="button" aria-pressed="false">随机 AUF 顶层预转</button>
+          </div>
+          <p id="formulaTrainerPool" class="trainer-pool" role="status"></p>
+          <button id="formulaTrainerStart" class="small-btn trainer-start" type="button">开始抽测</button>
+        </div>
+      </div>
+      <div id="formulaTrainerRun" hidden>
+        <button id="formulaTrainerRunBack" class="text-btn formula-back-button" type="button">← 返回</button>
+        <header class="formula-heading">
+          <h2 id="formulaTrainerTitle" tabindex="-1"></h2>
+          <p id="formulaTrainerMeta"></p>
+        </header>
+        <div id="formulaTrainerCard" class="trainer-card">
+          <div class="trainer-stage">
+            <div id="formulaTrainerPattern" class="trainer-pattern"></div>
+            <div id="formulaTrainerOrbit" class="formula-orbit trainer-orbit" tabindex="0" role="group" aria-label="抽测 3D 魔方视角" hidden></div>
+            <div id="formulaTrainerStageCaption" class="trainer-stage-caption" hidden>
+              <span>拖动或轻扫旋转 · 方向键微调</span>
+              <button id="formulaTrainerCameraReset" class="text-btn" type="button">复位视角</button>
+            </div>
+          </div>
+          <div class="trainer-view-switch" role="group" aria-label="题面显示方式">
+            <button id="formulaTrainerView2d" type="button" aria-pressed="true">2D 图案</button>
+            <button id="formulaTrainerView3d" type="button" aria-pressed="false">3D 魔方</button>
+          </div>
+          <div class="trainer-scramble">
+            <div class="trainer-scramble-head">
+              <span class="trainer-label">打乱步骤</span>
+              <button id="formulaTrainerScrambleToggle" class="text-btn" type="button" aria-expanded="true">收起打乱</button>
+            </div>
+            <p id="formulaTrainerScramble" class="trainer-moves"></p>
+          </div>
+          <div class="trainer-answer">
+            <div class="trainer-answer-actions">
+              <button id="formulaTrainerAnswerToggle" class="small-btn" type="button" aria-pressed="false">显示答案</button>
+              <button id="formulaTrainerDemo" class="small-btn" type="button">查看 3D 演示</button>
+            </div>
+            <p id="formulaTrainerAnswer" class="trainer-moves" hidden></p>
+          </div>
+        </div>
+        <p id="formulaTrainerStats" class="trainer-stats" role="status"></p>
+        <div class="trainer-dock">
+          <div id="formulaTrainerRating" class="trainer-rating" role="group" aria-label="本题自评" hidden>
+            <button id="formulaTrainerGood" type="button" data-rating="good">秒出</button>
+            <button id="formulaTrainerHard" type="button" data-rating="hard">卡顿</button>
+            <button id="formulaTrainerForgot" type="button" data-rating="forgot">忘了</button>
+          </div>
+          <button id="formulaTrainerPad" class="trainer-pad" type="button" aria-label="计时区：轻点开始计时，再轻点停表">
+            <span id="formulaTrainerTime" class="trainer-time">0.00</span>
+            <span id="formulaTrainerPadHint" class="trainer-pad-hint">轻点开始计时</span>
+          </button>
+          <button id="formulaTrainerSkipTimer" class="text-btn trainer-skip" type="button">不计时，直接自评</button>
+        </div>
+        <p id="formulaTrainerFeedback" class="trainer-feedback" role="status"></p>
       </div>
     </section>
     <div id="settingsPanel" class="footer-dock">
@@ -9227,7 +9390,45 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     const count = byId('Count');
     const more = byId('More');
     const detail = byId('Detail');
-    const pages = [seriesIndex, library, detail];
+    const trainerSetup = byId('TrainerSetup');
+    const trainerRun = byId('TrainerRun');
+    const trainerSetupTitle = byId('TrainerSetupTitle');
+    const trainerRunTitle = byId('TrainerTitle');
+    const trainerMeta = byId('TrainerMeta');
+    const trainerCard = byId('TrainerCard');
+    const trainerPatternHost = byId('TrainerPattern');
+    const trainerOrbit = byId('TrainerOrbit');
+    const trainerStageCaption = byId('TrainerStageCaption');
+    const trainerCameraReset = byId('TrainerCameraReset');
+    const trainerView2d = byId('TrainerView2d');
+    const trainerView3d = byId('TrainerView3d');
+    const trainerScrambleToggle = byId('TrainerScrambleToggle');
+    const trainerScramble = byId('TrainerScramble');
+    const trainerAnswerToggle = byId('TrainerAnswerToggle');
+    const trainerAnswer = byId('TrainerAnswer');
+    const trainerDemo = byId('TrainerDemo');
+    const trainerStats = byId('TrainerStats');
+    const trainerRating = byId('TrainerRating');
+    const trainerRatings = [['good', byId('TrainerGood')], ['hard', byId('TrainerHard')], ['forgot', byId('TrainerForgot')]];
+    const trainerPad = byId('TrainerPad');
+    const trainerTime = byId('TrainerTime');
+    const trainerPadHint = byId('TrainerPadHint');
+    const trainerSkip = byId('TrainerSkipTimer');
+    const trainerFeedback = byId('TrainerFeedback');
+    const trainerPool = byId('TrainerPool');
+    const trainerStart = byId('TrainerStart');
+    const trainerFavorites = byId('TrainerFavorites');
+    const trainerAuf = byId('TrainerAuf');
+    const trainerSeriesHost = byId('TrainerSeries');
+    const trainerStatusHost = byId('TrainerStatus');
+    const trainerEntry = byId('TrainerEntry');
+    const trainerLibraryEntry = byId('LibraryTrainerEntry');
+    const trainerSetupBack = byId('TrainerSetupBack');
+    const trainerRunBack = byId('TrainerRunBack');
+    // The trainer pages stay hidden until they are opened, even if the host markup differs.
+    trainerSetup.hidden = true;
+    trainerRun.hidden = true;
+    const pages = [seriesIndex, library, trainerSetup, trainerRun, detail];
     const title = byId('Title');
     const description = byId('Description');
     const studyPanel = byId('Study');
@@ -9386,6 +9587,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       clearTimeout(delay);
       playing = false;
       if (moves) render();
+      pauseTrainerTimer();
     }
 
     function scheduleNext() {
@@ -9552,6 +9754,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         if (focusedId) focusCaseAfterRefresh(focusedId).focus({ preventScroll: true });
       }
       if (!detail.hidden && !isCrossMode) renderStudyControls();
+      if (!trainerSetup.hidden) renderTrainerConfig();
     }
 
     function updateStudy(changes, message) {
@@ -9712,6 +9915,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     function openCross(scrambleText, triggerButton) {
       if (!CrossSolver) return;
+      trainerDemoReturn = false;
+      trainerSavedCollection = null;
       isCrossMode = true;
       collection = series[0];
       selectedSeriesButton = triggerButton || crossSeriesButton || null;
@@ -9792,6 +9997,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     function openSeries(chosen, button) {
       isCrossMode = false;
+      trainerDemoReturn = false;
+      trainerSavedCollection = null;
       collection = chosen;
       selectedSeriesButton = button;
       libraryTitle.textContent = collection.name + ' · ' + collection.title;
@@ -9955,6 +10162,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     function backFromDetail() {
       pause();
       finishTurn();
+      if (trainerDemoReturn) {
+        // The 3D demo was opened from the quiz: return to the same question instead of the library.
+        trainerDemoReturn = false;
+        restoreTrainerCollection();
+        showPage(trainerRun, trainerRunTitle);
+        return;
+      }
       if (isCrossMode) {
         isCrossMode = false;
         showPage(seriesIndex, selectedSeriesButton || crossSeriesButton);
@@ -10015,13 +10229,485 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (doc.hidden) {
         pause();
         finishTurn();
+        pauseTrainerTimer();
       }
     });
+
+    // ===== 公式抽测训练器：配置、抽题、轻计时与自评落盘 =====
+    const Trainer = root.StarCubeFormulaTrainer || null;
+    const trainerReady = !!(Trainer && hooks.trainer && typeof hooks.trainer.load === 'function' &&
+      typeof hooks.trainer.record === 'function');
+    const trainerSeriesNames = ['F2L', 'OLL', 'PLL', 'COLL', 'ZBLL'];
+    const trainerStatusOptions = [['', '全部'], ['unlearned', '未学'], ['practicing', '练习中'], ['mastered', '已掌握']];
+    const trainerRatingLabels = { good: '秒出', hard: '卡顿', forgot: '忘了' };
+    const trainerConfig = { series: new Set(), status: '', favoritesOnly: false, randomAuf: false };
+    const trainerTimer = { running: false, accumulated: 0, startedAt: 0, stoppedMs: null, frame: 0 };
+    const trainerSeriesButtons = [];
+    const trainerStatusButtons = [];
+    let trainerSession = null;
+    let trainerQuestion = null;
+    let trainerScene = null;
+    let trainerView = '2d';
+    let trainerScrambleOpen = true;
+    let trainerAnswerShown = false;
+    let trainerRated = false;
+    let trainerDemoReturn = false;
+    let trainerSavedCollection = null;
+    let trainerSavedSeriesButton = null;
+    let trainerOrigin = { page: seriesIndex, focus: null };
+    let trainerRevealAt = 0;
+    let trainerPointerDownAt = 0;
+
+    function armTrainerReveal() {
+      trainerRevealAt = trainerNow();
+    }
+
+    // The dock re-lays out when the rating row appears, so the tap that caused it can land on a
+    // control that just moved under the finger. Only a gesture that started after the change counts.
+    function trainerGestureStale() {
+      const stale = trainerPointerDownAt !== 0 && trainerPointerDownAt <= trainerRevealAt;
+      trainerPointerDownAt = 0;
+      return stale;
+    }
+
+    function restoreTrainerCollection() {
+      if (!trainerSavedCollection) return;
+      collection = trainerSavedCollection;
+      selectedSeriesButton = trainerSavedSeriesButton;
+      trainerSavedCollection = null;
+      trainerSavedSeriesButton = null;
+    }
+
+    function trainerNow() {
+      return root.performance && typeof root.performance.now === 'function' ? root.performance.now() : Date.now();
+    }
+
+    function showTrainerFeedback(message, invalid = false) {
+      trainerFeedback.textContent = message || '';
+      trainerFeedback.classList.toggle('is-error', !!invalid);
+    }
+
+    function trainerFilters() {
+      const picked = trainerSeriesNames.filter(name => trainerConfig.series.has(name));
+      const filters = {};
+      if (picked.length && picked.length < trainerSeriesNames.length) filters.series = picked;
+      if (trainerConfig.status) filters.status = trainerConfig.status;
+      if (trainerConfig.favoritesOnly) filters.favoritesOnly = true;
+      return filters;
+    }
+
+    function renderTrainerConfig() {
+      if (!trainerReady) return;
+      const picked = trainerConfig.series;
+      for (const { button, name } of trainerSeriesButtons) {
+        button.setAttribute('aria-pressed', String(name ? picked.has(name) : picked.size === 0));
+      }
+      for (const { button, value } of trainerStatusButtons) {
+        button.setAttribute('aria-pressed', String(trainerConfig.status === value));
+      }
+      trainerFavorites.setAttribute('aria-pressed', String(trainerConfig.favoritesOnly));
+      trainerAuf.setAttribute('aria-pressed', String(trainerConfig.randomAuf));
+      const size = Trainer.filterPool(trainerFilters(), hooks.study.load()).length;
+      trainerPool.classList.toggle('is-empty', size === 0);
+      trainerPool.textContent = size
+        ? '当前题池 ' + size + ' 条公式'
+        : '当前筛选下没有可抽测的公式，放宽系列、状态或「仅收藏」后再试。';
+      trainerStart.disabled = size === 0;
+      trainerStart.textContent = size ? '开始抽测 · ' + size + ' 条' : '暂无可抽测公式';
+    }
+
+    function trainerElapsed() {
+      return trainerTimer.accumulated + (trainerTimer.running ? trainerNow() - trainerTimer.startedAt : 0);
+    }
+
+    function formatTrainerMs(ms) {
+      return ms === null || ms === undefined ? '—' : (ms / 1000).toFixed(2) + 's';
+    }
+
+    function renderTrainerTimer() {
+      const timer = trainerTimer;
+      const shown = timer.running ? trainerElapsed() : (timer.stoppedMs !== null ? timer.stoppedMs : timer.accumulated);
+      trainerTime.textContent = (Math.max(0, shown) / 1000).toFixed(2);
+      const state = timer.running ? 'running'
+        : timer.stoppedMs !== null ? 'stopped'
+        : timer.accumulated > 0 ? 'paused'
+        : 'idle';
+      trainerPad.setAttribute('data-state', state);
+      trainerPadHint.textContent = state === 'running' ? '轻点停表'
+        : state === 'stopped' ? '轻点重新计时'
+        : state === 'paused' ? '已暂停 · 轻点继续'
+        : '轻点开始计时';
+    }
+
+    function tickTrainerTimer() {
+      trainerTimer.frame = 0;
+      if (!trainerTimer.running) return;
+      renderTrainerTimer();
+      trainerTimer.frame = requestAnimationFrame(tickTrainerTimer);
+    }
+
+    function resetTrainerTimer() {
+      const timer = trainerTimer;
+      if (timer.frame) cancelAnimationFrame(timer.frame);
+      timer.frame = 0;
+      timer.running = false;
+      timer.accumulated = 0;
+      timer.startedAt = 0;
+      timer.stoppedMs = null;
+      trainerRating.hidden = true;
+      trainerSkip.hidden = false;
+      trainerStats.textContent = '';
+      armTrainerReveal();
+      renderTrainerTimer();
+    }
+
+    function startTrainerTimer() {
+      const timer = trainerTimer;
+      if (timer.running || !trainerQuestion) return;
+      if (timer.stoppedMs !== null) {
+        timer.accumulated = 0;
+        timer.stoppedMs = null;
+      }
+      timer.startedAt = trainerNow();
+      timer.running = true;
+      triggerHaptic('ready');
+      trainerRating.hidden = true;
+      trainerSkip.hidden = true;
+      trainerStats.textContent = '';
+      showTrainerFeedback('');
+      renderTrainerTimer();
+      timer.frame = requestAnimationFrame(tickTrainerTimer);
+    }
+
+    function stopTrainerTimer() {
+      const timer = trainerTimer;
+      if (!timer.running) return;
+      timer.accumulated = trainerElapsed();
+      timer.running = false;
+      timer.stoppedMs = Math.max(0, Math.round(timer.accumulated));
+      if (timer.frame) cancelAnimationFrame(timer.frame);
+      timer.frame = 0;
+      triggerHaptic('tap');
+      renderTrainerTimer();
+      renderTrainerStats();
+      trainerRating.hidden = false;
+      armTrainerReveal();
+    }
+
+    function pauseTrainerTimer() {
+      const timer = trainerTimer;
+      if (!timer.running) return;
+      timer.accumulated = trainerElapsed();
+      timer.running = false;
+      if (timer.frame) cancelAnimationFrame(timer.frame);
+      timer.frame = 0;
+      renderTrainerTimer();
+    }
+
+    function renderTrainerStats() {
+      const question = trainerQuestion;
+      if (!question || !trainerReady) {
+        trainerStats.textContent = '';
+        return;
+      }
+      const entry = hooks.trainer.load()[question.id];
+      const report = Trainer.summarize(entry, Date.now());
+      const timedAttempts = entry && Array.isArray(entry.recentAttempts)
+        ? entry.recentAttempts.filter(item => item.ms > 0)
+        : [];
+      const avgMs = timedAttempts.length
+        ? timedAttempts.reduce((sum, item) => sum + item.ms, 0) / timedAttempts.length
+        : null;
+      const bestMs = report.bestMs > 0
+        ? report.bestMs
+        : (timedAttempts.length ? Math.min(...timedAttempts.map(item => item.ms)) : null);
+      const parts = [];
+      if (trainerTimer.stoppedMs !== null) parts.push('本次 ' + formatTrainerMs(trainerTimer.stoppedMs));
+      parts.push('历史 ' + report.count + ' 次');
+      parts.push('近 5 次均值 ' + (avgMs !== null ? formatTrainerMs(avgMs) : '—'));
+      parts.push('最佳 ' + (bestMs !== null ? formatTrainerMs(bestMs) : '—'));
+      trainerStats.textContent = parts.join(' · ');
+    }
+
+    function trainerCaseTitle(question) {
+      const item = series.find(entry => entry.name === question.series);
+      return item ? caseName(item, question.name) : question.series + ' ' + question.name;
+    }
+
+    function showTrainerScene() {
+      if (!trainerQuestion) return;
+      if (!trainerScene) trainerScene = createScene(trainerOrbit);
+      trainerScene.show(facelets(trainerQuestion.setupMoves), 'formulaColor');
+    }
+
+    function syncTrainerView() {
+      const threeD = trainerView === '3d';
+      trainerView2d.setAttribute('aria-pressed', String(!threeD));
+      trainerView3d.setAttribute('aria-pressed', String(threeD));
+      trainerPatternHost.hidden = threeD;
+      trainerOrbit.hidden = !threeD;
+      trainerStageCaption.hidden = !threeD;
+    }
+
+    function setTrainerView(view) {
+      const next = view === '3d' ? '3d' : '2d';
+      if (next === trainerView) return;
+      trainerView = next;
+      triggerHaptic('tap');
+      syncTrainerView();
+      if (trainerView === '3d') showTrainerScene();
+    }
+
+    function renderTrainerQuestion() {
+      const question = trainerQuestion;
+      if (!question) return;
+      trainerRunTitle.textContent = trainerCaseTitle(question);
+      trainerMeta.textContent = question.series + ' · ' + subsetLabel(question.subset) +
+        (question.auf ? ' · 顶层预转 ' + question.auf : '');
+      trainerPatternHost.replaceChildren(pattern(doc, facelets(question.setupMoves), question.series === 'F2L'));
+      trainerScramble.textContent = question.setupMoves.join(' ');
+      trainerScramble.hidden = !trainerScrambleOpen;
+      trainerScrambleToggle.setAttribute('aria-expanded', String(trainerScrambleOpen));
+      trainerScrambleToggle.textContent = trainerScrambleOpen ? '收起打乱' : '展开打乱';
+      trainerAnswer.textContent = question.algorithm;
+      trainerAnswer.hidden = !trainerAnswerShown;
+      trainerAnswerToggle.setAttribute('aria-pressed', String(trainerAnswerShown));
+      trainerAnswerToggle.textContent = trainerAnswerShown ? '隐藏答案' : '显示答案';
+      syncTrainerView();
+      if (trainerView === '3d') showTrainerScene();
+    }
+
+    function drawTrainerQuestion() {
+      if (!trainerReady) return false;
+      if (!trainerSession) trainerSession = Trainer.createSession();
+      let question = null;
+      try {
+        question = trainerSession.draw({
+          filters: trainerFilters(),
+          study: hooks.study.load(),
+          stats: hooks.trainer.load(),
+          randomAuf: trainerConfig.randomAuf
+        });
+      } catch (err) {
+        question = null;
+      }
+      if (!question) return false;
+      trainerQuestion = question;
+      trainerAnswerShown = false;
+      trainerRated = false;
+      resetTrainerTimer();
+      showTrainerFeedback('');
+      renderTrainerQuestion();
+      if (trainerCard.classList) {
+        trainerCard.classList.remove('is-entering');
+        void trainerCard.offsetWidth;
+        trainerCard.classList.add('is-entering');
+      }
+      return true;
+    }
+
+    function nextTrainerQuestion(message) {
+      if (!drawTrainerQuestion()) {
+        exitTrainer();
+        renderTrainerConfig();
+        return;
+      }
+      if (message) showTrainerFeedback(message);
+    }
+
+    function rateTrainerQuestion(rating) {
+      const question = trainerQuestion;
+      if (!question || !trainerReady || trainerRated) return;
+      const timed = trainerTimer.stoppedMs !== null;
+      const ms = timed ? trainerTimer.stoppedMs : 0;
+      // The store validates attempts strictly and explicitly accepts a null-prototype record,
+      // so the write stays valid no matter which realm the caller builds the object in.
+      const attempt = Object.create(null);
+      attempt.ms = ms;
+      attempt.rating = rating;
+      attempt.at = Date.now();
+      try {
+        hooks.trainer.record(question.id, attempt);
+      } catch (err) {
+        showTrainerFeedback(err && err.code === 'INVALID_FORMULA_TRAINER' ? err.message : '本地存储写入失败，本次自评未保存。', true);
+        return;
+      }
+      trainerRated = true;
+      triggerHaptic('tap');
+      if (typeof hooks.onTrainerChange === 'function') {
+        try { hooks.onTrainerChange(); } catch (err) {}
+      }
+      // The next draw clears the previous feedback, so the receipt is shown once the new question is up.
+      nextTrainerQuestion('已记录：' + (trainerRatingLabels[rating] || rating) + (timed ? ' ' + formatTrainerMs(ms) : '（未计时）'));
+    }
+
+    function openTrainerSetup(originPage, originFocus, presetSeries) {
+      pauseTrainerTimer();
+      trainerDemoReturn = false;
+      trainerOrigin = { page: originPage === library ? library : seriesIndex, focus: originFocus || null };
+      if (presetSeries) trainerConfig.series = new Set([presetSeries]);
+      renderTrainerConfig();
+      showPage(trainerSetup, trainerSetupTitle);
+    }
+
+    function startTrainerRun() {
+      if (!trainerReady || trainerStart.disabled) return;
+      if (!drawTrainerQuestion()) {
+        renderTrainerConfig();
+        return;
+      }
+      showPage(trainerRun, trainerRunTitle);
+    }
+
+    function exitTrainer() {
+      pauseTrainerTimer();
+      restoreTrainerCollection();
+      trainerQuestion = null;
+      trainerDemoReturn = false;
+      const target = trainerOrigin.page === library ? library : seriesIndex;
+      if (target === library && listStudy !== studyEntries) filterCases(visible);
+      showPage(target, trainerOrigin.focus || (target === library ? libraryTitle : seriesTitle));
+    }
+
+    function openTrainerDemo() {
+      const question = trainerQuestion;
+      if (!question) return;
+      const item = series.find(entry => entry.name === question.series);
+      if (!item) return;
+      pauseTrainerTimer();
+      triggerHaptic('tap');
+      trainerSavedCollection = collection || null;
+      trainerSavedSeriesButton = selectedSeriesButton || null;
+      collection = item;
+      trainerDemoReturn = true;
+      const noteKey = item.name === 'COLL' ? 'COLL ' + question.name : question.name;
+      const catalogEntry = (catalog[item.name] || []).find(([entryName]) => entryName === question.name);
+      openCase({
+        id: question.id,
+        name: caseName(item, question.name),
+        recognize: recognition[noteKey] || subsetLabel(question.subset) + ' · ' + item.description,
+        defaultAlgorithm: catalogEntry ? catalogEntry[2] : question.algorithm,
+        completion: item.completion
+      });
+      byId('Back').textContent = '← 返回抽测';
+    }
+
+    if (trainerReady) {
+      const allChip = element(doc, 'button', 'trainer-chip', '全部');
+      allChip.type = 'button';
+      allChip.addEventListener('click', () => {
+        trainerConfig.series.clear();
+        triggerHaptic('tap');
+        renderTrainerConfig();
+      });
+      trainerSeriesHost.append(allChip);
+      trainerSeriesButtons.push({ button: allChip, name: '' });
+      for (const name of trainerSeriesNames) {
+        const chip = element(doc, 'button', 'trainer-chip', name);
+        chip.type = 'button';
+        chip.addEventListener('click', () => {
+          if (trainerConfig.series.has(name)) trainerConfig.series.delete(name);
+          else trainerConfig.series.add(name);
+          if (trainerConfig.series.size === trainerSeriesNames.length) trainerConfig.series.clear();
+          triggerHaptic('tap');
+          renderTrainerConfig();
+        });
+        trainerSeriesHost.append(chip);
+        trainerSeriesButtons.push({ button: chip, name });
+      }
+      for (const [value, label] of trainerStatusOptions) {
+        const chip = element(doc, 'button', 'trainer-chip', label);
+        chip.type = 'button';
+        chip.addEventListener('click', () => {
+          trainerConfig.status = value;
+          triggerHaptic('tap');
+          renderTrainerConfig();
+        });
+        trainerStatusHost.append(chip);
+        trainerStatusButtons.push({ button: chip, value });
+      }
+      trainerFavorites.addEventListener('click', () => {
+        trainerConfig.favoritesOnly = !trainerConfig.favoritesOnly;
+        triggerHaptic('tap');
+        renderTrainerConfig();
+      });
+      trainerAuf.addEventListener('click', () => {
+        trainerConfig.randomAuf = !trainerConfig.randomAuf;
+        triggerHaptic('tap');
+        renderTrainerConfig();
+      });
+      trainerStart.addEventListener('click', () => {
+        triggerHaptic('tap');
+        startTrainerRun();
+      });
+      if (trainerSetupBack) trainerSetupBack.addEventListener('click', exitTrainer);
+      if (trainerRunBack) trainerRunBack.addEventListener('click', exitTrainer);
+      trainerView2d.addEventListener('click', () => setTrainerView('2d'));
+      trainerView3d.addEventListener('click', () => setTrainerView('3d'));
+      if (trainerCameraReset) trainerCameraReset.addEventListener('click', () => {
+        if (trainerScene) trainerScene.resetCamera();
+        triggerHaptic('tap');
+      });
+      trainerScrambleToggle.addEventListener('click', () => {
+        trainerScrambleOpen = !trainerScrambleOpen;
+        triggerHaptic('tap');
+        renderTrainerQuestion();
+      });
+      trainerAnswerToggle.addEventListener('click', () => {
+        trainerAnswerShown = !trainerAnswerShown;
+        triggerHaptic('tap');
+        renderTrainerQuestion();
+      });
+      trainerDemo.addEventListener('click', openTrainerDemo);
+      const padDown = event => {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault();
+        if (trainerTimer.running) stopTrainerTimer();
+        else startTrainerTimer();
+      };
+      trainerPad.addEventListener('pointerdown', padDown);
+      trainerPad.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+          event.preventDefault();
+          padDown(event);
+        }
+      });
+      trainerSkip.addEventListener('click', () => {
+        if (trainerTimer.running) return;
+        triggerHaptic('tap');
+        trainerRating.hidden = false;
+        trainerSkip.hidden = true;
+        trainerStats.textContent = '未计时：自评只记录熟练度，不计入用时。';
+        armTrainerReveal();
+      });
+      trainerRun.addEventListener('pointerdown', () => { trainerPointerDownAt = trainerNow(); }, true);
+      for (const [rating, button] of trainerRatings) {
+        if (!button) continue;
+        button.addEventListener('click', () => {
+          if (trainerGestureStale()) return;
+          rateTrainerQuestion(rating);
+        });
+      }
+      if (trainerEntry) trainerEntry.addEventListener('click', () => {
+        triggerHaptic('tap');
+        openTrainerSetup(seriesIndex, trainerEntry, '');
+      });
+      if (trainerLibraryEntry) trainerLibraryEntry.addEventListener('click', () => {
+        triggerHaptic('tap');
+        openTrainerSetup(library, trainerLibraryEntry, collection && !collection.isCrossSolver ? collection.name : '');
+      });
+    } else {
+      if (trainerEntry) trainerEntry.hidden = true;
+      if (trainerLibraryEntry) trainerLibraryEntry.hidden = true;
+    }
 
     return {
       pause() { pause(); finishTurn(); },
       openCross(scrambleText) { openCross(scrambleText, crossSeriesButton); },
       back() {
+        if (!trainerRun.hidden || !trainerSetup.hidden) {
+          exitTrainer();
+          return true;
+        }
         if (!detail.hidden) {
           if (!isCrossMode && !customForm.hidden) {
             showStudyFeedback('');
@@ -10034,7 +10720,11 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       refreshStudy,
       syncSkin,
       focus() {
-        const heading = !seriesIndex.hidden ? seriesTitle : !library.hidden ? libraryTitle : title;
+        const heading = !seriesIndex.hidden ? seriesTitle
+          : !library.hidden ? libraryTitle
+          : !trainerSetup.hidden ? trainerSetupTitle
+          : !trainerRun.hidden ? trainerRunTitle
+          : title;
         heading.focus({ preventScroll: true });
       }
     };
@@ -10674,6 +11364,11 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (!window.StarCubeFormulas || !el.formulasView) return null;
     formulaPractice = window.StarCubeFormulas.create(el.formulasView, {
       study: store.formulaStudy,
+      trainer: store.formulaTrainer,
+      onTrainerChange: function () {
+        backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
+        renderBackup();
+      },
       onStudyChange: function (message) {
         backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();

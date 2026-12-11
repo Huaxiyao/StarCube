@@ -1113,6 +1113,73 @@ html[data-cube-skin="contrast"] {
 .formula-speed { display:flex; align-items:center; gap:8px; font-size:.875rem; color:var(--muted); }
 .formula-speed select { min-height:44px; padding:0 8px; border:1px solid var(--line); border-radius:8px; background:var(--panel-subtle); color:var(--text); font:inherit; }
 .formula-hint { margin:8px 0 0; }
+/* 公式抽测训练器：配置面板与单手抽测主界面，沿用现有主题变量与 Push/Pop 转场。 */
+.formula-trainer-entry {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; width:100%;
+  margin:0 0 12px; padding:14px 16px; border:1px solid var(--accent-border); border-radius:var(--radius);
+  background:var(--accent-soft); color:var(--text); text-align:left;
+}
+.formula-trainer-entry strong { display:block; font-size:1rem; color:var(--accent); }
+.formula-trainer-entry-text span { display:block; margin-top:3px; font-size:.82rem; line-height:1.45; color:var(--muted); }
+.formula-trainer-inline { margin:0 0 10px; }
+.trainer-config { display:grid; gap:14px; max-width:760px; margin:0 auto; }
+.trainer-field { display:grid; gap:7px; }
+.trainer-label { font-size:.8rem; font-weight:700; color:var(--muted); }
+.trainer-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.trainer-chip {
+  min-height:40px; padding:0 14px; border:1px solid var(--line); border-radius:var(--radius-pill);
+  background:var(--panel); color:var(--text); font-size:.86rem; font-weight:600;
+}
+.trainer-chip[aria-pressed="true"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-switches { display:flex; flex-wrap:wrap; gap:8px; }
+.trainer-switches .small-btn[aria-pressed="true"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-pool { margin:0; font-size:.86rem; line-height:1.5; color:var(--muted); }
+.trainer-pool.is-empty { color:var(--red-text); }
+.trainer-start {
+  min-height:52px; border-color:transparent; background:var(--accent-fill); color:var(--on-accent);
+  font-size:1rem; font-weight:750;
+}
+.trainer-start:disabled { border-color:var(--line); background:var(--control); color:var(--muted); }
+.trainer-card {
+  display:grid; gap:10px; max-width:760px; margin:0 auto; padding:14px;
+  border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel);
+}
+.trainer-card.is-entering { animation:trainer-card-in 220ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes trainer-card-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.trainer-stage { display:grid; justify-items:center; gap:8px; }
+.trainer-pattern { display:grid; justify-items:center; padding:4px 0; }
+.trainer-pattern .formula-case-pattern { width:132px; }
+.trainer-orbit { width:100%; height:clamp(220px,30vw,300px); }
+.trainer-stage-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; width:100%; color:var(--muted); font-size:.78rem; }
+.trainer-view-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border-radius:var(--radius-control); background:var(--control); }
+.trainer-view-switch button { min-height:38px; border-radius:8px; color:var(--muted); font-size:.86rem; font-weight:600; }
+.trainer-view-switch button[aria-pressed="true"] { background:var(--panel); color:var(--text); box-shadow:var(--shadow-sm); font-weight:700; }
+.trainer-scramble,.trainer-answer { display:grid; gap:6px; }
+.trainer-scramble-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.trainer-answer-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.trainer-moves { margin:0; font:.9rem/1.6 var(--mono); color:var(--text); word-break:break-word; }
+.trainer-stats { max-width:760px; margin:10px auto 0; font-size:.84rem; line-height:1.5; color:var(--muted); font-variant-numeric:tabular-nums; }
+.trainer-dock { display:grid; gap:8px; max-width:760px; margin:12px auto 0; }
+.trainer-rating { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.trainer-rating button {
+  min-height:54px; border:1px solid var(--line); border-radius:14px; background:var(--panel);
+  color:var(--text); font-size:.95rem; font-weight:750;
+}
+.trainer-rating button[data-rating="good"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-pad {
+  display:grid; justify-items:center; align-content:center; gap:4px; width:100%; min-height:104px;
+  border:1px solid var(--line); border-radius:18px; background:var(--panel-subtle); color:var(--text);
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+.trainer-pad[data-state="running"] { border-color:var(--accent-border); background:var(--accent-soft); }
+.trainer-time { font:750 2.4rem/1.1 var(--digits); font-variant-numeric:tabular-nums; }
+.trainer-pad-hint { font-size:.84rem; color:var(--muted); }
+.trainer-skip { justify-self:center; min-height:36px; }
+.trainer-chip,.trainer-rating button,.trainer-pad { transition:transform 140ms cubic-bezier(.22,1,.36,1), background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.trainer-chip:active,.trainer-rating button:active,.trainer-pad:active { transform:scale(.97); }
+.trainer-feedback { max-width:760px; margin:8px auto 0; min-height:1.4em; font-size:.84rem; line-height:1.5; color:var(--muted); }
+.trainer-feedback.is-error { color:var(--red-text); }
+@media (prefers-reduced-motion: reduce) { .trainer-card.is-entering { animation:none; } }
 #app[data-view="formulas"] .footer-dock:not(.is-sheet-open),
 #app[data-view="formulas"] #inspectionToggle,
 #app[data-view="formulas"] #trainingPanel,
@@ -1182,9 +1249,25 @@ html[data-cube-skin="contrast"] {
   }
   .formula-controls .small-btn { min-height:46px; border-radius:11px; font-size:.92rem; font-weight:700; }
   .formula-controls .small-btn:active:not(:disabled) { transform:scale(.97); }
+  .formula-trainer-entry { margin-bottom:9px; padding:11px 13px; }
+  .trainer-config { gap:11px; }
+  .trainer-chip { min-height:38px; padding:0 12px; font-size:.82rem; }
+  .trainer-start { min-height:48px; font-size:.95rem; }
+  .trainer-card { gap:8px; padding:11px; }
+  .trainer-pattern .formula-case-pattern { width:112px; }
+  .trainer-orbit { height:clamp(196px,52vw,250px); }
+  .trainer-moves { font-size:.86rem; line-height:1.55; }
+  .trainer-rating button { min-height:50px; font-size:.92rem; }
+  .trainer-pad { min-height:96px; }
+  .trainer-time { font-size:2.1rem; }
 }
 @media (max-width:720px) and (min-height:560px) {
   .formula-controls { position:sticky; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:9; }
+  .trainer-dock {
+    position:sticky; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:9; padding:8px;
+    border:1px solid var(--line-soft); border-radius:16px; background:var(--mobile-nav-bg);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 6px 20px rgb(15 23 42 / .10);
+  }
 }
 @media (max-width:420px) {
   .view-nav:has(#navFormulas:not([hidden])) .nav-button { padding-inline:6px; }
@@ -1562,6 +1645,13 @@ html[data-cube-skin="contrast"] {
           <h2 id="formulaSeriesTitle" tabindex="-1">公式系列</h2>
           <p>三阶魔方</p>
         </header>
+        <button id="formulaTrainerEntry" class="formula-trainer-entry" type="button">
+          <span class="formula-trainer-entry-text">
+            <strong>抽测训练</strong>
+            <span>随机抽一条公式，计时后自评，自动安排复习。</span>
+          </span>
+          <span class="formula-series-arrow" aria-hidden="true">›</span>
+        </button>
         <div id="formulaSeriesList" class="formula-series-list"></div>
       </div>
       <div id="formulaLibrary" hidden>
@@ -1570,6 +1660,7 @@ html[data-cube-skin="contrast"] {
           <h2 id="formulaLibraryTitle" tabindex="-1"></h2>
           <p id="formulaLibraryDescription"></p>
         </header>
+        <button id="formulaLibraryTrainerEntry" class="small-btn formula-trainer-inline" type="button">抽测训练</button>
         <div class="formula-filters">
           <input id="formulaSearch" type="search" aria-label="搜索公式" placeholder="搜索编号、名称或分组" autocomplete="off">
           <select id="formulaGroup" aria-label="公式分组"></select>
@@ -1682,6 +1773,78 @@ html[data-cube-skin="contrast"] {
             </div>
           </div>
         </div>
+      </div>
+      <div id="formulaTrainerSetup" hidden>
+        <button id="formulaTrainerSetupBack" class="text-btn formula-back-button" type="button">← 返回</button>
+        <header class="formula-heading">
+          <h2 id="formulaTrainerSetupTitle" tabindex="-1">抽测训练</h2>
+          <p>选好范围后开始，随机抽题、计时、自评。</p>
+        </header>
+        <div class="trainer-config">
+          <div class="trainer-field">
+            <span class="trainer-label" id="formulaTrainerSeriesLabel">系列</span>
+            <div id="formulaTrainerSeries" class="trainer-chips" role="group" aria-labelledby="formulaTrainerSeriesLabel"></div>
+          </div>
+          <div class="trainer-field">
+            <span class="trainer-label" id="formulaTrainerStatusLabel">学习状态</span>
+            <div id="formulaTrainerStatus" class="trainer-chips" role="group" aria-labelledby="formulaTrainerStatusLabel"></div>
+          </div>
+          <div class="trainer-switches" role="group" aria-label="抽测选项">
+            <button id="formulaTrainerFavorites" class="small-btn" type="button" aria-pressed="false">仅收藏</button>
+            <button id="formulaTrainerAuf" class="small-btn" type="button" aria-pressed="false">随机 AUF 顶层预转</button>
+          </div>
+          <p id="formulaTrainerPool" class="trainer-pool" role="status"></p>
+          <button id="formulaTrainerStart" class="small-btn trainer-start" type="button">开始抽测</button>
+        </div>
+      </div>
+      <div id="formulaTrainerRun" hidden>
+        <button id="formulaTrainerRunBack" class="text-btn formula-back-button" type="button">← 返回</button>
+        <header class="formula-heading">
+          <h2 id="formulaTrainerTitle" tabindex="-1"></h2>
+          <p id="formulaTrainerMeta"></p>
+        </header>
+        <div id="formulaTrainerCard" class="trainer-card">
+          <div class="trainer-stage">
+            <div id="formulaTrainerPattern" class="trainer-pattern"></div>
+            <div id="formulaTrainerOrbit" class="formula-orbit trainer-orbit" tabindex="0" role="group" aria-label="抽测 3D 魔方视角" hidden></div>
+            <div id="formulaTrainerStageCaption" class="trainer-stage-caption" hidden>
+              <span>拖动或轻扫旋转 · 方向键微调</span>
+              <button id="formulaTrainerCameraReset" class="text-btn" type="button">复位视角</button>
+            </div>
+          </div>
+          <div class="trainer-view-switch" role="group" aria-label="题面显示方式">
+            <button id="formulaTrainerView2d" type="button" aria-pressed="true">2D 图案</button>
+            <button id="formulaTrainerView3d" type="button" aria-pressed="false">3D 魔方</button>
+          </div>
+          <div class="trainer-scramble">
+            <div class="trainer-scramble-head">
+              <span class="trainer-label">打乱步骤</span>
+              <button id="formulaTrainerScrambleToggle" class="text-btn" type="button" aria-expanded="true">收起打乱</button>
+            </div>
+            <p id="formulaTrainerScramble" class="trainer-moves"></p>
+          </div>
+          <div class="trainer-answer">
+            <div class="trainer-answer-actions">
+              <button id="formulaTrainerAnswerToggle" class="small-btn" type="button" aria-pressed="false">显示答案</button>
+              <button id="formulaTrainerDemo" class="small-btn" type="button">查看 3D 演示</button>
+            </div>
+            <p id="formulaTrainerAnswer" class="trainer-moves" hidden></p>
+          </div>
+        </div>
+        <p id="formulaTrainerStats" class="trainer-stats" role="status"></p>
+        <div class="trainer-dock">
+          <div id="formulaTrainerRating" class="trainer-rating" role="group" aria-label="本题自评" hidden>
+            <button id="formulaTrainerGood" type="button" data-rating="good">秒出</button>
+            <button id="formulaTrainerHard" type="button" data-rating="hard">卡顿</button>
+            <button id="formulaTrainerForgot" type="button" data-rating="forgot">忘了</button>
+          </div>
+          <button id="formulaTrainerPad" class="trainer-pad" type="button" aria-label="计时区：轻点开始计时，再轻点停表">
+            <span id="formulaTrainerTime" class="trainer-time">0.00</span>
+            <span id="formulaTrainerPadHint" class="trainer-pad-hint">轻点开始计时</span>
+          </button>
+          <button id="formulaTrainerSkipTimer" class="text-btn trainer-skip" type="button">不计时，直接自评</button>
+        </div>
+        <p id="formulaTrainerFeedback" class="trainer-feedback" role="status"></p>
       </div>
     </section>
     <div id="settingsPanel" class="footer-dock">
