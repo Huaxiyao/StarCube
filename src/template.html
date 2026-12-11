@@ -292,6 +292,56 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .pad[data-state="holding"]::after { width:72px; background:var(--yellow); opacity:1; }
 .pad[data-state="ready"]::after { width:96px; background:var(--green-bright); opacity:1; }
 .pad[data-state="running"]::after { width:56px; background:var(--green-bright); opacity:1; }
+/* 蓄力与起停微动效：按住轻微内收、就绪清脆回弹 + 柔和微光脉冲、松手与停表平滑归位 */
+.timer { transition:transform 150ms cubic-bezier(.22,1,.36,1); }
+.pad[data-holding="true"] .timer { transform:scale(.97); }
+.pad[data-state="ready"] .timer { animation:timer-ready-pop 240ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes timer-ready-pop { 0% { transform:scale(.97); } 50% { transform:scale(1.03); } 100% { transform:scale(1); } }
+.pad::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0;
+  background:radial-gradient(ellipse at 50% 45%,var(--positive-soft),transparent 68%);
+}
+.pad[data-state="ready"]::before { animation:pad-ready-glow 520ms ease-out both; }
+@keyframes pad-ready-glow { 0% { opacity:0; } 35% { opacity:.9; } 100% { opacity:0; } }
+/* 计时区快捷手势：识别后给出克制的方向气泡与内容轻微位移 */
+.pad-swipe-hint {
+  position:absolute; left:50%; bottom:18px; z-index:2; transform:translate(-50%,6px); padding:6px 14px;
+  border:1px solid var(--line); border-radius:var(--radius-pill); background:var(--panel); color:var(--text);
+  font-size:0.8125rem; font-weight:600; white-space:nowrap; pointer-events:none; opacity:0;
+  transition:opacity 140ms ease, transform 140ms ease;
+}
+.pad-swipe-hint.is-visible { opacity:1; transform:translate(-50%,0); }
+.timer-line { transition:transform 160ms cubic-bezier(.22,1,.36,1); }
+.pad[data-swipe="left"] .timer-line { transform:translateX(-10px); }
+.pad[data-swipe="right"] .timer-line { transform:translateX(10px); }
+.pad[data-swipe="up"] .timer-line { transform:translateY(-8px); }
+.pad[data-swipe="down"] .timer-line { transform:translateY(8px); }
+/* 双手放屏起表：下半部左右两个低干扰拇指区，进入计时后随专注模式淡出 */
+.two-hand-zones { display:none; }
+#app[data-two-hand="true"] .two-hand-zones {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+  position:absolute; left:16px; right:16px; bottom:14px; height:min(30%,120px);
+  pointer-events:none; transition:opacity 180ms ease;
+}
+/* 双手模式下两个拇指区本身就是状态指示（单指着陆蓝、双手蓄力黄、就绪变绿），收起底部细条避免叠压 */
+#app[data-two-hand="true"] .pad::after { display:none; }
+.two-hand-zone {
+  border:1px dashed var(--line); border-radius:18px; background:transparent; opacity:.42;
+  transition:border-color 140ms ease, background-color 140ms ease, opacity 140ms ease;
+}
+.two-hand-zones[data-left="down"] .two-hand-zone[data-zone="left"],
+.two-hand-zones[data-right="down"] .two-hand-zone[data-zone="right"] {
+  border-style:solid; border-color:var(--accent-border); background:var(--accent-soft); opacity:.85;
+}
+#app[data-two-hand="true"] .pad[data-holding="true"] .two-hand-zone { border-style:solid; border-color:var(--yellow); background:var(--yellow-soft); opacity:.92; }
+#app[data-two-hand="true"] .pad[data-state="ready"] .two-hand-zone { border-style:solid; border-color:var(--green-bright); background:var(--positive-soft); opacity:.96; }
+.pad[data-state="running"] .two-hand-zones { opacity:0; }
+@media (prefers-reduced-motion: reduce) {
+  .timer, .timer-line { transition:none; }
+  .pad[data-holding="true"] .timer { transform:none; }
+  .pad[data-state="ready"] .timer, .pad[data-state="ready"]::before { animation:none; }
+  .pad-swipe-hint, .two-hand-zones, .two-hand-zone { transition:none; }
+}
 .cancel { position:absolute; right:16px; bottom:10px; padding:0 14px; color:var(--muted); font-size:0.8125rem; font-weight:500; border-radius:var(--radius-control); }
 
 .timer-controls { min-height:68px; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 24px; border-top:1px solid var(--line-soft); border-radius:0 0 var(--radius-lg) var(--radius-lg); background:var(--panel-subtle); }
@@ -771,13 +821,14 @@ button:active:not(:disabled) { background:var(--control-active); }
   /* 6. 中央超大纯净触控舞台（占满屏幕核心区域） */
   .timer-console { grid-column:1/-1; grid-row:2; min-height:0; display:flex; flex-direction:column; justify-content:center; background:transparent; border:0; border-radius:0; box-shadow:none; }
   .pad { flex:1; min-height:176px; width:100%; padding:10px 4px; border-radius:24px; touch-action:none; }
+  #app[data-two-hand="true"] .pad { padding-bottom:min(32%,126px); }
   .pad-caption { top:6px; left:0; right:0; justify-content:center; }
   .pad-caption > span:first-child { display:none; }
   .timer { font-size:clamp(4.25rem,21vw,6.6rem); font-weight:700; letter-spacing:-.05em; }
   .timer.is-empty { font-size:3.5rem; }
   .sub-status { min-height:22px; margin-top:10px; font-size:0.8125rem; opacity:.8; }
   .pad::after { margin-top:12px; }
-  .cancel { position:static; margin-top:16px; min-height:38px; padding:0 20px; border-radius:var(--radius-pill); background:var(--control); border:0; color:var(--text); }
+  .cancel { position:relative; z-index:2; margin-top:16px; min-height:38px; padding:0 20px; border-radius:var(--radius-pill); background:var(--control); border:0; color:var(--text); }
   .timer-controls { flex:none; min-height:0; padding:0 0 8px; border:0; border-radius:0; background:transparent; justify-content:center; transition:opacity 160ms ease; }
   .actions { width:auto; gap:8px; justify-content:center; }
   .actions[hidden] { display:none !important; }
@@ -1450,6 +1501,11 @@ html[data-cube-skin="contrast"] {
       </div>
       <div id="pbCelebrateBanner" class="pb-celebrate" hidden>🎉 NEW PB</div>
       <div id="subStatus" class="sub-status"></div>
+      <div id="twoHandZones" class="two-hand-zones" aria-hidden="true">
+        <span class="two-hand-zone" data-zone="left"></span>
+        <span class="two-hand-zone" data-zone="right"></span>
+      </div>
+      <div id="padSwipeHint" class="pad-swipe-hint" aria-hidden="true"></div>
       <button id="cancelInspection" class="cancel" type="button" hidden>取消观察</button>
     </section>
 
@@ -1870,6 +1926,14 @@ html[data-cube-skin="contrast"] {
         <div class="setting-row">
           <div class="setting-info"><div class="setting-name">计时中隐藏数字</div><div class="setting-desc">复原期间隐藏实时读数防分心，停表揭晓</div></div>
           <button id="hideTimerToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="计时中隐藏数字"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">计时区快捷手势</div><div class="setting-desc">停表后在计时区快划：左删最新、右 +2、下 DNF、上换打乱</div></div>
+          <button id="padGesturesToggle" class="switch" type="button" role="switch" aria-checked="true" aria-label="计时区快捷手势"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">双手放屏起表</div><div class="setting-desc">模拟 Stackmat：左右拇指区各按一指变绿，双手同时抬起才起表</div></div>
+          <button id="twoHandToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="双手放屏起表"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
         <div class="setting-row">
           <div class="setting-info"><div class="setting-name">触觉轻震动</div><div class="setting-desc">蓄力就绪与停表瞬间提供清脆震动反馈</div></div>

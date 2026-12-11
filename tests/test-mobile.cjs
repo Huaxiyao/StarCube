@@ -208,6 +208,10 @@ test('configure-android.cjs patches MainActivity, adaptive icons, manifest, vers
     const javaText = fs.readFileSync(path.join(appMain, 'java', 'com', 'starcube', 'timer', 'MainActivity.java'), 'utf8');
     assert.match(javaText, /StarCubeAndroidBridge/);
     assert.match(javaText, /FLAG_KEEP_SCREEN_ON/);
+    assert.match(javaText, /HapticFeedbackConstants\.CONFIRM/);
+    assert.match(javaText, /HapticFeedbackConstants\.REJECT/);
+    assert.match(javaText, /HapticFeedbackConstants\.VIRTUAL_KEY/);
+    assert.match(javaText, /HapticFeedbackConstants\.CLOCK_TICK/);
     assert.equal(fs.existsSync(path.join(appMain, 'res', 'drawable-v24', 'ic_launcher_foreground.xml')), false);
     assert.equal(fs.existsSync(path.join(appMain, 'res', 'mipmap-hdpi', 'ic_launcher_foreground.png')), false);
     assert.ok(fs.existsSync(path.join(appMain, 'res', 'drawable', 'ic_launcher_foreground.xml')));

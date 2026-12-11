@@ -64,7 +64,11 @@
   .setting-row:has(.seg-group) .seg-btn { flex:1; padding:0 6px; }
 }
 
-/* 6. 公式详情页 3D 魔方（Canvas 渲染）：舞台独占触控手势，拖拽与惯性滑动都不会带动页面滚动；
+/* 6. 计时区快捷手势与双手放屏：安卓 WebView 下手势独占，避免页面滚动与长按菜单抢走快划和双指按住 */
+.pad { touch-action:none; }
+.pad-swipe-hint, .two-hand-zones, .two-hand-zone { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+
+/* 7. 公式详情页 3D 魔方（Canvas 渲染）：舞台独占触控手势，拖拽与惯性滑动都不会带动页面滚动；
       舞台光斑随纸白 / 暖纸 / 曜黑三套主题取色，魔方本体、方向箭头与待转层描边由 cube3d.js 直接读取主题变量 */
 .formula-orbit, .formula-cube-canvas { touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 html[data-theme="warm"] .formula-orbit { background:radial-gradient(ellipse at 50% 40%,#fbf7ee,transparent 74%); }

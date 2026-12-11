@@ -2497,6 +2497,204 @@ test('Formula trainer: library preset, 3D demo round trip, tab-switch/hidden pau
   assert.equal(h.document.getElementById('app').dataset.view,'formulas');
 });
 
+test('Pad swipe gestures act on the latest result in four directions, honour the master switch, and never pollute single-finger hold',()=>{
+  const haptics=[];
+  const h=harness({width:390,inspection:false,records:[record(0,12000),record(1,11000)],
+    nativeBridge:{getVersion:()=>'2.5.0',haptic(kind){haptics.push(kind);}}});
+  const pad=h.document.getElementById('pad');
+  const latest=()=>h.readRecords().reduce((a,b)=>(b.id>a.id?b:a));
+  const swipe=(from,to,id=1)=>{
+    pad.dispatch('pointerdown',{pointerId:id,pointerType:'touch',clientX:from[0],clientY:from[1]});
+    pad.dispatch('pointermove',{pointerId:id,pointerType:'touch',clientX:to[0],clientY:to[1]});
+    pad.dispatch('pointerup',{pointerId:id,pointerType:'touch'});
+  };
+
+  // 默认开启并已渲染到设置抽屉
+  assert.equal(h.document.getElementById('padGesturesToggle').getAttribute('aria-checked'),'true');
+  assert.equal(h.document.getElementById('twoHandToggle').getAttribute('aria-checked'),'false');
+
+  // 右滑：最新成绩切 +2，方向气泡 + 轻触震动，松手后气泡收起
+  haptics.length=0;
+  swipe([200,300],[330,304]);
+  assert.equal(latest().penalty,'+2');
+  assert.match(h.text('toast'),/\+2/);
+  assert.deepEqual(haptics,['tap']);
+  assert.equal(pad.dataset.swipe,undefined);
+
+  // 下滑：最新成绩切 DNF（带 warn 警示震动）
+  haptics.length=0;
+  swipe([200,300],[204,430]);
+  assert.equal(latest().penalty,'dnf');
+  assert.deepEqual(haptics,['warn']);
+
+  // 上滑：换一条新打乱
+  const beforeScramble=h.text('scrambleText');
+  swipe([200,430],[204,300]);
+  h.respond(h.requests().at(-1),ALGORITHMS[1]);
+  assert.notEqual(h.text('scrambleText'),beforeScramble);
+
+  // 左滑：删除最新成绩（带 warn 警示震动）
+  haptics.length=0;
+  swipe([330,300],[200,304]);
+  assert.equal(h.readRecords().length,1);
+  assert.equal(latest().id,1);
+  assert.deepEqual(haptics,['warn']);
+
+  // 无成绩时左滑/右滑/下滑不虚报成功且不误震动
+  swipe([330,300],[200,304]);
+  assert.equal(h.readRecords().length,0);
+  haptics.length=0;
+  swipe([330,300],[200,304]);
+  assert.match(h.text('toast'),/暂无可删除/);
+  assert.deepEqual(haptics,[]);
+  swipe([200,300],[330,304]);
+  assert.match(h.text('toast'),/暂无可标记/);
+  assert.deepEqual(haptics,[]);
+
+  // 撤销一次恢复一条记录，继续验证总开关与手势边界
+  h.click('undoDelete');
+  assert.equal(h.readRecords().length,1);
+
+  // 关闭总开关：同样的滑动不再触发任何动作，且开关已持久化
+  h.click('padGesturesToggle');
+  assert.equal(h.document.getElementById('padGesturesToggle').getAttribute('aria-checked'),'false');
+  assert.equal(JSON.parse(h.storage.getItem('starcube.settings.v1')).padGestures,false);
+  swipe([200,300],[330,304]);
+  assert.equal(h.readRecords().length,1);
+  assert.equal(latest().penalty,'ok');
+
+  // 重新开启后：小位移不识别，单指蓄力不受影响
+  h.click('padGesturesToggle');
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:150,clientY:300});
+  h.advance(150);
+  pad.dispatch('pointermove',{pointerId:1,pointerType:'touch',clientX:190,clientY:306});
+  assert.equal(pad.dataset.state,'holding');
+  assert.equal(pad.dataset.swipe,undefined);
+
+  // 蓄力中滑动：识别瞬间取消蓄力并给出方向提示，绝不起表
+  pad.dispatch('pointermove',{pointerId:1,pointerType:'touch',clientX:30,clientY:306});
+  assert.equal(pad.dataset.swipe,'left');
+  assert.match(h.text('padSwipeHint'),/删除最新成绩/);
+  assert.notEqual(pad.dataset.state,'running');
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  assert.notEqual(status(h),'计时中');
+
+  // 就绪后的大幅横向滑动不取消就绪，守住既有「就绪后不断触」承诺
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:200,clientY:300});
+  h.advance(350);
+  assert.equal(pad.dataset.state,'ready');
+  pad.dispatch('pointermove',{pointerId:1,pointerType:'touch',clientX:60,clientY:304});
+  assert.equal(pad.dataset.state,'ready');
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  assert.equal(status(h),'计时中');
+});
+
+test('Two-hand Stackmat start: both thumb zones to ready, both released to start, early lift cancels, tap stops',()=>{
+  const haptics=[];
+  const h=harness({width:390,inspection:false,nativeBridge:{getVersion:()=>'2.5.0',haptic(kind){haptics.push(kind);}}});
+  const pad=h.document.getElementById('pad');
+  const zones=h.document.getElementById('twoHandZones');
+  h.click('twoHandToggle');
+  assert.equal(h.document.getElementById('twoHandToggle').getAttribute('aria-checked'),'true');
+  assert.equal(JSON.parse(h.storage.getItem('starcube.settings.v1')).twoHandStart,true);
+  assert.equal(h.document.getElementById('app').dataset.twoHand,'true');
+  assert.match(h.text('subStatus'),/双手同时按住/);
+
+  // 单指不再起表：只有左手按住时保持空闲、落指轻震，抬起单指后提示立刻复原
+  haptics.length=0;
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:100,clientY:420});
+  h.advance(500);
+  assert.notEqual(status(h),'计时中');
+  assert.equal(zones.dataset.left,'down');
+  assert.equal(zones.dataset.right,'idle');
+  assert.match(h.text('subStatus'),/另一只手/);
+  assert.deepEqual(haptics,['tap']);
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  assert.equal(zones.dataset.left,'idle');
+  assert.match(h.text('subStatus'),/双手同时按住/);
+
+  // 补上另一只手：两区同时按住才进入蓄力，达到 holdMs 才变绿
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:100,clientY:420});
+  pad.dispatch('pointerdown',{pointerId:2,pointerType:'touch',clientX:600,clientY:420});
+  h.advance(150);
+  assert.equal(pad.dataset.state,'holding');
+  h.advance(200);
+  assert.equal(pad.dataset.state,'ready');
+  assert.match(h.text('subStatus'),/双手同时抬起起表/);
+
+  // 双手同时抬起才起表
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  assert.equal(pad.dataset.state,'ready');
+  pad.dispatch('pointerup',{pointerId:2,pointerType:'touch'});
+  assert.equal(status(h),'计时中');
+
+  // 计时中轻拍任意处即可停表
+  h.advance(1234);
+  pad.dispatch('pointerdown',{pointerId:3,pointerType:'touch',clientX:200,clientY:300});
+  pad.dispatch('pointerup',{pointerId:3,pointerType:'touch'});
+  assert.equal(h.readRecords().length,1);
+  assert.equal(h.readRecords()[0].ms,1234);
+  h.respond(h.requests().at(-1),ALGORITHMS[1]);
+
+  // 一只手抬起后另一只迟迟不抬：取消就绪，绝不起表
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:100,clientY:420});
+  pad.dispatch('pointerdown',{pointerId:2,pointerType:'touch',clientX:600,clientY:420});
+  h.advance(350);
+  assert.equal(pad.dataset.state,'ready');
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  h.advance(250);
+  assert.notEqual(status(h),'计时中');
+  pad.dispatch('pointerup',{pointerId:2,pointerType:'touch'});
+  assert.notEqual(status(h),'计时中');
+
+  // 蓄力未就绪就抬手：取消本次蓄力，不起表
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:100,clientY:420});
+  pad.dispatch('pointerdown',{pointerId:2,pointerType:'touch',clientX:600,clientY:420});
+  h.advance(150);
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  assert.notEqual(pad.dataset.state,'ready');
+  pad.dispatch('pointerup',{pointerId:2,pointerType:'touch'});
+  assert.notEqual(status(h),'计时中');
+
+  // 关闭开关后恢复单指起表
+  h.click('twoHandToggle');
+  assert.equal(h.document.getElementById('app').dataset.twoHand,'false');
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:200,clientY:300});
+  h.advance(350);
+  assert.equal(pad.dataset.state,'ready');
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  assert.equal(status(h),'计时中');
+});
+
+test('Two-hand start converts into the hold when 15s inspection is enabled, and holding animation state is exposed',()=>{
+  const h=harness({width:390,inspection:true,nativeBridge:{getVersion:()=>'2.5.0'}});
+  const pad=h.document.getElementById('pad');
+  h.click('twoHandToggle');
+  pad.dispatch('pointerdown',{pointerId:1,pointerType:'touch',clientX:100,clientY:420});
+  pad.dispatch('pointerdown',{pointerId:2,pointerType:'touch',clientX:600,clientY:420});
+  h.advance(150);
+  // 观察阶段同样处于蓄力：状态保持 inspecting，但蓄力标记为真
+  assert.equal(pad.dataset.state,'inspecting');
+  assert.equal(pad.dataset.holding,'true');
+  h.advance(200);
+  assert.equal(pad.dataset.state,'ready');
+  assert.equal(pad.dataset.holding,'false');
+  pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
+  pad.dispatch('pointerup',{pointerId:2,pointerType:'touch'});
+  assert.equal(status(h),'计时中');
+
+  // 停表并取消观察：确认 cancelInspection 会彻底重置双手拇指区
+  h.advance(500);
+  pad.dispatch('pointerdown',{pointerId:3,pointerType:'touch',clientX:200,clientY:300});
+  pad.dispatch('pointerup',{pointerId:3,pointerType:'touch'});
+  h.respond(h.requests().at(-1),ALGORITHMS[1]);
+  pad.dispatch('pointerdown',{pointerId:4,pointerType:'touch',clientX:100,clientY:420});
+  pad.dispatch('pointerdown',{pointerId:5,pointerType:'touch',clientX:600,clientY:420});
+  h.click('cancelInspection');
+  assert.equal(h.document.getElementById('twoHandZones').dataset.left,'idle');
+  assert.equal(h.document.getElementById('twoHandZones').dataset.right,'idle');
+});
+
 Promise.all(pendingTests).then(()=>{
   console.log('\n'+passed+' passed, '+failures+' failed');
   if(failures)process.exitCode=1;

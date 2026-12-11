@@ -756,13 +756,24 @@ public class MainActivity extends BridgeActivity {
                 if (target == null) {
                     return;
                 }
+                // 分层触觉反馈：蓄力变绿(CONFIRM) / 停表(VIRTUAL_KEY) / 删改与DNF警示(REJECT) / 轻触落指(CLOCK_TICK)
                 int code;
                 if ("ready".equals(kind)) {
-                    code = HapticFeedbackConstants.CLOCK_TICK;
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    code = HapticFeedbackConstants.CONTEXT_CLICK;
+                    code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                        ? HapticFeedbackConstants.CONFIRM
+                        : HapticFeedbackConstants.VIRTUAL_KEY;
+                } else if ("stop".equals(kind)) {
+                    code = HapticFeedbackConstants.VIRTUAL_KEY;
+                } else if ("warn".equals(kind)) {
+                    code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                        ? HapticFeedbackConstants.REJECT
+                        : HapticFeedbackConstants.LONG_PRESS;
+                } else if ("start".equals(kind)) {
+                    code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
+                        ? HapticFeedbackConstants.VIRTUAL_KEY_RELEASE
+                        : HapticFeedbackConstants.KEYBOARD_TAP;
                 } else {
-                    code = HapticFeedbackConstants.KEYBOARD_TAP;
+                    code = HapticFeedbackConstants.CLOCK_TICK;
                 }
                 target.performHapticFeedback(code);
             });

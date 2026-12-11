@@ -85,6 +85,7 @@
     puzzleBar: $('puzzleBar'), scramblePuzzleLabel: $('scramblePuzzleLabel'), reviewScopePills: $('reviewScopePills'),
     holdDelayGroup: $('holdDelayGroup'), precisionGroup: $('precisionGroup'), hideTimerToggle: $('hideTimerToggle'),
     hapticsToggle: $('hapticsToggle'), keepScreenToggle: $('keepScreenToggle'), themePickerGroup: $('themePickerGroup'), showNetToggle: $('showNetToggle'),
+    padGesturesToggle: $('padGesturesToggle'), twoHandToggle: $('twoHandToggle'), twoHandZones: $('twoHandZones'), padSwipeHint: $('padSwipeHint'),
     cubeSkinPickerGroup: $('cubeSkinPickerGroup'),
     trainingPanel: $('trainingPanel'), settingsPanel: $('settingsPanel'),
     groupSheetClose: $('groupSheetClose'), settingsSheetClose: $('settingsSheetClose'), mobileSheetBackdrop: $('mobileSheetBackdrop'),
@@ -242,6 +243,8 @@
     haptics: true,
     keepScreenOn: true,
     showNet: true,
+    padGestures: true,
+    twoHandStart: false,
     reviewTargetSec: null,
     reviewShowAo12: false,
     reviewShowTarget: false
@@ -320,6 +323,12 @@
   var readyFrom = '';
   var pointerId = null;
   var pointerGesture = null;
+  var swipe = null;
+  var twoHand = { left: null, right: null, active: false, releaseTimer: 0 };
+  var SWIPE_THRESHOLD_PX = 56;
+  var SWIPE_AXIS_RATIO = 1.5;
+  var TWO_HAND_RELEASE_MS = 160;
+  var SWIPE_HINT_TEXT = { left: '← 删除最新成绩', right: '→ 切换 +2', up: '↑ 换一条打乱', down: '↓ 切换 DNF' };
   var touchContacts = new Set();
   var touchGestureBlocked = false;
   var groupPointerSelection = false;
@@ -419,6 +428,8 @@
       if (parsedSettings && (parsedSettings.precision === 2 || parsedSettings.precision === 3)) settings.precision = parsedSettings.precision;
       if (parsedSettings && typeof parsedSettings.hideTimer === 'boolean') settings.hideTimer = parsedSettings.hideTimer;
       if (parsedSettings && typeof parsedSettings.haptics === 'boolean') settings.haptics = parsedSettings.haptics;
+      if (parsedSettings && typeof parsedSettings.padGestures === 'boolean') settings.padGestures = parsedSettings.padGestures;
+      if (parsedSettings && typeof parsedSettings.twoHandStart === 'boolean') settings.twoHandStart = parsedSettings.twoHandStart;
       if (parsedSettings && typeof parsedSettings.keepScreenOn === 'boolean') settings.keepScreenOn = parsedSettings.keepScreenOn;
       if (parsedSettings && typeof parsedSettings.showNet === 'boolean') settings.showNet = parsedSettings.showNet;
       if (parsedSettings && typeof parsedSettings.reviewTargetSec === 'number' && isFinite(parsedSettings.reviewTargetSec) && parsedSettings.reviewTargetSec > 0) {
@@ -1235,7 +1246,8 @@
   function renderReadyHint() {
     var penalty = settings.inspection && inspectStart > 0 ? Stats.inspectionPenalty(performance.now() - inspectStart, true) : 'ok';
     el.pad.dataset.penalty = penalty;
-    el.subStatus.textContent = '准备好了 · 松开起表' + (penalty === 'dnf' ? ' · DNF' : penalty === '+2' ? ' · +2' : '');
+    el.subStatus.textContent = (twoHandEnabled() ? '准备好了 · 双手同时抬起起表' : '准备好了 · 松开起表') +
+      (penalty === 'dnf' ? ' · DNF' : penalty === '+2' ? ' · +2' : '');
   }
 
   function isTouchOnlyUi() {
@@ -1270,8 +1282,11 @@
     var holding = !!press && !press.suppressed && !press.ready;
     var focusing = holding || state === 'INSPECTING' || state === 'READY' || state === 'RUNNING';
     if (el.app && el.app.dataset) el.app.dataset.focus = focusing ? 'true' : 'false';
+    if (el.app && el.app.dataset) el.app.dataset.twoHand = twoHandEnabled() ? 'true' : 'false';
+    renderTwoHand();
     if (focusing && activeMobileSheet) closeMobileSheet();
     el.pad.dataset.state = holding && state !== 'INSPECTING' ? 'holding' : state.toLowerCase();
+    el.pad.dataset.holding = holding ? 'true' : 'false';
     if (state !== 'INSPECTING') el.pad.dataset.penalty = 'ok';
     el.cancelBtn.hidden = !(settings.inspection && (state === 'INSPECTING' || state === 'READY'));
     el.pbBadge.hidden = true;
@@ -1311,6 +1326,11 @@
       }
     }
     el.subStatus.textContent = idleHintText();
+    if (twoHandEnabled() && canStart()) {
+      el.subStatus.textContent = (twoHand.left !== null || twoHand.right !== null)
+        ? '另一只手按住对侧拇指区'
+        : '双手同时按住左右拇指区';
+    }
   }
 
   function setStatValue(node, value) {
@@ -1576,6 +1596,14 @@
     if (el.keepScreenToggle) {
       el.keepScreenToggle.setAttribute('aria-checked', String(settings.keepScreenOn));
       el.keepScreenToggle.disabled = locked;
+    }
+    if (el.padGesturesToggle) {
+      el.padGesturesToggle.setAttribute('aria-checked', String(settings.padGestures));
+      el.padGesturesToggle.disabled = locked;
+    }
+    if (el.twoHandToggle) {
+      el.twoHandToggle.setAttribute('aria-checked', String(settings.twoHandStart));
+      el.twoHandToggle.disabled = locked;
     }
     if (el.showNetToggle) {
       el.showNetToggle.setAttribute('aria-checked', String(settings.showNet));
@@ -3074,6 +3102,7 @@
     inspectStart = 0;
     readyFrom = '';
     activeScramble = null;
+    resetTwoHand(false);
     if (press) {
       if (holdTimer) {
         clearTimeout(holdTimer);
@@ -3553,6 +3582,203 @@
     requestScramble(true);
   }
 
+  // ===== 计时区快捷手势：仅触控端、仅 IDLE/STOPPED，识别瞬间取消蓄力绝不起表 =====
+  function swipeEligible(event) {
+    return settings.padGestures && !twoHandEnabled() && event.pointerType === 'touch' && isTouchOnlyUi() &&
+      (state === 'IDLE' || state === 'STOPPED') && currentView === 'timer' && !detailsOpen();
+  }
+
+  function swipeStillActive() {
+    if (!swipe) return false;
+    if (state === 'IDLE' || state === 'STOPPED') return true;
+    // 按下时是 IDLE/STOPPED、随后进入观察：手势依然有效，识别后连同观察一起取消
+    return state === 'INSPECTING' && !!press && press.source === 'pointer';
+  }
+
+  function beginSwipe(event) {
+    if (!swipeEligible(event)) { swipe = null; hideSwipeHint(); return; }
+    if (swipe && swipe.id === event.pointerId) return;
+    swipe = { id: event.pointerId, x: event.clientX || 0, y: event.clientY || 0, direction: '' };
+  }
+
+  function trackSwipe(event) {
+    if (!swipe || swipe.id !== event.pointerId || swipe.direction) return;
+    if (!swipeStillActive()) { swipe = null; hideSwipeHint(); return; }
+    var dx = (event.clientX || 0) - swipe.x, dy = (event.clientY || 0) - swipe.y;
+    var major = Math.max(Math.abs(dx), Math.abs(dy));
+    var minor = Math.min(Math.abs(dx), Math.abs(dy));
+    if (major < SWIPE_THRESHOLD_PX) return;
+    if (minor * SWIPE_AXIS_RATIO > major) return;   // 斜向未锁定轴向，不识别
+    swipe.direction = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    // 滑动瞬间取消蓄力与观察，绝不起表
+    if (pointerId === event.pointerId || press) abandonPointerGesture();
+    showSwipeHint(swipe.direction);
+  }
+
+  function finishSwipe(event) {
+    if (!swipe || swipe.id !== event.pointerId) return;
+    var direction = swipe.direction;
+    swipe = null;
+    hideSwipeHint();
+    if (event.type === 'pointercancel' || !direction) return;
+    if (state !== 'IDLE' && state !== 'STOPPED') return;
+    runSwipeAction(direction);
+  }
+
+  function runSwipeAction(direction) {
+    if (press || activeScramble || importing) return;
+    if (direction === 'left') {
+      if (!records.length) { showToast('暂无可删除的成绩'); return; }
+      deleteLatest();
+      triggerNativeHaptic('warn');
+      showToast('已删除最新成绩');
+      return;
+    }
+    if (direction === 'right') {
+      if (!records.length) { showToast('暂无可标记的成绩'); return; }
+      togglePenalty('+2');
+      triggerNativeHaptic('tap');
+      showToast(swipeToast(direction));
+      return;
+    }
+    if (direction === 'down') {
+      if (!records.length) { showToast('暂无可标记的成绩'); return; }
+      togglePenalty('dnf');
+      triggerNativeHaptic('warn');
+      showToast(swipeToast(direction));
+      return;
+    }
+    if (direction === 'up') {
+      var puzzle = currentPuzzle();
+      var canRefresh = !generating && (!puzzle.usesWorker || (engineReady && !engineDead)) &&
+        (genFailed || !currentScramble || !scrambleUsed);
+      if (!canRefresh) return;
+      newScramble();
+      triggerNativeHaptic('tap');
+      showToast('已换一条打乱');
+    }
+  }
+
+  function swipeToast(direction) {
+    var latest = latestRecord();
+    if (direction === 'left') return '已删除最新成绩';
+    if (direction === 'right') return latest && latest.penalty === '+2' ? '最新成绩已加 +2' : '已取消 +2';
+    if (direction === 'down') return latest && latest.penalty === 'dnf' ? '最新成绩已判 DNF' : '已取消 DNF';
+    return '已换一条打乱';
+  }
+
+  function showSwipeHint(direction) {
+    if (el.padSwipeHint) {
+      el.padSwipeHint.textContent = SWIPE_HINT_TEXT[direction] || '';
+      if (el.padSwipeHint.classList) el.padSwipeHint.classList.add('is-visible');
+    }
+    if (el.pad && el.pad.dataset) el.pad.dataset.swipe = direction;
+  }
+
+  function hideSwipeHint() {
+    if (el.padSwipeHint && el.padSwipeHint.classList) el.padSwipeHint.classList.remove('is-visible');
+    if (el.pad && el.pad.dataset && el.pad.dataset.swipe) delete el.pad.dataset.swipe;
+  }
+
+  // ===== 双手放屏起表（Stackmat 模拟）：左右两区各一指同时按住才就绪，双手同时抬起才起表 =====
+  function twoHandEnabled() {
+    return settings.twoHandStart && isTouchOnlyUi();
+  }
+
+  function twoHandZone(event) {
+    var rect = el.pad && typeof el.pad.getBoundingClientRect === 'function' ? el.pad.getBoundingClientRect() : null;
+    var center = rect && rect.width ? rect.left + rect.width / 2 : (window.innerWidth || 0) / 2;
+    return (event.clientX || 0) < center ? 'left' : 'right';
+  }
+
+  function renderTwoHand() {
+    if (!el.twoHandZones || !el.twoHandZones.dataset) return;
+    el.twoHandZones.dataset.left = twoHand.left === null ? 'idle' : 'down';
+    el.twoHandZones.dataset.right = twoHand.right === null ? 'idle' : 'down';
+  }
+
+  function abortTwoHandPress() {
+    if (state === 'INSPECTING' && press && press.source === 'pointer' && press.suppressed) cancelInspection();
+    else if (press && press.source === 'pointer') abortPress();
+  }
+
+  function resetTwoHand(cancel) {
+    clearTimeout(twoHand.releaseTimer);
+    twoHand.releaseTimer = 0;
+    twoHand.left = null;
+    twoHand.right = null;
+    twoHand.active = false;
+    if (cancel) abortTwoHandPress();
+    renderTwoHand();
+  }
+
+  function finishTwoHandStart() {
+    clearTimeout(twoHand.releaseTimer);
+    twoHand.releaseTimer = 0;
+    twoHand.left = null;
+    twoHand.right = null;
+    twoHand.active = false;
+    renderTwoHand();
+    endPress('pointer');
+  }
+
+  function armTwoHandRelease() {
+    clearTimeout(twoHand.releaseTimer);
+    twoHand.releaseTimer = setTimeout(function () {
+      twoHand.releaseTimer = 0;
+      if (!twoHand.active || state !== 'READY') return;
+      // 另一只手迟迟不抬：视为误触，取消就绪而不是起表
+      twoHand.active = false;
+      abortTwoHandPress();
+      renderTwoHand();
+    }, TWO_HAND_RELEASE_MS);
+  }
+
+  function twoHandDown(event) {
+    if (!twoHandEnabled() || event.pointerType !== 'touch') return false;
+    // 双手模式下计时区不再接受单指起表（计时中停表仍走既有的任意轻拍路径）
+    if (currentView !== 'timer' || detailsOpen() || importing || editingGroup !== null) return true;
+    if (state !== 'IDLE' && state !== 'STOPPED' && state !== 'INSPECTING') return true;
+    if (state !== 'INSPECTING' && !canStart()) return true;
+    var zone = twoHandZone(event);
+    if (twoHand[zone] !== null) return true;
+    twoHand[zone] = event.pointerId;
+    triggerNativeHaptic('tap');
+    if (twoHand.left !== null && twoHand.right !== null && !twoHand.active) {
+      twoHand.active = true;
+      if (!press) beginPress('pointer');
+      // 观察已由按下触发且双手仍在屏上：直接转入蓄力，不必抬手重按
+      if (press && press.source === 'pointer' && press.suppressed && state === 'INSPECTING') {
+        press = null;
+        beginPress('pointer');
+      }
+    }
+    renderTwoHand();
+    renderTimerAndPad();
+    return true;
+  }
+
+  function twoHandRelease(event) {
+    if (twoHand.left === null && twoHand.right === null) return;
+    var id = event.pointerId;
+    if (twoHand.left !== id && twoHand.right !== id) return;
+    if (event.type === 'pointercancel') { resetTwoHand(true); renderTimerAndPad(); return; }
+    if (twoHand.left === id) twoHand.left = null; else twoHand.right = null;
+    var bothUp = twoHand.left === null && twoHand.right === null;
+    if (twoHand.active) {
+      if (state === 'READY') {
+        if (bothUp) { finishTwoHandStart(); return; }
+        armTwoHandRelease();
+      } else {
+        // 蓄力未就绪就抬手：取消本次蓄力，留在屏上的那只手仍可等另一只补上
+        twoHand.active = false;
+        abortTwoHandPress();
+      }
+    }
+    renderTwoHand();
+    renderTimerAndPad();
+  }
+
   function trackTouchStart(event) {
     if (event.pointerType !== 'touch') return;
     touchContacts.add(event.pointerId);
@@ -3583,12 +3809,16 @@
   function abortInput() {
     touchContacts.clear();
     touchGestureBlocked = false;
+    swipe = null;
+    hideSwipeHint();
+    resetTwoHand(false);
     abortPress();
   }
 
   function getPointerPress(event) {
     trackTouchStart(event);
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    beginSwipe(event);
     var touchMode = isTouchOnlyUi();
     // 手机计时中任意手指拍屏都能立刻停表，避免双手拍表漏停
     if (touchMode && state === 'RUNNING') {
@@ -3598,6 +3828,7 @@
       beginPress('pointer');
       return;
     }
+    if (twoHandDown(event)) return;
     if (!touchMode && event.pointerType === 'touch' && (touchGestureBlocked || touchContacts.size > 1)) return;
     if (currentView !== 'timer' || detailsOpen() || importing || editingGroup !== null) return;
     if (pointerId !== null) return;
@@ -4101,12 +4332,21 @@
     window.addEventListener('pointerdown', trackTouchStart, true);
     el.pad.addEventListener('pointerdown', getPointerPress);
     el.pad.addEventListener('pointermove', movePointer);
+    el.pad.addEventListener('pointermove', trackSwipe);
     el.pad.addEventListener('pointerup', releasePointer);
+    el.pad.addEventListener('pointerup', finishSwipe);
+    el.pad.addEventListener('pointerup', twoHandRelease);
     el.pad.addEventListener('pointercancel', cancelPointer);
+    el.pad.addEventListener('pointercancel', finishSwipe);
+    el.pad.addEventListener('pointercancel', twoHandRelease);
     el.pad.addEventListener('lostpointercapture', cancelPointer);
     el.pad.addEventListener('contextmenu', function (event) { event.preventDefault(); });
     window.addEventListener('pointerup', releasePointer);
+    window.addEventListener('pointerup', finishSwipe);
+    window.addEventListener('pointerup', twoHandRelease);
     window.addEventListener('pointercancel', cancelPointer);
+    window.addEventListener('pointercancel', finishSwipe);
+    window.addEventListener('pointercancel', twoHandRelease);
 
     el.navTimer.addEventListener('click', function () { switchView('timer'); });
     if (el.navRecords) el.navRecords.addEventListener('click', function () { switchView('records'); });
@@ -4549,6 +4789,25 @@
       render();
       if (settings.haptics) triggerNativeHaptic('ready');
       showToast(settings.haptics ? '已开启触觉轻震动' : '已关闭触觉轻震动');
+    });
+    if (el.padGesturesToggle) el.padGesturesToggle.addEventListener('click', function () {
+      if (!canChangeGroup() || editingGroup !== null) return;
+      settings.padGestures = !settings.padGestures;
+      swipe = null;
+      hideSwipeHint();
+      persistSettings();
+      render();
+      showToast(settings.padGestures ? '已开启计时区快捷手势' : '已关闭计时区快捷手势');
+    });
+    if (el.twoHandToggle) el.twoHandToggle.addEventListener('click', function () {
+      if (!canChangeGroup() || editingGroup !== null) return;
+      settings.twoHandStart = !settings.twoHandStart;
+      swipe = null;
+      hideSwipeHint();
+      resetTwoHand(false);
+      persistSettings();
+      render();
+      showToast(settings.twoHandStart ? '已开启双手放屏起表' : '已关闭双手放屏起表');
     });
     if (el.keepScreenToggle) el.keepScreenToggle.addEventListener('click', function () {
       if (!canChangeGroup() || editingGroup !== null) return;
