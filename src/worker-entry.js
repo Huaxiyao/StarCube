@@ -183,37 +183,53 @@
     return inv;
   }
 
-  function randomFacelets(rng) {
-    var cp = [0, 1, 2, 3, 4, 5, 6, 7];
-    var ep = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-    var i, j, tmp;
-    for (i = 7; i > 0; i--) {
-      j = randomInt(i + 1, rng);
-      tmp = cp[i]; cp[i] = cp[j]; cp[j] = tmp;
+  // 白顶绿前。角、棱的 0..3 都在 U 层，DFR 为角 4，FR 为棱 8。
+  var ALL_CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
+  var ALL_EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  var TOP = [0, 1, 2, 3];
+  var SUBSETS = {
+    full: { corners: ALL_CORNERS, edges: ALL_EDGES },
+    f2l:  { corners: ALL_CORNERS, edges: [0, 1, 2, 3, 8, 9, 10, 11] },
+    lsll: { corners: [0, 1, 2, 3, 4], edges: [0, 1, 2, 3, 8] },
+    ll:   { corners: TOP, edges: TOP },
+    zbll: { corners: TOP, edges: TOP, edgesOriented: true },
+    pll:  { corners: TOP, edges: TOP, edgesOriented: true, cornersOriented: true }
+  };
+
+  function normalizeSubset(value) {
+    return typeof value === 'string' && Object.prototype.hasOwnProperty.call(SUBSETS, value) ? value : 'full';
+  }
+
+  function shufflePieces(pieces, slots, rng) {
+    for (var i = slots.length - 1; i > 0; i--) {
+      var a = slots[i], b = slots[randomInt(i + 1, rng)];
+      var tmp = pieces[a]; pieces[a] = pieces[b]; pieces[b] = tmp;
     }
-    for (i = 11; i > 0; i--) {
-      j = randomInt(i + 1, rng);
-      tmp = ep[i]; ep[i] = ep[j]; ep[j] = tmp;
+  }
+
+  function orientations(count, slots, modulus, rng) {
+    var out = new Array(count).fill(0);
+    var sum = 0;
+    for (var i = 0; i < slots.length - 1; i++) {
+      out[slots[i]] = randomInt(modulus, rng);
+      sum += out[slots[i]];
     }
+    if (slots.length) out[slots[slots.length - 1]] = (modulus - sum % modulus) % modulus;
+    return out;
+  }
+
+  function randomFacelets(rng, subset) {
+    var spec = SUBSETS[subset];
+    var cp = ALL_CORNERS.slice(), ep = ALL_EDGES.slice();
+    shufflePieces(cp, spec.corners, rng);
+    shufflePieces(ep, spec.edges, rng);
+    // 固定交换最后两个自由棱，将奇偶不符的排列一一映射到匹配的排列。
     if (permutationParity(cp) !== permutationParity(ep)) {
-      tmp = ep[10]; ep[10] = ep[11]; ep[11] = tmp;
+      var a = spec.edges[spec.edges.length - 2], b = spec.edges[spec.edges.length - 1];
+      var tmp = ep[a]; ep[a] = ep[b]; ep[b] = tmp;
     }
-
-    var co = new Array(8);
-    var coSum = 0;
-    for (i = 0; i < 7; i++) {
-      co[i] = randomInt(3, rng);
-      coSum += co[i];
-    }
-    co[7] = (3 - (coSum % 3)) % 3;
-
-    var eo = new Array(12);
-    var eoSum = 0;
-    for (i = 0; i < 11; i++) {
-      eo[i] = randomInt(2, rng);
-      eoSum += eo[i];
-    }
-    eo[11] = eoSum % 2;
+    var co = orientations(8, spec.cornersOriented ? [] : spec.corners, 3, rng);
+    var eo = orientations(12, spec.edgesOriented ? [] : spec.edges, 2, rng);
 
     var f = SOLVED.split('');
     for (var c = 0; c < 8; c++) {
@@ -241,10 +257,12 @@
     }
     var seed = options && options.seed != null && options.seed !== '' ? String(options.seed) : '';
     var rng = seed ? mulberry32(hashSeed(seed)) : null;
+    var subset = normalizeSubset(options && options.subset);
     var lastError = '打乱自检失败';
 
-    for (var attempt = 0; attempt < 5; attempt++) {
-      var facelets = customRandomFacelets ? customRandomFacelets(rng) : randomFacelets(rng);
+    var maxAttempts = subset === 'full' ? 5 : 12;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      var facelets = (customRandomFacelets || randomFacelets)(rng, subset);
       if (typeof facelets !== 'string' || facelets.length !== 54) {
         lastError = '随机状态格式异常';
         continue;
@@ -311,11 +329,12 @@
         return;
       }
       if (data.cmd === 'scramble') {
+        var subset = normalizeSubset(data.subset);
         try {
-          var result = api.scramble(data.seed ? { seed: data.seed } : undefined);
-          root.postMessage({ cmd: 'scramble', requestId: data.requestId, algorithm: result.algorithm, facelets: result.facelets });
+          var result = api.scramble({ seed: data.seed, subset: subset });
+          root.postMessage({ cmd: 'scramble', requestId: data.requestId, subset: subset, algorithm: result.algorithm, facelets: result.facelets });
         } catch (err) {
-          root.postMessage({ cmd: 'error', requestId: data.requestId, message: err && err.message ? err.message : String(err) });
+          root.postMessage({ cmd: 'error', requestId: data.requestId, subset: subset, message: err && err.message ? err.message : String(err) });
         }
         return;
       }

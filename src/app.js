@@ -9,6 +9,14 @@
   var INIT_TIMEOUT = 30000;
   var RECORDS_KEY = 'starcube.records.v1';
   var SETTINGS_KEY = 'starcube.settings.v1';
+  var SCRAMBLE_SUBSETS = {
+    full: { label: '随机打乱', hint: '全随机状态' },
+    f2l:  { label: 'F2L+LL', hint: '底层十字已完成' },
+    lsll: { label: 'LS+LL', hint: '只练前右槽和顶层' },
+    ll:   { label: '顶层 LL', hint: '前两层已完成' },
+    zbll: { label: 'ZBLL', hint: '顶层十字已完成' },
+    pll:  { label: '纯 PLL', hint: '顶面同色，只练排列' }
+  };
   var SELECTION_KEY = 'starcube.currentGroup.v1';
   var THEMES = ['light', 'warm', 'dark'];
   var THEME_META = {
@@ -96,6 +104,8 @@
     switchBtn: $('inspectionToggle'),
     storageBanner: $('storageBanner'),
     scrambleText: $('scrambleText'),
+    scrambleSubsetBtn: $('scrambleSubsetBtn'), scrambleSubsetDialog: $('scrambleSubsetDialog'),
+    scrambleSubsetOptions: $('scrambleSubsetOptions'), scrambleSubsetClose: $('scrambleSubsetClose'),
     scrambleHintWrap: $('scrambleHintWrap'),
     scrambleHint: $('scrambleHint'),
     retryBtn: $('retryBtn'),
@@ -236,6 +246,7 @@
   var currentAppVersion = '';
   var groupsVersion = -1;
   var settings = {
+    scrambleSubset: 'full',
     inspection: true,
     inspectionSound: false,
     reviewRange: '50',
@@ -407,8 +418,10 @@
     el.toast.textContent = '';
   }
 
-  function showToast(message) {
+  function showToast(message, variant) {
     if (!el.toast || !message) return;
+    var duration = variant === 'subset' ? 1200 : TOAST_MS;
+    el.toast.classList.toggle('is-subset', variant === 'subset');
     clearToastTimers();
     el.toast.classList.remove('is-leaving');
     el.toast.hidden = true;
@@ -418,11 +431,11 @@
     toastLeaveTimer = setTimeout(function () {
       toastLeaveTimer = 0;
       if (el.toast && !el.toast.hidden) el.toast.classList.add('is-leaving');
-    }, Math.max(0, TOAST_MS - TOAST_LEAVE_MS));
+    }, Math.max(0, duration - TOAST_LEAVE_MS));
     toastHideTimer = setTimeout(function () {
       toastHideTimer = 0;
       hideToast();
-    }, TOAST_MS);
+    }, duration);
   }
 
   function loadData() {
@@ -431,6 +444,10 @@
       storage = window.localStorage;
       var settingsRaw = storage.getItem(SETTINGS_KEY);
       var parsedSettings = settingsRaw ? JSON.parse(settingsRaw) : null;
+      if (parsedSettings && typeof parsedSettings.scrambleSubset === 'string' &&
+          Object.prototype.hasOwnProperty.call(SCRAMBLE_SUBSETS, parsedSettings.scrambleSubset)) {
+        settings.scrambleSubset = parsedSettings.scrambleSubset;
+      }
       if (parsedSettings && typeof parsedSettings.inspection === 'boolean') settings.inspection = parsedSettings.inspection;
       if (parsedSettings && typeof parsedSettings.inspectionSound === 'boolean') settings.inspectionSound = parsedSettings.inspectionSound;
       if (parsedSettings && VALID_REVIEW_RANGES.includes(parsedSettings.reviewRange)) settings.reviewRange = parsedSettings.reviewRange;
@@ -565,7 +582,7 @@
   }
 
   function canStart() {
-    if (currentView !== 'timer' || importing || editingGroup !== null || detailsOpen()) return false;
+    if (currentView !== 'timer' || importing || editingGroup !== null || detailsOpen() || el.scrambleSubsetDialog.open) return false;
     if (state !== 'IDLE' && state !== 'STOPPED') return false;
     if (engineDead) return true;
     if (!engineReady || generating || genFailed) return false;
@@ -900,8 +917,75 @@
     return '按住 ' + (settings.holdMs / 1000) + ' 秒起表';
   }
 
+  function supportsSubsets(id) {
+    return id === '333' || id === '333oh';
+  }
+
+  function canSelectSubset() {
+    return currentView === 'timer' && supportsSubsets(currentPuzzleId()) && engineReady && !engineDead &&
+      !press && !activeScramble && !importing && !detailsOpen() && editingGroup === null &&
+      (state === 'IDLE' || state === 'STOPPED' || state === 'BOOT');
+  }
+
+  function closeSubsetDialog() {
+    if (el.scrambleSubsetDialog.open) el.scrambleSubsetDialog.close();
+  }
+
+  function bindSubsetPicker() {
+    var dialog = el.scrambleSubsetDialog;
+    Object.keys(SCRAMBLE_SUBSETS).forEach(function (key) {
+      var option = SCRAMBLE_SUBSETS[key];
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'subset-option';
+      btn.dataset.subset = key;
+      btn.textContent = option.label;
+      var hint = document.createElement('small');
+      hint.textContent = option.hint;
+      btn.appendChild(hint);
+      btn.addEventListener('click', function (event) {
+        if (!dialog.open || !canSelectSubset()) return;
+        closeSubsetDialog();
+        if (key !== settings.scrambleSubset) {
+          settings.scrambleSubset = key;
+          persistSettings();
+          resetScrambleSequence();
+          requestScramble(true);
+          triggerNativeHaptic('tap');
+          showToast('已切换到 ' + option.label, 'subset');
+        }
+        returnTimerFocus(event);
+      });
+      el.scrambleSubsetOptions.appendChild(btn);
+    });
+    el.scrambleSubsetBtn.addEventListener('click', function () {
+      if (!canSelectSubset() || dialog.open || netPreviewOpen) return;
+      closeTimerMoreMenu();
+      closeMobileSheet();
+      el.scrambleSubsetOptions.querySelectorAll('button').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.subset === settings.scrambleSubset));
+      });
+      dialog.showModal();
+    });
+    el.scrambleSubsetClose.addEventListener('click', closeSubsetDialog);
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) closeSubsetDialog();
+    });
+    attachPullToDismiss(dialog, {
+      isOpen: function () { return dialog.open; },
+      onDismiss: closeSubsetDialog,
+      headerSelector: '.record-heading'
+    });
+  }
+
   function renderScramblePanel() {
     var puzzle = currentPuzzle();
+    var subsetBtn = el.scrambleSubsetBtn;
+    subsetBtn.hidden = !supportsSubsets(puzzle.id);
+    subsetBtn.disabled = !canSelectSubset();
+    if (subsetBtn.disabled) closeSubsetDialog();
+    subsetBtn.textContent = SCRAMBLE_SUBSETS[settings.scrambleSubset].label;
+    subsetBtn.classList.toggle('is-special', settings.scrambleSubset !== 'full');
     var text = '—';
     var message = false;
     var hint = '';
@@ -1292,6 +1376,7 @@
     var latest = latestRecord();
     var holding = !!press && !press.suppressed && !press.ready;
     var focusing = holding || state === 'INSPECTING' || state === 'READY' || state === 'RUNNING';
+    if (focusing && !el.toast.hidden && el.toast.classList.contains('is-subset')) hideToast();
     if (el.app && el.app.dataset) el.app.dataset.focus = focusing ? 'true' : 'false';
     if (el.app && el.app.dataset) el.app.dataset.twoHand = twoHandEnabled() ? 'true' : 'false';
     renderTwoHand();
@@ -2100,14 +2185,7 @@
     dataChanged();
     var nextPuzzle = currentPuzzleId();
     if (nextPuzzle !== prevPuzzle) {
-      scrambleHistory = [];
-      scrambleHistoryIdx = -1;
-      if (genTimer) { clearTimeout(genTimer); genTimer = 0; }
-      generating = false;
-      pendingRequestId = null;
-      genFailed = false;
-      currentScramble = null;
-      scrambleUsed = false;
+      resetScrambleSequence();
       if (state === 'STOPPED') state = 'IDLE';
       render();
       requestScramble(true);
@@ -2795,6 +2873,18 @@
     }
   }
 
+  // 项目或专项切换后，上下条导航和异步回包都不能带回旧模式的打乱。
+  function resetScrambleSequence() {
+    scrambleHistory = [];
+    scrambleHistoryIdx = -1;
+    if (genTimer) { clearTimeout(genTimer); genTimer = 0; }
+    generating = false;
+    pendingRequestId = null;
+    genFailed = false;
+    currentScramble = null;
+    scrambleUsed = false;
+  }
+
   function pushScrambleHistory(entry) {
     if (!entry || !entry.algorithm || entry.algorithm === '—') return;
     var top = scrambleHistory[scrambleHistoryIdx];
@@ -3384,6 +3474,7 @@
 
   function acceptScramble(data) {
     if (!generating || pendingRequestId === null || !data || data.requestId !== pendingRequestId ||
+        !supportsSubsets(currentPuzzleId()) || (data.subset === undefined ? 'full' : data.subset) !== settings.scrambleSubset ||
         activeScramble || (press && !(state === 'STOPPED' && press.suppressed)) ||
         (state !== 'BOOT' && state !== 'IDLE' && state !== 'STOPPED')) return;
     if (genTimer) {
@@ -3454,6 +3545,7 @@
     }
     if (engineDead || !engineReady) return;
     generating = true;
+    var subset = settings.scrambleSubset;
     var requestId = ++requestSerial;
     pendingRequestId = requestId;
     genFailed = false;
@@ -3477,7 +3569,7 @@
         return;
       }
       try {
-        worker.postMessage({ cmd: 'scramble', requestId: requestId });
+        worker.postMessage({ cmd: 'scramble', requestId: requestId, subset: subset });
       } catch (err) {
         onGenFailure(err);
       }
@@ -3487,9 +3579,10 @@
     setTimeout(function () {
       if (!generating || pendingRequestId !== requestId) return;
       try {
-        var result = self.StarCubeSolver.scramble();
+        var result = self.StarCubeSolver.scramble({ subset: subset });
         if (!generating || pendingRequestId !== requestId) return;
         result.requestId = requestId;
+        result.subset = subset;
         acceptScramble(result);
       } catch (err) {
         onGenFailure(err);
@@ -3563,7 +3656,7 @@
         engineReady = true;
         engineFallback = false;
         render();
-        requestScramble(false);
+        if (currentPuzzle().usesWorker) requestScramble(false);
       } catch (err) {
         console.warn('主线程初始化失败：' + (err && err.message ? err.message : err));
         engineMode = 'dead';
@@ -4456,7 +4549,7 @@
       return event.isComposing || (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)));
     }
     window.addEventListener('keydown', function (event) {
-      if (detailsOpen()) return;
+      if (detailsOpen() || el.scrambleSubsetDialog.open) return;
       // A timer stop must still work when a control retained focus after a touch start.
       if (state === 'RUNNING' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && (event.code === 'Space' || event.key === ' ')) {
         event.preventDefault();
@@ -4535,6 +4628,7 @@
         el.reviewHeatmapInfo.textContent = cell.getAttribute('data-day-info') || '';
       }
     });
+    bindSubsetPicker();
     if (el.timerMoreBtn) el.timerMoreBtn.addEventListener('click', function (event) {
       if (event && event.stopPropagation) event.stopPropagation();
       toggleTimerMoreMenu();
@@ -5105,6 +5199,10 @@
   }
 
   function handleNativeBack() {
+    if (el.scrambleSubsetDialog.open) {
+      closeSubsetDialog();
+      return true;
+    }
     if (timerMoreOpen) {
       closeTimerMoreMenu();
       return true;

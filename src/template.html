@@ -252,6 +252,18 @@ main { min-width:0; }
 .scramble-main { flex:1; min-width:0; }
 .scramble-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
 .scramble-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+/* 打乱公式为主，模式胶囊为辅。面板点选即切换，说明用 --muted，选中用 --accent 和勾号。 */
+.subset-trigger { position:relative; display:inline-flex; align-items:center; gap:8px; padding:0 14px; color:var(--muted); font-size:.8125rem; font-weight:500; border-radius:var(--radius-pill); isolation:isolate; }
+.subset-trigger::before { content:""; position:absolute; inset:6px 0; z-index:-1; border-radius:inherit; background:var(--control); }
+.subset-trigger::after { content:""; width:6px; height:6px; margin-top:-3px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+.subset-trigger.is-special { color:var(--accent); font-weight:600; }
+.subset-trigger.is-special::before { background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent-border); }
+.subset-options { display:grid; gap:4px; margin-top:12px; }
+.subset-option { display:grid; grid-template-columns:5.5rem 1fr 16px; gap:8px; align-items:center; text-align:left; padding:10px 12px; min-height:48px; border-radius:var(--radius-control); font-weight:600; }
+.subset-option small { font-size:.8125rem; font-weight:400; color:var(--muted); }
+.subset-option[aria-pressed="true"] { color:var(--accent); background:var(--accent-soft); }
+.subset-option[aria-pressed="true"]::after { content:""; width:6px; height:12px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
+.subset-option:active,.subset-trigger:active::before { background:var(--control-active); }
 .label { color:var(--muted); font-size:0.75rem; font-weight:500; }
 .label-divider { margin:0 6px; color:var(--line); }
 .small-btn,.retry { min-height:44px; padding:0 14px; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel); color:var(--text); font-size:0.8125rem; font-weight:500; box-shadow:0 1px 2px rgb(15 23 42 / .03); }
@@ -812,6 +824,7 @@ button:active:not(:disabled) { background:var(--control-active); }
   .scramble-hint { order:3; margin:4px 0 0; min-height:0; justify-content:center; font-size:0.75rem; }
   .scramble-hint:not([data-important="true"]) { display:none; }
   .scramble-actions { display:flex; align-items:center; justify-content:center; gap:10px; }
+  .subset-trigger { margin-block:-5px; }
   .scramble-actions .small-btn { min-height:34px; min-width:34px; width:34px; padding:0; border:0; border-radius:999px; flex:none; box-shadow:none; background:transparent; color:var(--muted); opacity:.72; }
   .scramble-actions .small-btn:active { opacity:1; transform:scale(.9); }
   .scramble-actions #newScramble { background:transparent; border:0; color:var(--muted); }
@@ -923,6 +936,7 @@ button:active:not(:disabled) { background:var(--control-active); }
   .group-delete-actions .small-btn,.group-delete-actions .action-btn { flex:1 1 110px; }
   .toast { top:auto; bottom:calc(74px + env(safe-area-inset-bottom)); left:50%; right:auto; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 28px); text-align:center; animation:toast-in-mobile 160ms ease-out both; }
   .toast.is-leaving { animation:toast-out-mobile 160ms ease-in both; }
+  .toast.is-subset { top:auto; bottom:34dvh; padding:8px 14px; border-radius:var(--radius-pill); }
 }
 
 @media (max-width:720px) and (max-height:660px) {
@@ -1512,7 +1526,9 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
       <div class="timer-layout"><div class="timer-stage">
     <section class="scramble" aria-label="打乱">
       <div class="scramble-main">
-        <div class="scramble-top"><div class="label"><span id="scramblePuzzleLabel">3 × 3</span> <span class="label-divider" aria-hidden="true">/</span> 随机打乱</div><div class="scramble-actions"><button id="copyScramble" class="small-btn" type="button" title="复制当前打乱公式" aria-label="复制打乱"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="btn-text">复制打乱</span></button><button id="newScramble" class="small-btn" type="button" title="换一条打乱（N）" aria-label="换一条打乱"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span class="btn-text">换打乱</span><kbd>N</kbd></button></div></div>
+        <div class="scramble-top"><div class="label"><span id="scramblePuzzleLabel">3 × 3</span> 打乱</div><div class="scramble-actions">
+          <button id="scrambleSubsetBtn" class="subset-trigger" type="button" aria-haspopup="dialog" aria-controls="scrambleSubsetDialog" hidden>随机打乱</button>
+          <button id="copyScramble" class="small-btn" type="button" title="复制当前打乱公式" aria-label="复制打乱"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="btn-text">复制打乱</span></button><button id="newScramble" class="small-btn" type="button" title="换一条打乱（N）" aria-label="换一条打乱"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span class="btn-text">换打乱</span><kbd>N</kbd></button></div></div>
         <div id="scrambleText" class="scramble-text is-message">打乱引擎初始化中…</div>
         <div id="scrambleHintWrap" class="scramble-hint">
           <span id="scrambleHint"></span>
@@ -2066,6 +2082,11 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
 <div id="mobileSheetBackdrop" class="mobile-sheet-backdrop" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
+<dialog id="scrambleSubsetDialog" class="record-dialog" aria-labelledby="scrambleSubsetTitle">
+  <div class="record-heading"><h2 id="scrambleSubsetTitle">三阶打乱模式</h2><button id="scrambleSubsetClose" class="small-btn" type="button">关闭</button></div>
+  <div id="scrambleSubsetOptions" class="subset-options" role="group" aria-labelledby="scrambleSubsetTitle"></div>
+</dialog>
 
 <dialog id="netPreviewDialog" class="record-dialog net-preview-dialog" aria-labelledby="netPreviewTitle">
   <div class="record-heading"><h2 id="netPreviewTitle">魔方打乱展开图</h2><button id="netPreviewClose" class="small-btn" type="button" autofocus>关闭</button></div>

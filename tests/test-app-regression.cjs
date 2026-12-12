@@ -80,6 +80,12 @@ function harness(options = {}) {
   const window=Object.assign(eventTarget(),{innerWidth:options.width || 1440,scrollX:0,scrollY:0,scrollCalls:[],scrollTo(x,y){this.scrollX=x;this.scrollY=y;this.scrollCalls.push({x,y});},localStorage:storage,sessionStorage:{getItem:k=>sessionEntries.get(k)||null,setItem:(k,v)=>sessionEntries.set(k,v)},location:{protocol:'file:',href:'file:///test/starcube.html'},confirm:()=>true,navigator,performance:perf,requestAnimationFrame:raf,cancelAnimationFrame:caf,getComputedStyle:()=>({getPropertyValue:()=>''})});
   window.matchMedia=()=>({matches:false});
   if(options.nativeBridge)window.StarCubeNative=options.nativeBridge;
+  if(options.mainSolver)window.StarCubeSolver=options.mainSolver;
+  for(const id of options.puzzles || []){
+    const button=document.createElement('button');
+    button.setAttribute('data-puzzle',id);
+    document.getElementById('puzzleBar').appendChild(button);
+  }
   class Worker {
     constructor(){this.requests=[];workers.push(this);}
     postMessage(message){this.requests.push(JSON.parse(JSON.stringify(message)));}
@@ -102,10 +108,15 @@ function harness(options = {}) {
   }
   function advance(milliseconds){const end=now+milliseconds;while(true){let next=null;for(const [id,timer] of timers)if(timer.at<=end&&(!next||timer.at<next[1].at))next=[id,timer];if(!next)break;now=next[1].at;if(next[1].interval)next[1].at+=next[1].interval;else timers.delete(next[0]);next[1].callback();}now=end;const frames=[...rafs.values()];rafs.clear();for(const callback of frames)callback(now);}
   function setNow(value){wallEpoch=new Date(value).getTime()-now+1000;}
-  const worker=workers[0];assert.ok(worker,'Worker was created');worker.deliver({cmd:'ready'});
+  const worker=workers[0];assert.ok(worker,'Worker was created');
+  if(options.mainSolver){
+    worker.deliver({cmd:'error',message:'Worker unavailable'});
+    advance(60);
+  }else worker.deliver({cmd:'ready'});
   function requests(){return worker.requests.filter(message=>message.cmd==='scramble');}
-  function respond(request,algorithm=ALGORITHMS[0]){assert.ok(request,'a matching scramble request exists');worker.deliver({cmd:'scramble',requestId:request.requestId,algorithm,facelets:SOLVED});}
-  const initialRequest=requests().at(-1);respond(initialRequest);
+  function respond(request,algorithm=ALGORITHMS[0]){assert.ok(request,'a matching scramble request exists');worker.deliver({cmd:'scramble',requestId:request.requestId,subset:request.subset,algorithm,facelets:SOLVED});}
+  const initialRequest=requests().at(-1);
+  if(!options.mainSolver)respond(initialRequest);
   const key=(type,key=' ',props={})=>window.dispatch(type,Object.assign({key,code:key===' '?'Space':key},props));
   const pointer=(type,id=1)=>document.getElementById('pad').dispatch(type,{pointerId:id});
   const click=id=>document.getElementById(id).click();
@@ -165,6 +176,135 @@ test('Inspection initiating press cannot arm until released and pressed again',(
 test('N during pending hold cannot replace or enqueue a new scramble',()=>{
   const h=harness();const count=h.requests().length;h.key('keydown');h.advance(100);h.key('keydown','n');assert.equal(h.requests().length,count);assert.equal(h.text('scrambleText'),ALGORITHMS[0]);h.advance(200);h.key('keyup');assert.equal(status(h),'计时中');finish(h);assert.equal(h.readRecords()[0].scramble,ALGORITHMS[0]);
 });
+function chooseSubset(h,subset){
+  h.click('scrambleSubsetBtn');
+  const dialog=h.nodes.get('scrambleSubsetDialog');
+  assert.equal(dialog.open,true);
+  const options=h.nodes.get('scrambleSubsetOptions').children;
+  assert.equal(options.length,6);
+  assert.equal(options.filter(btn=>btn.getAttribute('aria-pressed')==='true').length,1);
+  options.find(btn=>btn.dataset.subset===subset).click();
+  assert.equal(dialog.open,false);
+}
+
+test('Subset switches invalidate late successes and errors, update previews, and persist across launches',()=>{
+  const taps=[];
+  const h=harness({width:375,nativeBridge:{haptic:kind=>taps.push(kind)}});
+  assert.equal(h.initialRequest.subset,'full');
+  assert.equal(h.text('scrambleSubsetBtn'),'随机打乱');
+  h.click('newScramble');
+  const full=h.requests().at(-1);
+  chooseSubset(h,'lsll');
+  const first=h.requests().at(-1);
+  assert.equal(first.subset,'lsll');
+  assert.equal(h.text('scrambleSubsetBtn'),'LS+LL');
+  h.advance(100);
+  chooseSubset(h,'pll');
+  const last=h.requests().at(-1);
+  assert.equal(last.subset,'pll');
+  assert.notEqual(first.requestId,last.requestId);
+  assert.equal(h.text('scrambleSubsetBtn'),'纯 PLL');
+  assert.equal(h.nodes.get('scrambleSubsetBtn').classList.contains('is-special'),true);
+  assert.deepEqual(taps,['tap','tap']);
+  assert.match(h.text('toast'),/纯 PLL/);
+  assert.equal(JSON.parse(h.storage.getItem('starcube.settings.v1')).scrambleSubset,'pll');
+  h.respond(full);
+  h.respond(first,ALGORITHMS[1]);
+  h.worker.deliver({cmd:'error',requestId:first.requestId,message:'obsolete error'});
+  h.respond({...last,subset:'ll'});
+  h.advance(4901);
+  assert.equal(h.nodes.get('toast').hidden,true);
+  assert.equal(status(h),'生成中…');
+  const algorithm="R U' R U R U R U' R' U' R2";
+  const ReferenceCube=require('./fixtures/reference-cube.cjs');
+  const facelets=new ReferenceCube().move(algorithm).asString();
+  h.worker.deliver({...last,algorithm,facelets});
+  h.respond(first,ALGORITHMS[1]);
+  h.advance(5000);
+  assert.equal(h.text('scrambleText'),algorithm);
+  assert.equal(h.nodes.get('menuPrevScramble').disabled,true);
+  const colors=id=>h.descendants(h.nodes.get(id)).filter(n=>n.tagName==='RECT').map(n=>n.getAttribute('fill'));
+  h.click('netPreviewTrigger');
+  assert.equal(h.text('netPreviewScramble'),algorithm);
+  assert.equal(colors('net').length,54);
+  assert.deepEqual(colors('netPreviewCanvas'),colors('net'));
+  h.click('netPreviewClose');
+  const restored=harness({storageEntries:h.entries});
+  assert.equal(restored.initialRequest.subset,'pll');
+  assert.equal(restored.text('scrambleSubsetBtn'),'纯 PLL');
+  hold(restored);
+  finish(restored);
+  assert.equal(restored.requests().at(-1).subset,'pll');
+  const bad=harness({storageEntries:[['starcube.settings.v1','{"scrambleSubset":"__proto__"}']]});
+  assert.equal(bad.initialRequest.subset,'full');
+});
+
+test('Only 333 and 333oh use the subset setting, including when switching during generation',()=>{
+  const puzzles=['333','222','444','555','pyram','skewb','333oh'];
+  const h=harness({width:375,puzzles});
+  const switchTo=id=>h.nodes.get('puzzleBar').children.find(btn=>btn.getAttribute('data-puzzle')===id).click();
+  const original=h.window.StarCubePuzzles.generateScramble;
+  const calls=[];
+  h.window.StarCubePuzzles.generateScramble=function(...args){calls.push(args);return original(...args);};
+  chooseSubset(h,'zbll');
+  const old=h.requests().at(-1);
+  const count=h.requests().length;
+  for(const id of puzzles.slice(1,-1)){
+    switchTo(id);
+    assert.deepEqual(calls.at(-1),[id]);
+    assert.equal(h.nodes.get('scrambleSubsetBtn').hidden,true);
+    h.click('scrambleSubsetBtn');
+    assert.equal(h.nodes.get('scrambleSubsetDialog').open,false);
+    const text=h.text('scrambleText');
+    h.respond(old);
+    assert.equal(h.text('scrambleText'),text);
+    assert.equal(h.requests().length,count);
+  }
+  switchTo('333oh');
+  assert.equal(h.nodes.get('scrambleSubsetBtn').hidden,false);
+  assert.equal(h.requests().at(-1).subset,'zbll');
+  chooseSubset(h,'f2l');
+  assert.equal(h.requests().at(-1).subset,'f2l');
+  switchTo('333');
+  assert.equal(h.text('scrambleSubsetBtn'),'F2L+LL');
+  assert.equal(h.requests().at(-1).subset,'f2l');
+});
+
+test('Main-thread fallback drops superseded work and receives the selected subset',()=>{
+  const calls=[];
+  const h=harness({mainSolver:{init(){},scramble(options){
+    calls.push(options.subset);
+    return {algorithm:ALGORITHMS[1],facelets:SOLVED};
+  }}});
+  assert.equal(h.worker.terminated,true);
+  chooseSubset(h,'ll');
+  chooseSubset(h,'pll');
+  h.advance(0);
+  assert.deepEqual(calls,['full','pll']);
+  assert.equal(h.text('scrambleText'),ALGORITHMS[1]);
+  assert.equal(status(h),'就绪');
+});
+
+test('Android Back closes the picker and focus, inspection and timing lock the trigger',()=>{
+  const h=harness({inspection:true,width:375});
+  h.click('timerMoreBtn');
+  h.click('scrambleSubsetBtn');
+  assert.equal(h.nodes.get('timerMoreMenu').hidden,true);
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(h.nodes.get('scrambleSubsetDialog').open,false);
+  const locked=()=>{
+    assert.equal(h.nodes.get('app').dataset.focus,'true');
+    assert.equal(h.nodes.get('scrambleSubsetBtn').disabled,true);
+    h.click('scrambleSubsetBtn');
+    assert.equal(h.nodes.get('scrambleSubsetDialog').open,false);
+  };
+  h.key('keydown');h.key('keyup');locked();
+  h.key('keydown');h.advance(300);locked();
+  h.key('keyup');locked();
+  finish(h);
+  assert.equal(h.nodes.get('scrambleSubsetBtn').disabled,false);
+});
+
 test('Timed out A cannot satisfy retried B or overwrite its eventual result',()=>{
   const h=harness();h.key('keydown','n');const requestA=h.requests().at(-1);assert.ok(requestA.requestId!==undefined,'Protocol identifies each request');h.advance(5000);assert.equal(status(h),'生成失败');h.key('keydown','n');const requestB=h.requests().at(-1);assert.notEqual(requestA.requestId,requestB.requestId);h.respond(requestA,ALGORITHMS[1]);assert.equal(status(h),'生成中…');h.advance(4999);assert.equal(status(h),'生成中…');h.respond(requestB,ALGORITHMS[2]);assert.equal(h.text('scrambleText'),ALGORITHMS[2]);h.respond(requestA,ALGORITHMS[1]);assert.equal(h.text('scrambleText'),ALGORITHMS[2]);
 });

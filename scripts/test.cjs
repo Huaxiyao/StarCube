@@ -24,6 +24,7 @@ const scripts = [
   'test-cube3d.cjs',
   'test-cross-solver.cjs',
   'test-domain-regression.cjs',
+  'test-subset-scrambles.cjs',
   'test-app-regression.cjs',
   'test-mobile.cjs',
   'test-build.cjs'
@@ -44,6 +45,9 @@ const results = scripts.map(name => {
     error: run.error?.message
   };
   console.log(`${result.passed ? 'PASS' : 'FAIL'} ${name} (${result.checks} checks)`);
+  if (result.passed) for (const line of result.stdout.split(/\r?\n/)) {
+    if (line.startsWith('PERF ')) console.log(line);
+  }
   if (!result.passed) console.error(result.stdout + result.stderr + (result.error || ''));
   return result;
 });
