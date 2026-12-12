@@ -59,6 +59,7 @@ test('android-bridge.js bridges exportFile promises, theme sync, haptics, splash
       haptic(kind) { calls.haptics.push(kind); },
       setSystemTheme(color, isDark) { calls.themes.push({ color, isDark }); },
       exportFile(reqId, filename, mimeType, content) { calls.exports.push({ reqId, filename, mimeType, content }); },
+      exportBinaryFile(reqId, filename, mimeType, base64) { calls.exports.push({ reqId, filename, mimeType, base64 }); },
       showToast(msg) { calls.toasts.push(msg); },
       exitApp() { calls.exits++; }
     },
@@ -122,6 +123,26 @@ test('android-bridge.js bridges exportFile promises, theme sync, haptics, splash
   const exportResult = await exportPromise;
   assert.equal(exportResult.status, 'saved');
   assert.equal(exportResult.message, '');
+
+  const png = { filename: 'score.png', mimeType: 'image/png', base64: 'iVBORw0KGgoAAAANSUhEUg==' };
+  const binaryPromise = window.StarCubeNative.exportBinaryFile(png);
+  const textPromise = window.StarCubeNative.exportFile({ filename: 'test.csv', content: '成绩' });
+  const binary = calls.exports[1], text = calls.exports[2];
+  assert.deepEqual(binary, { ...png, reqId: binary.reqId });
+  assert.notEqual(binary.reqId, text.reqId);
+  assert.equal(text.content, '成绩');
+  window.__starCubeOnExportResult(text.reqId, 'error', 'busy');
+  window.__starCubeOnExportResult(binary.reqId, 'saved', '');
+  assert.equal((await binaryPromise).status, 'saved');
+  assert.equal((await textPromise).message, 'busy');
+  const cancel = window.StarCubeNative.exportBinaryFile(png);
+  window.__starCubeOnExportResult(calls.exports[3].reqId, 'cancelled', '');
+  assert.equal((await cancel).status, 'cancelled');
+  assert.equal((await window.StarCubeNative.exportBinaryFile({ ...png, base64: '' })).status, 'error');
+  window.StarCubeAndroid.exportBinaryFile = () => { throw new Error('bridge failure'); };
+  assert.equal((await window.StarCubeNative.exportBinaryFile(png)).message, 'bridge failure');
+  delete window.StarCubeAndroid.exportBinaryFile;
+  assert.equal((await window.StarCubeNative.exportBinaryFile(png)).status, 'error');
 
   // App 消费返回键时不触发退出
   window.__starCubeOnBackPressed();
@@ -207,6 +228,12 @@ test('configure-android.cjs patches MainActivity, adaptive icons, manifest, vers
 
     const javaText = fs.readFileSync(path.join(appMain, 'java', 'com', 'starcube', 'timer', 'MainActivity.java'), 'utf8');
     assert.match(javaText, /StarCubeAndroidBridge/);
+    assert.match(javaText, /@JavascriptInterface\s+public void exportBinaryFile\(/);
+    assert.match(javaText, /Base64\.decode\(base64, Base64\.NO_WRAP\)/);
+    assert.match(javaText, /stream\.write\(binary != null \? binary : payload\.getBytes\(StandardCharsets\.UTF_8\)\)/);
+    assert.match(javaText, /pendingExportBytes = binary/);
+    assert.match(javaText, /final byte\[\] binary = pendingExportBytes/);
+    assert.match(javaText, /"image\/png"\.equals\(mimeType\)/);
     assert.match(javaText, /FLAG_KEEP_SCREEN_ON/);
     assert.match(javaText, /HapticFeedbackConstants\.CONFIRM/);
     assert.match(javaText, /HapticFeedbackConstants\.REJECT/);

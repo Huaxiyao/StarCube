@@ -612,6 +612,23 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 
 .record-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; }
 .record-heading h2 { font-size:1.0625rem; font-weight:700; }
+/* 海报为主，主题选择为辅，提示用 --muted。仅保存按钮使用 --accent-fill。 */
+.poster-entry { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0 8px; font-size:.8125rem; font-weight:600; color:var(--accent); white-space:nowrap; }
+.poster-entry::before { content:""; width:12px; height:16px; border:1.5px solid currentColor; border-radius:2px; background:linear-gradient(currentColor,currentColor) center 70% / 65% 2px no-repeat; }
+.poster-entry:active { background:var(--accent-soft); border-radius:var(--radius-control); }
+.poster-row { display:flex; align-items:center; gap:10px; }
+.record-dialog .poster-row { flex-wrap:wrap; row-gap:0; }
+.poster-row .history-head { flex:1; min-width:0; width:auto; }
+.poster-row > .poster-entry { margin-left:auto; }
+.poster-row .record-result { min-width:0; }
+.poster-preview { display:block; width:min(100%,max(160px,calc(66dvh - 178px - env(safe-area-inset-bottom)))); height:auto; aspect-ratio:3/4; margin:12px auto 16px; box-shadow:var(--shadow-md); outline:1px solid var(--line-soft); }
+.poster-themes { display:flex; width:100%; }
+.poster-themes button { flex:1; min-height:40px; padding:0 4px; display:flex; align-items:center; justify-content:center; gap:6px; font-size:.8125rem; }
+.poster-themes i { width:14px; height:14px; border-radius:50%; border:1px solid var(--control-border); }
+.poster-themes [aria-pressed="true"] i { outline:2px solid var(--accent); outline-offset:1px; }
+.poster-status { margin:8px 0; min-height:1.5em; line-height:1.5; color:var(--muted); font-size:.8125rem; text-align:center; overflow-wrap:anywhere; }
+#posterSave { min-height:46px; }
+#posterSave:not(:disabled):is(:hover,:active) { background:var(--accent-pressed); }
 .record-group { margin:6px 0 20px; color:var(--muted); font-size:0.8125rem; overflow-wrap:anywhere; }
 .record-context { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; margin:6px 0 20px; }
 .record-context .record-group { margin:0; }
@@ -1461,6 +1478,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 }
 
 @media (max-width:360px) {
+  .poster-row .history-count { display:none; }
   #app,#app[data-view="timer"] { padding-left:14px; padding-right:14px; }
   .topbar { gap:4px; }
   .topbar-right .switch,.mobile-icon-btn,.more-icon-btn { width:36px; min-width:36px; min-height:36px; }
@@ -1615,9 +1633,12 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 
 
     <section class="review panel" aria-label="训练复盘">
-      <button id="reviewToggle" class="history-head" type="button" aria-expanded="false" aria-controls="reviewBody">
-        <span>成绩趋势</span><span class="history-count">单次 / Ao5</span><span class="history-chevron" aria-hidden="true"></span>
-      </button>
+      <div class="poster-row">
+        <button id="reviewToggle" class="history-head" type="button" aria-expanded="false" aria-controls="reviewBody">
+          <span>成绩趋势</span><span class="history-count">单次 / Ao5</span><span class="history-chevron" aria-hidden="true"></span>
+        </button>
+        <button id="reviewPosterBtn" class="poster-entry" type="button" aria-haspopup="dialog" aria-controls="posterDialog" hidden>复盘海报</button>
+      </div>
       <div id="reviewBody" class="review-body" hidden>
         <div class="review-toolbar">
           <label>范围 <select id="reviewRange" aria-label="复盘范围"><option value="50">最近 50 次</option><option value="100">最近 100 次</option><option value="today">今天</option><option value="7days">最近 7 天</option><option value="30days">最近 30 天</option><option value="all">全部成绩</option></select></label>
@@ -2118,7 +2139,10 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 <dialog id="recordDialog" class="record-dialog" aria-labelledby="recordTitle" aria-describedby="recordGroup">
   <div class="record-heading"><h2 id="recordTitle">成绩详情</h2><button id="recordClose" class="small-btn" type="button" autofocus>关闭</button></div>
   <div class="record-context"><p id="recordGroup" class="record-group"></p><button id="recordContinue" class="small-btn detail-continue" type="button" hidden>继续计时</button></div>
-  <div id="recordResult" class="record-result"></div>
+  <div class="poster-row">
+    <div id="recordResult" class="record-result"></div>
+    <button id="recordPosterBtn" class="poster-entry" type="button" aria-haspopup="dialog" aria-controls="posterDialog">成绩海报</button>
+  </div>
   <dl class="record-meta"><dt>原始用时</dt><dd id="recordRaw"></dd><dt>记录时间</dt><dd id="recordDate"></dd><dt>截至该次 Ao5</dt><dd><button id="recordAo5Detail" class="metric-link" type="button" aria-label="查看截至该次 Ao5 明细" disabled><span id="recordAo5"></span></button></dd></dl>
   <section id="recordSplitsSection" class="record-splits" aria-label="CFOP 四段分段" hidden>
     <div class="label">CFOP 四段分段</div>
@@ -2159,6 +2183,18 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
   <button id="recordDelete" class="text-btn record-delete" type="button">删除这条成绩</button>
   <p id="recordFeedback" class="record-feedback" role="status" aria-live="polite"></p>
   <aside id="recordUndoNotice" class="undo-notice" aria-label="删除与撤销" hidden><p id="recordUndoMessage" role="status"></p><button id="recordUndo" class="small-btn" type="button">撤销删除</button></aside>
+</dialog>
+
+<dialog id="posterDialog" class="record-dialog" aria-labelledby="posterTitle">
+  <div class="record-heading"><h2 id="posterTitle">成绩海报</h2><button id="posterClose" class="small-btn" type="button" autofocus>关闭</button></div>
+  <canvas id="posterCanvas" class="poster-preview" width="0" height="0" role="img" aria-label="海报预览"></canvas>
+  <div class="seg-group poster-themes" role="group" aria-label="海报配色">
+    <button id="posterLight" type="button" class="seg-btn"><i style="background:#f9fafc" aria-hidden="true"></i>纸白</button>
+    <button id="posterWarm" type="button" class="seg-btn"><i style="background:#f7eedc" aria-hidden="true"></i>暖纸</button>
+    <button id="posterDark" type="button" class="seg-btn"><i style="background:#111720" aria-hidden="true"></i>曜黑</button>
+  </div>
+  <p id="posterStatus" class="poster-status" role="status" aria-live="polite"></p>
+  <button id="posterSave" type="button" class="dialog-primary-btn">保存 PNG 海报</button>
 </dialog>
 
 <dialog id="averageDialog" class="record-dialog average-dialog" aria-labelledby="averageTitle" aria-describedby="averageGroup averageNote">
@@ -7067,18 +7103,39 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return null;
   }
 
-  /* ======================== 通用高清 SVG 展开图渲染 ======================== */
-  function buildNxNNetSvg(doc, facelets, n) {
+  // 历史成绩只保存打乱文本。无法完整解析时不生成误导性的局面。
+  function replayScramble(puzzleId, algorithm) {
+    var puzzle = getPuzzle(puzzleId);
+    var tokens = String(algorithm || '').trim().split(/\s+/);
+    var state;
+    if (puzzle.id === 'pyram') {
+      if (!tokens.every(function (m) { return /^[ULRBulrb]'?$/.test(m); })) return null;
+      state = createPyraminx();
+      tokens.forEach(function (m) { applyPyramMove(state, m); });
+      return 'PYRAM:' + state.F.join('') + state.L.join('') + state.R.join('') + state.D.join('');
+    }
+    if (puzzle.id === 'skewb') {
+      if (!tokens.every(function (m) { return /^[ULRB]'?$/.test(m); })) return null;
+      state = createSkewb();
+      tokens.forEach(function (m) { applySkewbMove(state, m); });
+      return 'SKEWB:' + state.U.join('') + state.L.join('') + state.F.join('') + state.R.join('') + state.B.join('') + state.D.join('');
+    }
+    var valid = puzzle.size >= 4 ? /^[URFDLB]w?[2']?$/ : /^[URFDLB][2']?$/;
+    if (!tokens.every(function (m) { return valid.test(m); })) return null;
+    state = createNxN(puzzle.size);
+    tokens.forEach(function (m) { applyNxNMove(state, puzzle.size, m); });
+    return nxnToFacelets(state, puzzle.size);
+  }
+
+  // SVG 计时预览和 Canvas 海报共用同一套贴纸几何与配色。
+  function layoutNxN(facelets, n) {
     var cell = n >= 5 ? 7 : n === 4 ? 8.5 : n === 2 ? 15 : 11;
     var gap = n >= 5 ? 1 : 1.5;
     var faceGap = 4;
     var faceSpan = n * cell + (n - 1) * gap;
     var w = 4 * faceSpan + 3 * faceGap;
     var h = 3 * faceSpan + 2 * faceGap;
-    var svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    svg.setAttribute('focusable', 'false');
+    var net = { width: w, height: h, shapes: [] };
 
     var expectedLen = 6 * n * n;
     var valid = typeof facelets === 'string' && facelets.length === expectedLen && /^[URFDLB]+$/.test(facelets);
@@ -7092,31 +7149,20 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       for (var i = 0; i < perFace; i++) {
         var col = i % n;
         var row = Math.floor(i / n);
-        var rect = doc.createElementNS(SVG_NS, 'rect');
-        rect.setAttribute('x', String(ox + col * (cell + gap)));
-        rect.setAttribute('y', String(oy + row * (cell + gap)));
-        rect.setAttribute('width', String(cell));
-        rect.setAttribute('height', String(cell));
-        rect.setAttribute('rx', n >= 4 ? '1' : '1.4');
-        rect.setAttribute('ry', n >= 4 ? '1' : '1.4');
-        rect.setAttribute('fill', valid ? COLORS[seg.charAt(i)] : 'var(--line-soft)');
-        svg.appendChild(rect);
+        net.shapes.push({
+          x: ox + col * (cell + gap), y: oy + row * (cell + gap), size: cell,
+          radius: n >= 4 ? 1 : 1.4, fill: valid ? COLORS[seg.charAt(i)] : 'var(--line-soft)'
+        });
       }
     }
-    return svg;
+    return net;
   }
 
-  function addTri(doc, svg, x1, y1, x2, y2, x3, y3, fill) {
-    var poly = doc.createElementNS(SVG_NS, 'polygon');
-    poly.setAttribute('points', x1.toFixed(1) + ',' + y1.toFixed(1) + ' ' + x2.toFixed(1) + ',' + y2.toFixed(1) + ' ' + x3.toFixed(1) + ',' + y3.toFixed(1));
-    poly.setAttribute('fill', fill);
-    poly.setAttribute('stroke', 'var(--net-stroke)');
-    poly.setAttribute('stroke-width', '0.9');
-    poly.setAttribute('stroke-linejoin', 'round');
-    svg.appendChild(poly);
+  function addTri(net, x1, y1, x2, y2, x3, y3, fill) {
+    net.shapes.push({ points: [[x1, y1], [x2, y2], [x3, y3]], fill: fill });
   }
 
-  function drawPyramFace(doc, svg, cx, topY, side, colors, inverted) {
+  function drawPyramFace(net, cx, topY, side, colors, inverted) {
     var h = side * Math.sqrt(3) / 2;
     var step = side / 3;
     var rowH = h / 3;
@@ -7146,36 +7192,30 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         return inverted ? [cx + pt[0], topY + h - pt[1]] : [cx + pt[0], topY + pt[1]];
       });
       var code = colors ? colors.charAt(i) : '';
-      addTri(doc, svg, pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1], COLORS[code] || 'var(--line-soft)');
+      addTri(net, pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1], COLORS[code] || 'var(--line-soft)');
     }
   }
 
-  function buildPyramNetSvg(doc, facelets) {
-    var svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 180 124');
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    svg.setAttribute('focusable', 'false');
+  function layoutPyram(facelets) {
+    var net = { width: 180, height: 124, shapes: [] };
     var raw = typeof facelets === 'string' && facelets.indexOf('PYRAM:') === 0 ? facelets.slice(6) : '';
     var valid = raw.length === 36;
     var side = 58;
     var h = side * Math.sqrt(3) / 2;
     // 上排左 L、中 F、右 R；下排倒置 D
-    drawPyramFace(doc, svg, 32, 6, side, valid ? raw.slice(9, 18) : '', false);
-    drawPyramFace(doc, svg, 90, 6, side, valid ? raw.slice(0, 9) : '', false);
-    drawPyramFace(doc, svg, 148, 6, side, valid ? raw.slice(18, 27) : '', false);
-    drawPyramFace(doc, svg, 90, 12 + h, side, valid ? raw.slice(27, 36) : '', true);
-    return svg;
+    drawPyramFace(net, 32, 6, side, valid ? raw.slice(9, 18) : '', false);
+    drawPyramFace(net, 90, 6, side, valid ? raw.slice(0, 9) : '', false);
+    drawPyramFace(net, 148, 6, side, valid ? raw.slice(18, 27) : '', false);
+    drawPyramFace(net, 90, 12 + h, side, valid ? raw.slice(27, 36) : '', true);
+    return net;
   }
 
-  function buildSkewbNetSvg(doc, facelets) {
+  function layoutSkewb(facelets) {
     var size = 34;
     var gap = 4;
     var w = 4 * size + 3 * gap;
     var h = 3 * size + 2 * gap;
-    var svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    svg.setAttribute('focusable', 'false');
+    var net = { width: w, height: h, shapes: [] };
 
     var raw = typeof facelets === 'string' && facelets.indexOf('SKEWB:') === 0 ? facelets.slice(6) : '';
     var valid = raw.length === 30;
@@ -7188,29 +7228,51 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       var seg = valid ? raw.slice(f * 5, f * 5 + 5) : '';
       var mid = size / 2;
       // 4 个角三角：1 左上, 2 右上, 3 右下, 4 左下
-      addTri(doc, svg, ox, oy, ox + mid, oy, ox, oy + mid, valid ? COLORS[seg.charAt(1)] : 'var(--line-soft)');
-      addTri(doc, svg, ox + size, oy, ox + mid, oy, ox + size, oy + mid, valid ? COLORS[seg.charAt(2)] : 'var(--line-soft)');
-      addTri(doc, svg, ox + size, oy + size, ox + size, oy + mid, ox + mid, oy + size, valid ? COLORS[seg.charAt(3)] : 'var(--line-soft)');
-      addTri(doc, svg, ox, oy + size, ox, oy + mid, ox + mid, oy + size, valid ? COLORS[seg.charAt(4)] : 'var(--line-soft)');
+      addTri(net, ox, oy, ox + mid, oy, ox, oy + mid, valid ? COLORS[seg.charAt(1)] : 'var(--line-soft)');
+      addTri(net, ox + size, oy, ox + mid, oy, ox + size, oy + mid, valid ? COLORS[seg.charAt(2)] : 'var(--line-soft)');
+      addTri(net, ox + size, oy + size, ox + size, oy + mid, ox + mid, oy + size, valid ? COLORS[seg.charAt(3)] : 'var(--line-soft)');
+      addTri(net, ox, oy + size, ox, oy + mid, ox + mid, oy + size, valid ? COLORS[seg.charAt(4)] : 'var(--line-soft)');
       // 中心菱形：0
-      var diamond = doc.createElementNS(SVG_NS, 'polygon');
-      diamond.setAttribute('points',
-        (ox + mid) + ',' + oy + ' ' + (ox + size) + ',' + (oy + mid) + ' ' + (ox + mid) + ',' + (oy + size) + ' ' + ox + ',' + (oy + mid)
-      );
-      diamond.setAttribute('fill', valid ? COLORS[seg.charAt(0)] : 'var(--line-soft)');
-      diamond.setAttribute('stroke', 'var(--net-stroke)');
-      diamond.setAttribute('stroke-width', '0.9');
-      diamond.setAttribute('stroke-linejoin', 'round');
-      svg.appendChild(diamond);
+      net.shapes.push({
+        points: [[ox + mid, oy], [ox + size, oy + mid], [ox + mid, oy + size], [ox, oy + mid]],
+        fill: valid ? COLORS[seg.charAt(0)] : 'var(--line-soft)'
+      });
     }
-    return svg;
+    return net;
+  }
+
+  function netLayout(facelets, puzzleId) {
+    var puzzle = getPuzzle(puzzleId);
+    if (puzzle.netType === 'pyram') return layoutPyram(facelets);
+    if (puzzle.netType === 'skewb') return layoutSkewb(facelets);
+    return layoutNxN(facelets, puzzle.size);
   }
 
   function buildNetSvg(doc, facelets, puzzleId) {
-    var puzzle = getPuzzle(puzzleId);
-    if (puzzle.netType === 'pyram') return buildPyramNetSvg(doc, facelets);
-    if (puzzle.netType === 'skewb') return buildSkewbNetSvg(doc, facelets);
-    return buildNxNNetSvg(doc, facelets, puzzle.size);
+    var net = netLayout(facelets, puzzleId);
+    var svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + net.width + ' ' + net.height);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.setAttribute('focusable', 'false');
+    net.shapes.forEach(function (s) {
+      var shape = doc.createElementNS(SVG_NS, s.points ? 'polygon' : 'rect');
+      if (s.points) {
+        shape.setAttribute('points', s.points.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '));
+        shape.setAttribute('stroke', 'var(--net-stroke)');
+        shape.setAttribute('stroke-width', '0.9');
+        shape.setAttribute('stroke-linejoin', 'round');
+      } else {
+        shape.setAttribute('x', String(s.x));
+        shape.setAttribute('y', String(s.y));
+        shape.setAttribute('width', String(s.size));
+        shape.setAttribute('height', String(s.size));
+        shape.setAttribute('rx', String(s.radius));
+        shape.setAttribute('ry', String(s.radius));
+      }
+      shape.setAttribute('fill', s.fill);
+      svg.appendChild(shape);
+    });
+    return svg;
   }
 
   var api = {
@@ -7218,12 +7280,304 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     normalize: normalizePuzzle,
     get: getPuzzle,
     generateScramble: generateScramble,
+    replayScramble: replayScramble,
+    netLayout: netLayout,
     optimalMoves: optimalMoves,
     buildNetSvg: buildNetSvg
   };
 
   root.StarCubePuzzles = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+(function (root) {
+  'use strict';
+
+  const node = typeof module !== 'undefined' && module.exports;
+  const Stats = node ? require('./stats.js') : root.StarCubeStats;
+  const Review = node ? require('./review.js') : root.StarCubeReview;
+  const Puzzles = node ? require('./puzzles.js') : root.StarCubePuzzles;
+  const WIDTH = 1080, HEIGHT = 1440;
+  const palettes = {
+    light: { paper: '#f9fafc', ink: '#141e31', muted: '#505f75', rule: '#cbd3df', accent: '#2055bb', tint: '#d5e4fc', alert: '#b33736' },
+    warm:  { paper: '#f7eedc', ink: '#32281f', muted: '#705b47', rule: '#d5c3a6', accent: '#9d411d', tint: '#efd4b4', alert: '#9a3024' },
+    dark:  { paper: '#111720', ink: '#f1f5fa', muted: '#b3bfd0', rule: '#394559', accent: '#92bdfa', tint: '#293f5c', alert: '#ffa192' }
+  };
+  const pad = n => String(n).padStart(2, '0');
+  function dateLabel(at) {
+    const d = new Date(at);
+    return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + '   ' +
+      pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  const time = ms => ms === 'DNF' ? 'DNF' : Number.isFinite(ms) ? Stats.formatMs(ms) : '—';
+
+  // 预览只保留绘制所需的快照。换色和导出都不再读取训练记录。
+  function single(records, uid, group) {
+    const index = records.findIndex(r => r.uid === uid);
+    if (index < 0) return null;
+    const r = records[index];
+    const puzzle = Puzzles.get(group.puzzle);
+    const best = Stats.personalBest(records.slice(0, index + 1));
+    const scramble = (r.scramble || '').trim().replace(/\s+/g, ' ');
+    const facelets = Puzzles.replayScramble(puzzle.id, scramble);
+    const splits = Array.isArray(r.splits) && r.splits.length === 4 &&
+      r.splits.every(v => Number.isInteger(v) && v >= 0) &&
+      r.splits.reduce((a, b) => a + b, 0) === r.ms ? r.splits : null;
+    return {
+      kind: 'single', puzzle: puzzle.name, group: group.name, date: dateLabel(r.at), number: index + 1,
+      result: time(r.penalty === 'dnf' ? 'DNF' : Stats.effectiveMs(r)), penalty: r.penalty,
+      pb: !!best && best.record === r, raw: time(r.ms),
+      ao5: time(Stats.aoN(records.slice(Math.max(0, index - 4), index + 1), 5)),
+      scramble: scramble === '—' ? '' : scramble, net: facelets ? Puzzles.netLayout(facelets, puzzle.id) : null,
+      phases: splits && splits.map((ms, i) => ({
+        label: Review.CFOP_PHASES[i].label, share: r.ms ? ms / r.ms : 0, value: time(ms)
+      }))
+    };
+  }
+
+  function review(records, limit, now, group) {
+    const data = Review.build(records, limit, now);
+    if (!data.shown) return null;
+    const cfop = Review.cfopPhases(records, limit, now);
+    return {
+      kind: 'review', puzzle: Puzzles.get(group.puzzle).name, group: group.name, date: dateLabel(now),
+      scope: data.dateRange ? data.dateRange.currentLabel : limit === 'all' ? '全部成绩' : '最近 ' + limit + ' 次',
+      result: time(data.average), best: time(data.best), count: data.shown, valid: data.validCount,
+      dnf: data.dnfCount, plus: data.plus2Count, points: data.points, sample: cfop.count,
+      phases: cfop.avgTotalMs > 0 ? cfop.phases.map(p => ({
+        label: p.label, share: p.share, value: (p.share * 100).toFixed(1) + '%'
+      })) : null
+    };
+  }
+
+  function draw(canvas, data, theme) {
+    if (!data) throw new Error('没有可生成海报的成绩');
+    const p = Object.prototype.hasOwnProperty.call(palettes, theme) ? palettes[theme] : palettes.light;
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('无法创建海报画布');
+    const sans = 'Arial, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+    const mono = 'Consolas, "Roboto Mono", monospace';
+    const isSingle = data.kind === 'single';
+    const L = 72, R = WIDTH - L, span = R - L;
+    function rect(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    }
+    function label(value, x, y, size, color, width, weight = 500, align = 'left', font = sans) {
+      const text = String(value);
+      ctx.font = weight + ' ' + size + 'px ' + font;
+      const measured = ctx.measureText(text).width;
+      if (measured > width) ctx.font = weight + ' ' + Math.max(22, Math.floor(size * width / measured)) + 'px ' + font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(text, x, y, width);
+    }
+    function polygon(points, fill, stroke, lineWidth) {
+      ctx.beginPath();
+      points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lineWidth;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+
+    // 三个可见面逐格投影。留白的网格与印刷强调色呼应。
+    function cube(x, y, a) {
+      const b = a * 0.52;
+      function face(dx, dy, ex, ey, color) {
+        const point = (i, j) => [x + (i * dx + j * ex) / 3, y + (i * dy + j * ey) / 3];
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+          polygon([point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)], color, p.paper, 4);
+        }
+      }
+      face(-a, -b, a, -b, p.tint);
+      face(-a, -b, 0, a * 1.14, p.accent);
+      face(a, -b, 0, a * 1.14, p.ink);
+    }
+
+    function metrics(entries) {
+      entries.forEach(([title, value], i) => {
+        const x = L + i * 320;
+        label(title, x, 550, 32, p.muted, 294);
+        label(value, x, 625, 58, p.ink, 294, 700);
+      });
+    }
+    function phases(y) {
+      const colors = [p.muted, p.accent, p.ink, p.rule];
+      label(isSingle ? 'CFOP 分段' : 'CFOP 占比', L, y, 36, p.ink, 460, 700);
+      label(isSingle ? '原始用时' : data.sample + ' 次有效分段', R, y, 29, p.muted, 448, 500, 'right');
+      let offset = L;
+      data.phases.forEach((item, i) => {
+        const width = item.share * span;
+        if (width > 0) rect(offset, y + 30, Math.max(1, width - 4), 24, colors[i]);
+        offset += width;
+        const x = L + i * 239;
+        rect(x, y + 87, 18, 18, colors[i]);
+        label(item.label, x + 30, y + 107, 30, p.muted, 180, 600);
+        label(item.value, x, y + 169, 45, p.ink, 214, 700);
+      });
+    }
+    function net(layout, x, y, w, h) {
+      const scale = Math.min(w / layout.width, h / layout.height);
+      ctx.save();
+      ctx.translate(x + (w - layout.width * scale) / 2, y + (h - layout.height * scale) / 2);
+      ctx.scale(scale, scale);
+      for (const s of layout.shapes) {
+        if (s.points) polygon(s.points, s.fill, p.muted, 0.85);
+        else {
+          rect(s.x, s.y, s.size, s.size, s.fill);
+          ctx.strokeStyle = '#667384';
+          ctx.lineWidth = 0.44;
+          ctx.strokeRect(s.x, s.y, s.size, s.size);
+        }
+      }
+      ctx.restore();
+    }
+
+    function scramble() {
+      const top = data.phases ? 965 : 684;
+      const bottom = 1286;
+      const compact = !!data.phases;
+      if (compact) rect(L, top, span, 2, p.rule);
+      label('打乱', L, top + 64, 36, p.ink, 300, 700);
+      if (!data.scramble) {
+        label('本次未记录打乱', L, top + 152, 36, p.muted, span);
+        return;
+      }
+      const moves = data.scramble.split(' ');
+      const wide = !compact && moves.length > 30;
+      const box = data.net ? (compact ? 336 : wide ? 354 : 430) : 0;
+      const width = box ? span - box - 40 : span;
+      if (data.net) {
+        net(data.net, R - box, top + 28, box, bottom - top - 28);
+        label(moves.length + ' 步', L + 110, top + 63, 29, p.muted, 215);
+      }
+      let lines, size;
+      for (size = compact ? 37 : 43; size >= 24; size--) {
+        ctx.font = '600 ' + size + 'px ' + mono;
+        lines = [];
+        let line = '';
+        for (const token of moves) {
+          const next = line ? line + ' ' + token : token;
+          if (line && ctx.measureText(next).width > width) {
+            lines.push(line);
+            line = token;
+          } else line = next;
+        }
+        lines.push(line);
+        const maxLines = Math.floor((bottom - top - 82) / (size * 1.42));
+        if (lines.length <= maxLines || size === 24) {
+          if (lines.length > maxLines) {
+            lines.length = maxLines;
+            lines[maxLines - 1] += ' …';
+          }
+          break;
+        }
+      }
+      lines.forEach((line, i) => label(line.length > 70 ? line.slice(0, 69) + '…' : line,
+        L, top + 89 + size * (1 + i * 1.42), size, p.ink, width, 600, 'left', mono));
+    }
+
+    function trend() {
+      const pts = data.points;
+      const values = pts.map(pt => pt.value).filter(Number.isFinite);
+      const top = 815, bottom = data.phases ? 966 : 1174;
+      const left = 226, right = R - 10;
+      label('单次趋势', L, 757, 36, p.ink, 300, 700);
+      const range = data.count > pts.length ? '最近 ' + pts.length + ' 次' : '共 ' + pts.length + ' 次';
+      label(range + (values.length < pts.length ? '    × DNF' : ''), R, 757, 30, p.muted, 600, 500, 'right');
+      if (!values.length) {
+        label('本段没有有效成绩', L, (top + bottom) / 2 + 14, 40, p.muted, span);
+        return;
+      }
+      const max = Math.max(...values), min = Math.min(...values);
+      const x = i => pts.length === 1 ? (left + right) / 2 : left + (right - left) * i / (pts.length - 1);
+      const y = ms => max === min ? (top + bottom) / 2 : top + (max - ms) / (max - min) * (bottom - top);
+      const ticks = max === min ? [min] : [min, max];
+      if (max - min >= 2) ticks.push((max + min) / 2);
+      ticks.forEach(ms => {
+        rect(left, y(ms), right - left, 2, p.rule);
+        label(time(ms), L, y(ms) + 10, 29, p.muted, 138, 500, 'left', mono);
+      });
+      ctx.beginPath();
+      let connected = false;
+      pts.forEach((pt, i) => {
+        if (pt.value === null) { connected = false; return; }
+        if (connected) ctx.lineTo(x(i), y(pt.value));
+        else ctx.moveTo(x(i), y(pt.value));
+        connected = true;
+      });
+      ctx.lineWidth = pts.length > 50 ? 4 : 6;
+      ctx.strokeStyle = p.accent;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      pts.forEach((pt, i) => {
+        if (pt.value === null) {
+          const d = pts.length > 50 ? 4 : 7;
+          ctx.beginPath();
+          ctx.moveTo(x(i) - d, bottom - d); ctx.lineTo(x(i) + d, bottom + d);
+          ctx.moveTo(x(i) + d, bottom - d); ctx.lineTo(x(i) - d, bottom + d);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = p.alert;
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(x(i), y(pt.value), pts.length > 40 ? 4 : 8, 0, 2 * Math.PI);
+          ctx.fillStyle = p.accent;
+          ctx.fill();
+        }
+      });
+      label('#' + pts[0].number, x(0), bottom + 56, 28, p.muted, 320, 500, pts.length === 1 ? 'center' : 'left', mono);
+      if (pts.length > 1) label('#' + pts[pts.length - 1].number, right, bottom + 56, 28, p.muted, 320, 500, 'right', mono);
+    }
+
+    rect(0, 0, WIDTH, HEIGHT, p.paper);
+    rect(L, 69, 14, 47, p.accent);
+    label('StarCube', L + 32, 111, 54, p.ink, 410, 700);
+    label(data.date, R, 106, 33, p.muted, 484, 500, 'right', mono);
+    rect(L, 148, span, 4, p.ink);
+    const heading = isSingle ? '单次成绩' : '阶段复盘  /  有效均时';
+    label(data.puzzle + '    /    ' + heading, L, 235, 40, p.ink, 705, 700);
+    if (data.pb) label('PB', R, 235, 54, p.accent, 180, 700, 'right');
+    cube(900, 364, 102);
+    label(data.result, L - 8, 451, 211, data.penalty === 'dnf' ? p.alert : p.ink, 703, 700);
+    if (isSingle) {
+      const status = { ok: '有效', '+2': '+2', dnf: 'DNF' }[data.penalty];
+      metrics([['原始用时', data.raw], ['判定', status], ['截至本次 Ao5', data.ao5]]);
+    } else {
+      metrics([['最快单次', data.best], ['有效 / 总数', data.valid + ' / ' + data.count], ['DNF / +2', data.dnf + ' / ' + data.plus]]);
+    }
+    rect(L, 680, span, 2, p.rule);
+    if (isSingle) {
+      if (data.phases) phases(748);
+      scramble();
+    } else {
+      trend();
+      if (data.phases) {
+        rect(L, 1060, span, 2, p.rule);
+        phases(1122);
+      }
+    }
+    rect(L, 1326, span, 3, p.ink);
+    const group = Array.from(data.group || '默认训练');
+    label(group.length > 16 ? group.slice(0, 15).join('') + '…' : group.join(''), L, 1394, 34, p.ink, 612, 600);
+    label(isSingle ? '第 ' + data.number + ' 次' : data.scope, R, 1394, 34, p.accent, 296, 700, 'right');
+  }
+
+  function png(canvas) {
+    const url = canvas.toDataURL('image/png');
+    const prefix = 'data:image/png;base64,';
+    if (!url.startsWith(prefix + 'iVBORw0KGgo')) throw new Error('PNG 编码失败');
+    return url.slice(prefix.length);
+  }
+
+  root.StarCubePoster = { single, review, draw, png };
+  if (node) module.exports = root.StarCubePoster;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /*
@@ -11502,6 +11856,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
   var Stats = window.StarCubeStats;
   var Review = window.StarCubeReview;
+  var Poster = window.StarCubePoster;
   var HOLD_MS = 300;
   var TOUCH_MOVE_PX = 10;
   var GEN_TIMEOUT = 5000;
@@ -11703,6 +12058,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     reviewCfopList: $('reviewCfopList'), reviewCfopHint: $('reviewCfopHint'),
     recordDialog: $('recordDialog'), recordClose: $('recordClose'), recordContinue: $('recordContinue'), recordTitle: $('recordTitle'),
     recordResult: $('recordResult'), recordRaw: $('recordRaw'), recordDate: $('recordDate'),
+    recordPosterBtn: $('recordPosterBtn'), reviewPosterBtn: $('reviewPosterBtn'),
+    posterDialog: $('posterDialog'), posterTitle: $('posterTitle'), posterCanvas: $('posterCanvas'),
+    posterThemes: [$('posterLight'), $('posterWarm'), $('posterDark')],
+    posterStatus: $('posterStatus'), posterSave: $('posterSave'), posterClose: $('posterClose'),
     recordScramble: $('recordScramble'), recordCopyScramble: $('recordCopyScramble'), recordReplayScramble: $('recordReplayScramble'),
     recordCrossSection: $('recordCrossSection'), recordSolveCross: $('recordSolveCross'),
     recordOpenCross3D: $('recordOpenCross3D'), recordCrossResult: $('recordCrossResult'),
@@ -11806,6 +12165,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   var reviewData = null;
   var reviewSelectedUid = null;
   var selectedRecordUid = null;
+  var posterPreview = null;
   var selectedAverage = null;
   var averageVersion = -1;
   var detailTrail = [];
@@ -13468,7 +13828,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   }
 
   function detailsOpen() {
-    return !!selectedRecordUid || selectedAverage !== null || deletingGroupId !== null ||
+    return !!posterPreview || !!selectedRecordUid || selectedAverage !== null || deletingGroupId !== null ||
       manualScrambleOpen || manualRecordOpen;
   }
 
@@ -13547,6 +13907,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   }
 
   function closeDetail(event, resumeTimer) {
+    if (posterPreview) closePoster();
     selectedRecordUid = null;
     selectedAverage = null;
     if (el.recordDialog.open) el.recordDialog.close();
@@ -13943,6 +14304,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   }
 
   function renderReview() {
+    el.reviewPosterBtn.hidden = currentView !== 'review' || !reviewOpen || !records.length;
     el.reviewInspect.disabled = !canChangeGroup() || editingGroup !== null || !reviewSelectedUid;
     var now = Date.now();
     // History remains date-aware even when the trend panel is collapsed.
@@ -13974,6 +14336,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     reviewData = Review.build(records, reviewLimit, now);
     reviewAnalysis = Review.analyze ? Review.analyze(records, reviewLimit, now, { targetSec: settings.reviewTargetSec }) : null;
     var data = reviewData;
+    el.reviewPosterBtn.disabled = !data.shown;
     renderComparison(data);
     el.reviewContent.hidden = !data.shown;
     el.reviewEmpty.hidden = !!data.shown;
@@ -14245,6 +14608,91 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
     });
     if (!values.length) mark('text', { x: (left + right) / 2, y: 100, 'text-anchor': 'middle', 'class': 'review-axis' }, '暂无有效用时');
+  }
+
+  function paintPoster(theme) {
+    var preview = posterPreview;
+    if (!preview || preview.saving) return;
+    el.posterSave.disabled = true;
+    try {
+      Poster.draw(el.posterCanvas, preview.data, theme);
+      el.posterThemes.forEach(function (btn, i) {
+        btn.setAttribute('aria-pressed', String(THEMES[i] === theme));
+      });
+      el.posterStatus.textContent = '1080 × 1440 px · PNG';
+      el.posterSave.disabled = false;
+    } catch (err) {
+      el.posterStatus.textContent = '海报绘制失败，请重新打开预览';
+    }
+  }
+
+  function openPoster(single) {
+    if (posterPreview || !canEditRecords()) return;
+    if (single ? !selectedRecordUid : (currentView !== 'review' || !reviewOpen || detailsOpen())) return;
+    var record = single && allRecords.find(function (r) { return r.uid === selectedRecordUid; });
+    if (single && !record) return;
+    var groupId = single ? record.groupId : currentGroupId;
+    var group = groups.find(function (g) { return g.id === groupId; });
+    if (!group) return;
+    var now = Date.now();
+    var data = single ? Poster.single(groupRecords(groupId), record.uid, group) :
+      Poster.review(records, reviewLimit, now, group);
+    if (!data) return;
+    posterPreview = { data: data, saving: false,
+      filename: 'StarCube-' + data.kind + '-' + localDayKey(now) + '-' + now + '.png' };
+    el.posterTitle.textContent = single ? '成绩海报' : '复盘海报';
+    el.posterCanvas.setAttribute('aria-label', data.puzzle + ' ' + el.posterTitle.textContent +
+      (single ? '，成绩 ' : '，有效均时 ') + data.result);
+    el.posterThemes.forEach(function (btn) { btn.disabled = false; });
+    paintPoster(settings.theme);
+    el.posterDialog.showModal();
+    el.posterDialog.scrollTop = 0;
+    triggerNativeHaptic('tap');
+  }
+
+  function closePoster() {
+    if (!posterPreview) return;
+    posterPreview = null;
+    if (el.posterDialog.open) el.posterDialog.close();
+    el.posterCanvas.width = el.posterCanvas.height = 0;
+    if (!selectedRecordUid) render();
+  }
+
+  async function savePoster() {
+    var preview = posterPreview;
+    if (!preview || preview.saving || el.posterSave.disabled) return;
+    preview.saving = true;
+    el.posterSave.disabled = true;
+    el.posterThemes.forEach(function (btn) { btn.disabled = true; });
+    el.posterStatus.textContent = '请选择保存位置…';
+    try {
+      var base64 = Poster.png(el.posterCanvas);
+      var bridge = getNativeBridge();
+      if (bridge) {
+        if (typeof bridge.exportBinaryFile !== 'function') throw new Error('当前版本不支持保存 PNG');
+        var result = await bridge.exportBinaryFile({ filename: preview.filename, mimeType: 'image/png', base64: base64 });
+        if (preview !== posterPreview) return;
+        if (result && result.status === 'saved') el.posterStatus.textContent = 'PNG 海报已保存';
+        else if (result && result.status === 'cancelled') el.posterStatus.textContent = '已取消保存';
+        else throw new Error((result && result.message) || '无法写入文件');
+      } else {
+        var link = document.createElement('a');
+        link.href = 'data:image/png;base64,' + base64;
+        link.download = preview.filename;
+        el.posterDialog.appendChild(link);
+        link.click();
+        link.remove();
+        el.posterStatus.textContent = '已发起 PNG 下载，请检查下载目录';
+      }
+    } catch (err) {
+      if (preview === posterPreview) el.posterStatus.textContent = '保存失败，' + ((err && err.message) || '请重试');
+    } finally {
+      if (preview === posterPreview) {
+        preview.saving = false;
+        el.posterSave.disabled = false;
+        el.posterThemes.forEach(function (btn) { btn.disabled = false; });
+      }
+    }
   }
 
   function openRecord(uid, trigger) {
@@ -16215,6 +16663,21 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       backdrop: el.mobileSheetBackdrop,
       headerSelector: '.sheet-head'
     });
+    el.recordPosterBtn.addEventListener('click', function () { openPoster(true); });
+    el.reviewPosterBtn.addEventListener('click', function () { openPoster(false); });
+    el.posterThemes.forEach(function (btn, i) {
+      btn.addEventListener('click', function () { paintPoster(THEMES[i]); });
+    });
+    el.posterSave.addEventListener('click', savePoster);
+    el.posterClose.addEventListener('click', closePoster);
+    el.posterDialog.addEventListener('cancel', function (event) { event.preventDefault(); closePoster(); });
+    el.posterDialog.addEventListener('close', function () { if (!el.posterDialog.open) closePoster(); });
+    el.posterDialog.addEventListener('click', function (event) { if (event.target === el.posterDialog) closePoster(); });
+    attachPullToDismiss(el.posterDialog, {
+      isOpen: function () { return el.posterDialog.open; },
+      onDismiss: closePoster,
+      headerSelector: '.record-heading'
+    });
     attachPullToDismiss(el.recordDialog, {
       isOpen: function () { return !!(el.recordDialog && el.recordDialog.open); },
       onDismiss: closeDetail,
@@ -16698,6 +17161,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   }
 
   function handleNativeBack() {
+    if (posterPreview) {
+      closePoster();
+      return true;
+    }
     if (el.scrambleSubsetDialog.open) {
       closeSubsetDialog();
       return true;

@@ -612,6 +612,23 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 
 .record-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; }
 .record-heading h2 { font-size:1.0625rem; font-weight:700; }
+/* 海报为主，主题选择为辅，提示用 --muted。仅保存按钮使用 --accent-fill。 */
+.poster-entry { display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0 8px; font-size:.8125rem; font-weight:600; color:var(--accent); white-space:nowrap; }
+.poster-entry::before { content:""; width:12px; height:16px; border:1.5px solid currentColor; border-radius:2px; background:linear-gradient(currentColor,currentColor) center 70% / 65% 2px no-repeat; }
+.poster-entry:active { background:var(--accent-soft); border-radius:var(--radius-control); }
+.poster-row { display:flex; align-items:center; gap:10px; }
+.record-dialog .poster-row { flex-wrap:wrap; row-gap:0; }
+.poster-row .history-head { flex:1; min-width:0; width:auto; }
+.poster-row > .poster-entry { margin-left:auto; }
+.poster-row .record-result { min-width:0; }
+.poster-preview { display:block; width:min(100%,max(160px,calc(66dvh - 178px - env(safe-area-inset-bottom)))); height:auto; aspect-ratio:3/4; margin:12px auto 16px; box-shadow:var(--shadow-md); outline:1px solid var(--line-soft); }
+.poster-themes { display:flex; width:100%; }
+.poster-themes button { flex:1; min-height:40px; padding:0 4px; display:flex; align-items:center; justify-content:center; gap:6px; font-size:.8125rem; }
+.poster-themes i { width:14px; height:14px; border-radius:50%; border:1px solid var(--control-border); }
+.poster-themes [aria-pressed="true"] i { outline:2px solid var(--accent); outline-offset:1px; }
+.poster-status { margin:8px 0; min-height:1.5em; line-height:1.5; color:var(--muted); font-size:.8125rem; text-align:center; overflow-wrap:anywhere; }
+#posterSave { min-height:46px; }
+#posterSave:not(:disabled):is(:hover,:active) { background:var(--accent-pressed); }
 .record-group { margin:6px 0 20px; color:var(--muted); font-size:0.8125rem; overflow-wrap:anywhere; }
 .record-context { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; margin:6px 0 20px; }
 .record-context .record-group { margin:0; }
@@ -1461,6 +1478,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 }
 
 @media (max-width:360px) {
+  .poster-row .history-count { display:none; }
   #app,#app[data-view="timer"] { padding-left:14px; padding-right:14px; }
   .topbar { gap:4px; }
   .topbar-right .switch,.mobile-icon-btn,.more-icon-btn { width:36px; min-width:36px; min-height:36px; }
@@ -1615,9 +1633,12 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 
 
     <section class="review panel" aria-label="训练复盘">
-      <button id="reviewToggle" class="history-head" type="button" aria-expanded="false" aria-controls="reviewBody">
-        <span>成绩趋势</span><span class="history-count">单次 / Ao5</span><span class="history-chevron" aria-hidden="true"></span>
-      </button>
+      <div class="poster-row">
+        <button id="reviewToggle" class="history-head" type="button" aria-expanded="false" aria-controls="reviewBody">
+          <span>成绩趋势</span><span class="history-count">单次 / Ao5</span><span class="history-chevron" aria-hidden="true"></span>
+        </button>
+        <button id="reviewPosterBtn" class="poster-entry" type="button" aria-haspopup="dialog" aria-controls="posterDialog" hidden>复盘海报</button>
+      </div>
       <div id="reviewBody" class="review-body" hidden>
         <div class="review-toolbar">
           <label>范围 <select id="reviewRange" aria-label="复盘范围"><option value="50">最近 50 次</option><option value="100">最近 100 次</option><option value="today">今天</option><option value="7days">最近 7 天</option><option value="30days">最近 30 天</option><option value="all">全部成绩</option></select></label>
@@ -2118,7 +2139,10 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 <dialog id="recordDialog" class="record-dialog" aria-labelledby="recordTitle" aria-describedby="recordGroup">
   <div class="record-heading"><h2 id="recordTitle">成绩详情</h2><button id="recordClose" class="small-btn" type="button" autofocus>关闭</button></div>
   <div class="record-context"><p id="recordGroup" class="record-group"></p><button id="recordContinue" class="small-btn detail-continue" type="button" hidden>继续计时</button></div>
-  <div id="recordResult" class="record-result"></div>
+  <div class="poster-row">
+    <div id="recordResult" class="record-result"></div>
+    <button id="recordPosterBtn" class="poster-entry" type="button" aria-haspopup="dialog" aria-controls="posterDialog">成绩海报</button>
+  </div>
   <dl class="record-meta"><dt>原始用时</dt><dd id="recordRaw"></dd><dt>记录时间</dt><dd id="recordDate"></dd><dt>截至该次 Ao5</dt><dd><button id="recordAo5Detail" class="metric-link" type="button" aria-label="查看截至该次 Ao5 明细" disabled><span id="recordAo5"></span></button></dd></dl>
   <section id="recordSplitsSection" class="record-splits" aria-label="CFOP 四段分段" hidden>
     <div class="label">CFOP 四段分段</div>
@@ -2159,6 +2183,18 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
   <button id="recordDelete" class="text-btn record-delete" type="button">删除这条成绩</button>
   <p id="recordFeedback" class="record-feedback" role="status" aria-live="polite"></p>
   <aside id="recordUndoNotice" class="undo-notice" aria-label="删除与撤销" hidden><p id="recordUndoMessage" role="status"></p><button id="recordUndo" class="small-btn" type="button">撤销删除</button></aside>
+</dialog>
+
+<dialog id="posterDialog" class="record-dialog" aria-labelledby="posterTitle">
+  <div class="record-heading"><h2 id="posterTitle">成绩海报</h2><button id="posterClose" class="small-btn" type="button" autofocus>关闭</button></div>
+  <canvas id="posterCanvas" class="poster-preview" width="0" height="0" role="img" aria-label="海报预览"></canvas>
+  <div class="seg-group poster-themes" role="group" aria-label="海报配色">
+    <button id="posterLight" type="button" class="seg-btn"><i style="background:#f9fafc" aria-hidden="true"></i>纸白</button>
+    <button id="posterWarm" type="button" class="seg-btn"><i style="background:#f7eedc" aria-hidden="true"></i>暖纸</button>
+    <button id="posterDark" type="button" class="seg-btn"><i style="background:#111720" aria-hidden="true"></i>曜黑</button>
+  </div>
+  <p id="posterStatus" class="poster-status" role="status" aria-live="polite"></p>
+  <button id="posterSave" type="button" class="dialog-primary-btn">保存 PNG 海报</button>
 </dialog>
 
 <dialog id="averageDialog" class="record-dialog average-dialog" aria-labelledby="averageTitle" aria-describedby="averageGroup averageNote">

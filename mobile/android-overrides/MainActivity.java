@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -75,6 +76,7 @@ public class MainActivity extends BridgeActivity {
     private long splashShownAtMs = 0L;
     private String pendingExportRequestId = null;
     private String pendingExportContent = null;
+    private byte[] pendingExportBytes = null;
     private volatile boolean isDownloadingUpdate = false;
     private File pendingInstallApk = null;
     private ViewGroup rootContentView = null;
@@ -97,8 +99,10 @@ public class MainActivity extends BridgeActivity {
         registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
             final String requestId = pendingExportRequestId;
             final String content = pendingExportContent;
+            final byte[] binary = pendingExportBytes;
             pendingExportRequestId = null;
             pendingExportContent = null;
+            pendingExportBytes = null;
 
             if (requestId == null) {
                 return;
@@ -125,7 +129,7 @@ public class MainActivity extends BridgeActivity {
                         return;
                     }
                     try (OutputStream stream = out) {
-                        stream.write(payload.getBytes(StandardCharsets.UTF_8));
+                        stream.write(binary != null ? binary : payload.getBytes(StandardCharsets.UTF_8));
                         stream.flush();
                     }
                     notifyExportResult(requestId, "saved", "");
@@ -781,6 +785,31 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void exportFile(final String requestId, final String filename, final String mimeType, final String content) {
+            launchExport(requestId, filename, mimeType, content, null);
+        }
+
+        @JavascriptInterface
+        public void exportBinaryFile(final String requestId, final String filename, final String mimeType, final String base64) {
+            // 在桥接线程解码。限制为离线画布生成的 PNG，校验通过后再打开系统保存窗口。
+            if (!"image/png".equals(mimeType) || base64 == null || base64.length() > 10 * 1024 * 1024) {
+                notifyExportResult(requestId, "error", "图片格式不正确或文件过大");
+                return;
+            }
+            try {
+                byte[] png = Base64.decode(base64, Base64.NO_WRAP);
+                if (png.length < 33 || png[0] != (byte) 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G'
+                        || png[4] != 13 || png[5] != 10 || png[6] != 26 || png[7] != 10) {
+                    throw new IllegalArgumentException();
+                }
+                launchExport(requestId, filename == null || filename.isEmpty() ? "starcube.png" : filename,
+                        "image/png", null, png);
+            } catch (IllegalArgumentException err) {
+                notifyExportResult(requestId, "error", "PNG 数据无效，请重新生成海报");
+            }
+        }
+
+        private void launchExport(final String requestId, final String filename, final String mimeType,
+                                  final String content, final byte[] binary) {
             runOnUiThread(() -> {
                 if (pendingExportRequestId != null) {
                     notifyExportResult(requestId, "error", "已有正在进行的保存操作，请先完成当前保存窗口");
@@ -788,6 +817,7 @@ public class MainActivity extends BridgeActivity {
                 }
                 pendingExportRequestId = requestId;
                 pendingExportContent = content != null ? content : "";
+                pendingExportBytes = binary;
 
                 Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -799,6 +829,7 @@ public class MainActivity extends BridgeActivity {
                 } catch (Exception err) {
                     pendingExportRequestId = null;
                     pendingExportContent = null;
+                    pendingExportBytes = null;
                     notifyExportResult(requestId, "error", "无法打开系统文件保存窗口");
                 }
             });

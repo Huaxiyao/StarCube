@@ -99,7 +99,7 @@ function harness(options = {}) {
     requestAnimationFrame:raf,cancelAnimationFrame:caf,
     Blob:class{constructor(parts,settings){this.parts=parts;this.type=settings&&settings.type;}},URL:{createObjectURL(blob){const url='blob:test-app-regression-'+(++urlSequence);blobUrls.set(url,blob);return url;},revokeObjectURL(url){blobUrls.delete(url);}},Date:HarnessDate,Math,JSON,String,Array,Object,Number,Map,Set,Infinity,isFinite};
   vm.createContext(context);
-  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','formula-catalog.js','formula-moves.js','formula-trainer.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
+  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','poster.js','formula-catalog.js','formula-moves.js','formula-trainer.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
     const file=path.join(__dirname,'../src',name);
     if(name==='store.js'&&!fs.existsSync(file))continue;
     if(name==='app.js'&&options.audioFactory)window.StarCubeAudio={create:options.audioFactory};
@@ -1218,6 +1218,84 @@ function dateRecord(index,offset,ms,penalty='ok',groupId) {
 function reviewRange(h,value) {
   h.click('navReview');const range=h.document.getElementById('reviewRange');range.value=String(value);range.dispatch('change');
 }
+
+test('Single poster uses selected score, keeps the original dialog, and ignores late native callbacks',async()=>{
+  const pending=[];
+  const bridge={exportBinaryFile(options){return new Promise(resolve=>pending.push({options,resolve}));}};
+  const h=harness({width:375,records:[record(0,13500)],nativeBridge:bridge});
+  const canvas=require('./fixtures/poster-canvas.cjs')(h.nodes.get('posterCanvas'));
+  const dialog=h.nodes.get('posterDialog');
+  h.click('themeToggle');
+  h.click('navReview');
+  h.click('reviewInspect');
+  h.click('recordPlus');
+  const before=JSON.stringify([...h.entries]);
+  h.click('recordPosterBtn');
+  assert.ok(dialog.open);
+  assert.ok(canvas.labels.includes('15.500'));
+  assert.ok(canvas.labels.includes('+2'));
+  assert.equal(h.nodes.get('posterWarm').getAttribute('aria-pressed'),'true');
+  h.click('posterDark');
+  assert.equal(h.nodes.get('posterDark').getAttribute('aria-pressed'),'true');
+  assert.equal(h.document.documentElement.dataset.theme,'warm');
+  h.click('posterSave');h.click('posterSave');
+  assert.equal(pending.length,1);
+  assert.equal(pending[0].options.mimeType,'image/png');
+  assert.match(pending[0].options.filename,/^StarCube-single-.*\.png$/);
+  assert.match(pending[0].options.base64,/^iVBOR/);
+  assert.ok(h.nodes.get('posterLight').disabled);
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(dialog.open,false);
+  assert.equal(canvas.width,0);
+  assert.ok(h.nodes.get('recordDialog').open);
+  h.click('recordPosterBtn');
+  pending[0].resolve({status:'saved'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(h.text('posterStatus'),/1080/);
+  for(const [status,message,expected] of [['cancelled','',/已取消/],['error','存储空间不足',/存储空间不足/],['saved','',/已保存/]]){
+    h.click('posterSave');
+    pending.at(-1).resolve({status,message});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.match(h.text('posterStatus'),expected);
+    assert.equal(h.nodes.get('posterSave').disabled,false);
+  }
+  h.click('posterClose');
+  assert.ok(h.nodes.get('recordDialog').open);
+  assert.equal(JSON.stringify([...h.entries]),before);
+});
+
+test('Review poster follows current range, supports touch dismissal and guards empty scopes',async()=>{
+  const exports=[];
+  const h=harness({width:375,now:REVIEW_NOW,records:[dateRecord(0,-1,5000),dateRecord(1,0,9800)],
+    nativeBridge:{exportBinaryFile(options){exports.push(options);return Promise.resolve({status:'saved'});}}});
+  const canvas=require('./fixtures/poster-canvas.cjs')(h.nodes.get('posterCanvas'));
+  reviewRange(h,'today');
+  h.click('reviewPosterBtn');
+  const dialog=h.nodes.get('posterDialog');
+  assert.ok(dialog.open);
+  assert.ok(canvas.labels.includes('今天'));
+  assert.ok(canvas.labels.includes('9.800'));
+  assert.ok(!canvas.labels.includes('5.000'));
+  h.click('posterSave');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(exports[0].filename,/StarCube-review-.*\.png$/);
+  assert.match(h.text('posterStatus'),/已保存/);
+  dialog.dispatch('pointerdown',{clientX:85,clientY:20});
+  dialog.dispatch('pointermove',{clientX:84,clientY:160});
+  dialog.dispatch('pointerup',{clientX:84,clientY:160});
+  assert.equal(dialog.open,false);
+  assert.equal(h.nodes.get('app').dataset.view,'review');
+  const empty=harness({now:REVIEW_NOW,records:[dateRecord(0,-1,5000)]});
+  reviewRange(empty,'today');
+  assert.ok(empty.nodes.get('reviewPosterBtn').disabled);
+  empty.click('reviewPosterBtn');
+  assert.equal(empty.nodes.get('posterDialog').open,false);
+  reviewRange(empty,'all');
+  assert.equal(empty.nodes.get('reviewPosterBtn').disabled,false);
+  empty.click('reviewPosterBtn');
+  assert.ok(empty.nodes.get('posterSave').disabled);
+  assert.match(empty.text('posterStatus'),/绘制失败/);
+});
 
 test('today comparison uses local dates and displays full-period counts, averages, spread and DNF rates',()=>{
   const rows=[dateRecord(0,-1,10000),dateRecord(1,-1,14000),dateRecord(2,-1,9000,'dnf'),

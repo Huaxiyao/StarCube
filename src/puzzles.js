@@ -987,18 +987,39 @@
     return null;
   }
 
-  /* ======================== 通用高清 SVG 展开图渲染 ======================== */
-  function buildNxNNetSvg(doc, facelets, n) {
+  // 历史成绩只保存打乱文本。无法完整解析时不生成误导性的局面。
+  function replayScramble(puzzleId, algorithm) {
+    var puzzle = getPuzzle(puzzleId);
+    var tokens = String(algorithm || '').trim().split(/\s+/);
+    var state;
+    if (puzzle.id === 'pyram') {
+      if (!tokens.every(function (m) { return /^[ULRBulrb]'?$/.test(m); })) return null;
+      state = createPyraminx();
+      tokens.forEach(function (m) { applyPyramMove(state, m); });
+      return 'PYRAM:' + state.F.join('') + state.L.join('') + state.R.join('') + state.D.join('');
+    }
+    if (puzzle.id === 'skewb') {
+      if (!tokens.every(function (m) { return /^[ULRB]'?$/.test(m); })) return null;
+      state = createSkewb();
+      tokens.forEach(function (m) { applySkewbMove(state, m); });
+      return 'SKEWB:' + state.U.join('') + state.L.join('') + state.F.join('') + state.R.join('') + state.B.join('') + state.D.join('');
+    }
+    var valid = puzzle.size >= 4 ? /^[URFDLB]w?[2']?$/ : /^[URFDLB][2']?$/;
+    if (!tokens.every(function (m) { return valid.test(m); })) return null;
+    state = createNxN(puzzle.size);
+    tokens.forEach(function (m) { applyNxNMove(state, puzzle.size, m); });
+    return nxnToFacelets(state, puzzle.size);
+  }
+
+  // SVG 计时预览和 Canvas 海报共用同一套贴纸几何与配色。
+  function layoutNxN(facelets, n) {
     var cell = n >= 5 ? 7 : n === 4 ? 8.5 : n === 2 ? 15 : 11;
     var gap = n >= 5 ? 1 : 1.5;
     var faceGap = 4;
     var faceSpan = n * cell + (n - 1) * gap;
     var w = 4 * faceSpan + 3 * faceGap;
     var h = 3 * faceSpan + 2 * faceGap;
-    var svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    svg.setAttribute('focusable', 'false');
+    var net = { width: w, height: h, shapes: [] };
 
     var expectedLen = 6 * n * n;
     var valid = typeof facelets === 'string' && facelets.length === expectedLen && /^[URFDLB]+$/.test(facelets);
@@ -1012,31 +1033,20 @@
       for (var i = 0; i < perFace; i++) {
         var col = i % n;
         var row = Math.floor(i / n);
-        var rect = doc.createElementNS(SVG_NS, 'rect');
-        rect.setAttribute('x', String(ox + col * (cell + gap)));
-        rect.setAttribute('y', String(oy + row * (cell + gap)));
-        rect.setAttribute('width', String(cell));
-        rect.setAttribute('height', String(cell));
-        rect.setAttribute('rx', n >= 4 ? '1' : '1.4');
-        rect.setAttribute('ry', n >= 4 ? '1' : '1.4');
-        rect.setAttribute('fill', valid ? COLORS[seg.charAt(i)] : 'var(--line-soft)');
-        svg.appendChild(rect);
+        net.shapes.push({
+          x: ox + col * (cell + gap), y: oy + row * (cell + gap), size: cell,
+          radius: n >= 4 ? 1 : 1.4, fill: valid ? COLORS[seg.charAt(i)] : 'var(--line-soft)'
+        });
       }
     }
-    return svg;
+    return net;
   }
 
-  function addTri(doc, svg, x1, y1, x2, y2, x3, y3, fill) {
-    var poly = doc.createElementNS(SVG_NS, 'polygon');
-    poly.setAttribute('points', x1.toFixed(1) + ',' + y1.toFixed(1) + ' ' + x2.toFixed(1) + ',' + y2.toFixed(1) + ' ' + x3.toFixed(1) + ',' + y3.toFixed(1));
-    poly.setAttribute('fill', fill);
-    poly.setAttribute('stroke', 'var(--net-stroke)');
-    poly.setAttribute('stroke-width', '0.9');
-    poly.setAttribute('stroke-linejoin', 'round');
-    svg.appendChild(poly);
+  function addTri(net, x1, y1, x2, y2, x3, y3, fill) {
+    net.shapes.push({ points: [[x1, y1], [x2, y2], [x3, y3]], fill: fill });
   }
 
-  function drawPyramFace(doc, svg, cx, topY, side, colors, inverted) {
+  function drawPyramFace(net, cx, topY, side, colors, inverted) {
     var h = side * Math.sqrt(3) / 2;
     var step = side / 3;
     var rowH = h / 3;
@@ -1066,36 +1076,30 @@
         return inverted ? [cx + pt[0], topY + h - pt[1]] : [cx + pt[0], topY + pt[1]];
       });
       var code = colors ? colors.charAt(i) : '';
-      addTri(doc, svg, pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1], COLORS[code] || 'var(--line-soft)');
+      addTri(net, pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1], COLORS[code] || 'var(--line-soft)');
     }
   }
 
-  function buildPyramNetSvg(doc, facelets) {
-    var svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 180 124');
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    svg.setAttribute('focusable', 'false');
+  function layoutPyram(facelets) {
+    var net = { width: 180, height: 124, shapes: [] };
     var raw = typeof facelets === 'string' && facelets.indexOf('PYRAM:') === 0 ? facelets.slice(6) : '';
     var valid = raw.length === 36;
     var side = 58;
     var h = side * Math.sqrt(3) / 2;
     // 上排左 L、中 F、右 R；下排倒置 D
-    drawPyramFace(doc, svg, 32, 6, side, valid ? raw.slice(9, 18) : '', false);
-    drawPyramFace(doc, svg, 90, 6, side, valid ? raw.slice(0, 9) : '', false);
-    drawPyramFace(doc, svg, 148, 6, side, valid ? raw.slice(18, 27) : '', false);
-    drawPyramFace(doc, svg, 90, 12 + h, side, valid ? raw.slice(27, 36) : '', true);
-    return svg;
+    drawPyramFace(net, 32, 6, side, valid ? raw.slice(9, 18) : '', false);
+    drawPyramFace(net, 90, 6, side, valid ? raw.slice(0, 9) : '', false);
+    drawPyramFace(net, 148, 6, side, valid ? raw.slice(18, 27) : '', false);
+    drawPyramFace(net, 90, 12 + h, side, valid ? raw.slice(27, 36) : '', true);
+    return net;
   }
 
-  function buildSkewbNetSvg(doc, facelets) {
+  function layoutSkewb(facelets) {
     var size = 34;
     var gap = 4;
     var w = 4 * size + 3 * gap;
     var h = 3 * size + 2 * gap;
-    var svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    svg.setAttribute('focusable', 'false');
+    var net = { width: w, height: h, shapes: [] };
 
     var raw = typeof facelets === 'string' && facelets.indexOf('SKEWB:') === 0 ? facelets.slice(6) : '';
     var valid = raw.length === 30;
@@ -1108,29 +1112,51 @@
       var seg = valid ? raw.slice(f * 5, f * 5 + 5) : '';
       var mid = size / 2;
       // 4 个角三角：1 左上, 2 右上, 3 右下, 4 左下
-      addTri(doc, svg, ox, oy, ox + mid, oy, ox, oy + mid, valid ? COLORS[seg.charAt(1)] : 'var(--line-soft)');
-      addTri(doc, svg, ox + size, oy, ox + mid, oy, ox + size, oy + mid, valid ? COLORS[seg.charAt(2)] : 'var(--line-soft)');
-      addTri(doc, svg, ox + size, oy + size, ox + size, oy + mid, ox + mid, oy + size, valid ? COLORS[seg.charAt(3)] : 'var(--line-soft)');
-      addTri(doc, svg, ox, oy + size, ox, oy + mid, ox + mid, oy + size, valid ? COLORS[seg.charAt(4)] : 'var(--line-soft)');
+      addTri(net, ox, oy, ox + mid, oy, ox, oy + mid, valid ? COLORS[seg.charAt(1)] : 'var(--line-soft)');
+      addTri(net, ox + size, oy, ox + mid, oy, ox + size, oy + mid, valid ? COLORS[seg.charAt(2)] : 'var(--line-soft)');
+      addTri(net, ox + size, oy + size, ox + size, oy + mid, ox + mid, oy + size, valid ? COLORS[seg.charAt(3)] : 'var(--line-soft)');
+      addTri(net, ox, oy + size, ox, oy + mid, ox + mid, oy + size, valid ? COLORS[seg.charAt(4)] : 'var(--line-soft)');
       // 中心菱形：0
-      var diamond = doc.createElementNS(SVG_NS, 'polygon');
-      diamond.setAttribute('points',
-        (ox + mid) + ',' + oy + ' ' + (ox + size) + ',' + (oy + mid) + ' ' + (ox + mid) + ',' + (oy + size) + ' ' + ox + ',' + (oy + mid)
-      );
-      diamond.setAttribute('fill', valid ? COLORS[seg.charAt(0)] : 'var(--line-soft)');
-      diamond.setAttribute('stroke', 'var(--net-stroke)');
-      diamond.setAttribute('stroke-width', '0.9');
-      diamond.setAttribute('stroke-linejoin', 'round');
-      svg.appendChild(diamond);
+      net.shapes.push({
+        points: [[ox + mid, oy], [ox + size, oy + mid], [ox + mid, oy + size], [ox, oy + mid]],
+        fill: valid ? COLORS[seg.charAt(0)] : 'var(--line-soft)'
+      });
     }
-    return svg;
+    return net;
+  }
+
+  function netLayout(facelets, puzzleId) {
+    var puzzle = getPuzzle(puzzleId);
+    if (puzzle.netType === 'pyram') return layoutPyram(facelets);
+    if (puzzle.netType === 'skewb') return layoutSkewb(facelets);
+    return layoutNxN(facelets, puzzle.size);
   }
 
   function buildNetSvg(doc, facelets, puzzleId) {
-    var puzzle = getPuzzle(puzzleId);
-    if (puzzle.netType === 'pyram') return buildPyramNetSvg(doc, facelets);
-    if (puzzle.netType === 'skewb') return buildSkewbNetSvg(doc, facelets);
-    return buildNxNNetSvg(doc, facelets, puzzle.size);
+    var net = netLayout(facelets, puzzleId);
+    var svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + net.width + ' ' + net.height);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.setAttribute('focusable', 'false');
+    net.shapes.forEach(function (s) {
+      var shape = doc.createElementNS(SVG_NS, s.points ? 'polygon' : 'rect');
+      if (s.points) {
+        shape.setAttribute('points', s.points.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '));
+        shape.setAttribute('stroke', 'var(--net-stroke)');
+        shape.setAttribute('stroke-width', '0.9');
+        shape.setAttribute('stroke-linejoin', 'round');
+      } else {
+        shape.setAttribute('x', String(s.x));
+        shape.setAttribute('y', String(s.y));
+        shape.setAttribute('width', String(s.size));
+        shape.setAttribute('height', String(s.size));
+        shape.setAttribute('rx', String(s.radius));
+        shape.setAttribute('ry', String(s.radius));
+      }
+      shape.setAttribute('fill', s.fill);
+      svg.appendChild(shape);
+    });
+    return svg;
   }
 
   var api = {
@@ -1138,6 +1164,8 @@
     normalize: normalizePuzzle,
     get: getPuzzle,
     generateScramble: generateScramble,
+    replayScramble: replayScramble,
+    netLayout: netLayout,
     optimalMoves: optimalMoves,
     buildNetSvg: buildNetSvg
   };

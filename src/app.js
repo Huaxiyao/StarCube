@@ -3,6 +3,7 @@
 
   var Stats = window.StarCubeStats;
   var Review = window.StarCubeReview;
+  var Poster = window.StarCubePoster;
   var HOLD_MS = 300;
   var TOUCH_MOVE_PX = 10;
   var GEN_TIMEOUT = 5000;
@@ -204,6 +205,10 @@
     reviewCfopList: $('reviewCfopList'), reviewCfopHint: $('reviewCfopHint'),
     recordDialog: $('recordDialog'), recordClose: $('recordClose'), recordContinue: $('recordContinue'), recordTitle: $('recordTitle'),
     recordResult: $('recordResult'), recordRaw: $('recordRaw'), recordDate: $('recordDate'),
+    recordPosterBtn: $('recordPosterBtn'), reviewPosterBtn: $('reviewPosterBtn'),
+    posterDialog: $('posterDialog'), posterTitle: $('posterTitle'), posterCanvas: $('posterCanvas'),
+    posterThemes: [$('posterLight'), $('posterWarm'), $('posterDark')],
+    posterStatus: $('posterStatus'), posterSave: $('posterSave'), posterClose: $('posterClose'),
     recordScramble: $('recordScramble'), recordCopyScramble: $('recordCopyScramble'), recordReplayScramble: $('recordReplayScramble'),
     recordCrossSection: $('recordCrossSection'), recordSolveCross: $('recordSolveCross'),
     recordOpenCross3D: $('recordOpenCross3D'), recordCrossResult: $('recordCrossResult'),
@@ -307,6 +312,7 @@
   var reviewData = null;
   var reviewSelectedUid = null;
   var selectedRecordUid = null;
+  var posterPreview = null;
   var selectedAverage = null;
   var averageVersion = -1;
   var detailTrail = [];
@@ -1969,7 +1975,7 @@
   }
 
   function detailsOpen() {
-    return !!selectedRecordUid || selectedAverage !== null || deletingGroupId !== null ||
+    return !!posterPreview || !!selectedRecordUid || selectedAverage !== null || deletingGroupId !== null ||
       manualScrambleOpen || manualRecordOpen;
   }
 
@@ -2048,6 +2054,7 @@
   }
 
   function closeDetail(event, resumeTimer) {
+    if (posterPreview) closePoster();
     selectedRecordUid = null;
     selectedAverage = null;
     if (el.recordDialog.open) el.recordDialog.close();
@@ -2444,6 +2451,7 @@
   }
 
   function renderReview() {
+    el.reviewPosterBtn.hidden = currentView !== 'review' || !reviewOpen || !records.length;
     el.reviewInspect.disabled = !canChangeGroup() || editingGroup !== null || !reviewSelectedUid;
     var now = Date.now();
     // History remains date-aware even when the trend panel is collapsed.
@@ -2475,6 +2483,7 @@
     reviewData = Review.build(records, reviewLimit, now);
     reviewAnalysis = Review.analyze ? Review.analyze(records, reviewLimit, now, { targetSec: settings.reviewTargetSec }) : null;
     var data = reviewData;
+    el.reviewPosterBtn.disabled = !data.shown;
     renderComparison(data);
     el.reviewContent.hidden = !data.shown;
     el.reviewEmpty.hidden = !!data.shown;
@@ -2746,6 +2755,91 @@
       }
     });
     if (!values.length) mark('text', { x: (left + right) / 2, y: 100, 'text-anchor': 'middle', 'class': 'review-axis' }, '暂无有效用时');
+  }
+
+  function paintPoster(theme) {
+    var preview = posterPreview;
+    if (!preview || preview.saving) return;
+    el.posterSave.disabled = true;
+    try {
+      Poster.draw(el.posterCanvas, preview.data, theme);
+      el.posterThemes.forEach(function (btn, i) {
+        btn.setAttribute('aria-pressed', String(THEMES[i] === theme));
+      });
+      el.posterStatus.textContent = '1080 × 1440 px · PNG';
+      el.posterSave.disabled = false;
+    } catch (err) {
+      el.posterStatus.textContent = '海报绘制失败，请重新打开预览';
+    }
+  }
+
+  function openPoster(single) {
+    if (posterPreview || !canEditRecords()) return;
+    if (single ? !selectedRecordUid : (currentView !== 'review' || !reviewOpen || detailsOpen())) return;
+    var record = single && allRecords.find(function (r) { return r.uid === selectedRecordUid; });
+    if (single && !record) return;
+    var groupId = single ? record.groupId : currentGroupId;
+    var group = groups.find(function (g) { return g.id === groupId; });
+    if (!group) return;
+    var now = Date.now();
+    var data = single ? Poster.single(groupRecords(groupId), record.uid, group) :
+      Poster.review(records, reviewLimit, now, group);
+    if (!data) return;
+    posterPreview = { data: data, saving: false,
+      filename: 'StarCube-' + data.kind + '-' + localDayKey(now) + '-' + now + '.png' };
+    el.posterTitle.textContent = single ? '成绩海报' : '复盘海报';
+    el.posterCanvas.setAttribute('aria-label', data.puzzle + ' ' + el.posterTitle.textContent +
+      (single ? '，成绩 ' : '，有效均时 ') + data.result);
+    el.posterThemes.forEach(function (btn) { btn.disabled = false; });
+    paintPoster(settings.theme);
+    el.posterDialog.showModal();
+    el.posterDialog.scrollTop = 0;
+    triggerNativeHaptic('tap');
+  }
+
+  function closePoster() {
+    if (!posterPreview) return;
+    posterPreview = null;
+    if (el.posterDialog.open) el.posterDialog.close();
+    el.posterCanvas.width = el.posterCanvas.height = 0;
+    if (!selectedRecordUid) render();
+  }
+
+  async function savePoster() {
+    var preview = posterPreview;
+    if (!preview || preview.saving || el.posterSave.disabled) return;
+    preview.saving = true;
+    el.posterSave.disabled = true;
+    el.posterThemes.forEach(function (btn) { btn.disabled = true; });
+    el.posterStatus.textContent = '请选择保存位置…';
+    try {
+      var base64 = Poster.png(el.posterCanvas);
+      var bridge = getNativeBridge();
+      if (bridge) {
+        if (typeof bridge.exportBinaryFile !== 'function') throw new Error('当前版本不支持保存 PNG');
+        var result = await bridge.exportBinaryFile({ filename: preview.filename, mimeType: 'image/png', base64: base64 });
+        if (preview !== posterPreview) return;
+        if (result && result.status === 'saved') el.posterStatus.textContent = 'PNG 海报已保存';
+        else if (result && result.status === 'cancelled') el.posterStatus.textContent = '已取消保存';
+        else throw new Error((result && result.message) || '无法写入文件');
+      } else {
+        var link = document.createElement('a');
+        link.href = 'data:image/png;base64,' + base64;
+        link.download = preview.filename;
+        el.posterDialog.appendChild(link);
+        link.click();
+        link.remove();
+        el.posterStatus.textContent = '已发起 PNG 下载，请检查下载目录';
+      }
+    } catch (err) {
+      if (preview === posterPreview) el.posterStatus.textContent = '保存失败，' + ((err && err.message) || '请重试');
+    } finally {
+      if (preview === posterPreview) {
+        preview.saving = false;
+        el.posterSave.disabled = false;
+        el.posterThemes.forEach(function (btn) { btn.disabled = false; });
+      }
+    }
   }
 
   function openRecord(uid, trigger) {
@@ -4716,6 +4810,21 @@
       backdrop: el.mobileSheetBackdrop,
       headerSelector: '.sheet-head'
     });
+    el.recordPosterBtn.addEventListener('click', function () { openPoster(true); });
+    el.reviewPosterBtn.addEventListener('click', function () { openPoster(false); });
+    el.posterThemes.forEach(function (btn, i) {
+      btn.addEventListener('click', function () { paintPoster(THEMES[i]); });
+    });
+    el.posterSave.addEventListener('click', savePoster);
+    el.posterClose.addEventListener('click', closePoster);
+    el.posterDialog.addEventListener('cancel', function (event) { event.preventDefault(); closePoster(); });
+    el.posterDialog.addEventListener('close', function () { if (!el.posterDialog.open) closePoster(); });
+    el.posterDialog.addEventListener('click', function (event) { if (event.target === el.posterDialog) closePoster(); });
+    attachPullToDismiss(el.posterDialog, {
+      isOpen: function () { return el.posterDialog.open; },
+      onDismiss: closePoster,
+      headerSelector: '.record-heading'
+    });
     attachPullToDismiss(el.recordDialog, {
       isOpen: function () { return !!(el.recordDialog && el.recordDialog.open); },
       onDismiss: closeDetail,
@@ -5199,6 +5308,10 @@
   }
 
   function handleNativeBack() {
+    if (posterPreview) {
+      closePoster();
+      return true;
+    }
     if (el.scrambleSubsetDialog.open) {
       closeSubsetDialog();
       return true;

@@ -208,6 +208,27 @@
         } catch (err) {}
       }
     },
+    exportBinaryFile: function (options) {
+      return new Promise(function (resolve) {
+        var android = getAndroid();
+        if (!android || typeof android.exportBinaryFile !== 'function') {
+          resolve({ status: 'error', message: '当前版本不支持保存 PNG 海报' });
+          return;
+        }
+        if (!options || options.mimeType !== 'image/png' || !options.base64) {
+          resolve({ status: 'error', message: '缺少 PNG 图片数据' });
+          return;
+        }
+        var requestId = 'exp-' + (++exportSeq);
+        pendingExports[requestId] = resolve;
+        try {
+          android.exportBinaryFile(requestId, String(options.filename || 'starcube.png'), 'image/png', options.base64);
+        } catch (err) {
+          delete pendingExports[requestId];
+          resolve({ status: 'error', message: (err && err.message) || '调用系统保存窗口失败' });
+        }
+      });
+    },
     exportFile: function (options) {
       return new Promise(function (resolve) {
         var android = getAndroid();

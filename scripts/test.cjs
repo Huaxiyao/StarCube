@@ -17,6 +17,7 @@ const scripts = [
   'test-audio.cjs',
   'test-backup.cjs',
   'test-review.cjs',
+  'test-poster.cjs',
   'test-store.cjs',
   'test-puzzles.cjs',
   'test-formula-catalog.cjs',
