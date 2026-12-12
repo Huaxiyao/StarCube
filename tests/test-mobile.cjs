@@ -88,6 +88,7 @@ test('android-bridge.js bridges exportFile promises, theme sync, haptics, splash
   window.StarCubeNative.haptic('ready');
   assert.deepEqual(calls.haptics, ['ready']);
   assert.match(importInput.getAttribute('accept'), /application\/octet-stream/);
+  for (const extension of ['.json', '.txt', '.csv']) assert.ok(importInput.getAttribute('accept').includes(extension));
 
   const updPromise = window.StarCubeNative.checkUpdate();
   assert.equal(calls.updates.length, 1);

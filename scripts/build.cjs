@@ -9,6 +9,7 @@ const template = fs.readFileSync(path.join(buildDir, 'template.html'), 'utf8');
 const stats = fs.readFileSync(path.join(buildDir, 'stats.js'), 'utf8');
 const review = fs.readFileSync(path.join(buildDir, 'review.js'), 'utf8');
 const store = fs.readFileSync(path.join(buildDir, 'store.js'), 'utf8');
+const importers = fs.readFileSync(path.join(buildDir, 'importers.js'), 'utf8');
 const audio = fs.readFileSync(path.join(buildDir, 'audio.js'), 'utf8');
 const backup = fs.readFileSync(path.join(buildDir, 'backup.js'), 'utf8');
 const puzzles = fs.readFileSync(path.join(buildDir, 'puzzles.js'), 'utf8');
@@ -26,7 +27,7 @@ function escapeForInlineScript(source) {
   return source.replace(/<\/script/gi, '<\\/script');
 }
 
-const appSource = [stats, review, store, audio, backup, puzzles, poster, formulaCatalog, formulaMoves, formulaTrainer, cube3d, crossSolver, formulas, app].join('\n');
+const appSource = [stats, review, store, importers, audio, backup, puzzles, poster, formulaCatalog, formulaMoves, formulaTrainer, cube3d, crossSolver, formulas, app].join('\n');
 const appScripts = escapeForInlineScript(appSource);
 const solverSource = escapeForInlineScript(solver);
 new Function(appSource);

@@ -2071,8 +2071,8 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
       </section>
       <div class="workspace-tools"><p class="storage-caption">本机数据 <span aria-hidden="true">/</span> 全部分组备份</p><section class="data-tools" aria-label="成绩备份">
         <button id="exportData" class="small-btn" type="button">导出备份</button>
-        <button id="importData" class="small-btn" type="button" title="合并导入 StarCube JSON，重复成绩会跳过，最大 10 MB">导入合并</button>
-        <input id="importFile" type="file" accept=".json,application/json" hidden>
+        <button id="importData" class="small-btn" type="button" title="合并导入 StarCube JSON、csTimer JSON 或 Twisty Timer TXT/CSV，重复成绩会跳过，最大 10 MB">导入合并</button>
+        <input id="importFile" type="file" accept=".json,.txt,.csv,application/json,text/plain,text/csv" hidden>
         <p id="dataFeedback" class="data-feedback" role="status" aria-live="polite"></p>
       </section></div>
       <aside id="backupReminder" class="backup-reminder" aria-label="备份提醒" hidden><p id="backupMessage"></p><button id="backupExport" class="small-btn" type="button">导出备份</button><button id="backupLater" class="small-btn" type="button">稍后提醒</button></aside>

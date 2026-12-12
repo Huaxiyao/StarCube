@@ -99,7 +99,7 @@ function harness(options = {}) {
     requestAnimationFrame:raf,cancelAnimationFrame:caf,
     Blob:class{constructor(parts,settings){this.parts=parts;this.type=settings&&settings.type;}},URL:{createObjectURL(blob){const url='blob:test-app-regression-'+(++urlSequence);blobUrls.set(url,blob);return url;},revokeObjectURL(url){blobUrls.delete(url);}},Date:HarnessDate,Math,JSON,String,Array,Object,Number,Map,Set,Infinity,isFinite};
   vm.createContext(context);
-  for(const name of ['stats.js','review.js','store.js','audio.js','backup.js','puzzles.js','poster.js','formula-catalog.js','formula-moves.js','formula-trainer.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
+  for(const name of ['stats.js','review.js','store.js','importers.js','audio.js','backup.js','puzzles.js','poster.js','formula-catalog.js','formula-moves.js','formula-trainer.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
     const file=path.join(__dirname,'../src',name);
     if(name==='store.js'&&!fs.existsSync(file))continue;
     if(name==='app.js'&&options.audioFactory)window.StarCubeAudio={create:options.audioFactory};
@@ -411,6 +411,71 @@ test('editable name, select and contenteditable keys do not trigger timer or sho
     const down=h.key('keydown',key,{target});h.key('keyup',key,{target});assert.ok(!down.defaultPrevented);h.advance(400);
   }
   assert.equal(h.requests().length,before);assert.equal(h.readRecords()[0].penalty,'ok');assert.equal(h.text('status'),'就绪');
+});
+
+async function importFile(h, filename, raw) {
+  const file=h.document.getElementById('importFile');
+  file.files=[{name:filename,size:Buffer.byteLength(raw),text:()=>Promise.resolve(raw)}];
+  file.dispatch('change');
+  await new Promise(resolve=>setImmediate(resolve));
+}
+
+test('csTimer file import merges independent puzzle groups, reports dirty rows and deduplicates retries',async()=>{
+  const h=harness({records:[record(0,9000)]});
+  const raw=JSON.stringify({properties:{sessionData:[['三阶练习','333'],['二阶练习','222'],['空训练','333']]},
+    session1:[[[0,12340],'R U','note',1777627200],[[2000,15000],'F R','',1777627201]],
+    session2:[[[0,8000],'R U','',1777627200],null],session3:[]});
+  await importFile(h,'cstimer.json',raw);
+  assert.match(h.text('dataFeedback'),/已导入 3 条，跳过 2 条/);
+  assert.match(h.text('dataFeedback'),/新增 2 个训练/);
+  assert.equal(h.readRecords().length,4);
+  assert.equal(h.readRecords().find(row=>row.ms===9000).groupId,'default');
+  assert.equal(h.window.StarCubeStore.create({storage:h.storage}).load().groups.find(g=>g.name==='二阶练习').puzzle,'222');
+  await importFile(h,'cstimer.json',raw);
+  assert.match(h.text('dataFeedback'),/已导入 0 条，跳过 5 条/);
+  assert.match(h.text('dataFeedback'),/合并 2 个外部训练/);
+  assert.equal(h.readRecords().length,4);
+  h.click('exportData');
+  const exported=h.exportedPayloads().at(-1);
+  assert.equal(exported.format,'starcube');assert.equal(exported.version,3);assert.equal(exported.records.length,4);
+});
+
+test('Twisty TXT/CSV import stays out of the default group and preserves penalties and comments',async()=>{
+  const h=harness({records:[record(0,9000)]});
+  const raw='Time;Scramble;Date;Comment\n"12.34";"R U;\' F2";"2026-05-01T12:00:00Z";"first"\n"1:05.23";"R U";"2026-05-02T12:00:00Z";""\n"DNF";"F2";"2026-05-03T12:00:00Z";"failed"';
+  await importFile(h,'twisty-history.csv',raw);
+  assert.match(h.text('dataFeedback'),/已导入 3 条/);
+  assert.match(h.text('dataFeedback'),/新增 1 个训练/);
+  const saved=h.readRecords(),group=h.window.StarCubeStore.create({storage:h.storage}).load().groups.find(g=>g.name==='Twisty Timer · twisty-history');
+  assert.ok(group);assert.equal(saved.filter(row=>row.groupId===group.id).length,3);
+  assert.equal(saved.find(row=>row.ms===9000).groupId,'default');
+  assert.equal(saved.find(row=>row.ms===65230).scramble,'R U');
+  assert.equal(saved.find(row=>row.penalty==='dnf').ms,0);
+  assert.equal(saved.find(row=>row.ms===12340).note,'first');
+  await importFile(h,'twisty-history.csv',raw);
+  assert.match(h.text('dataFeedback'),/已导入 0 条，跳过 3 条/);
+  assert.equal(h.readRecords().length,4);
+});
+
+test('malformed, empty, oversized and unreadable imports preserve every existing storage byte',async()=>{
+  for(const fixture of [{name:'empty.json',raw:''},{name:'broken.json',raw:'{broken'},
+    {name:'unknown.json',raw:'{"hello":"world"}'},{name:'broken.csv',raw:'"12.34;R U'},
+    {name:'huge.txt',raw:'x'.repeat(10*1024*1024+1)}]) {
+    const h=harness({records:[record(0)]}),before=new Map(h.entries);
+    await importFile(h,fixture.name,fixture.raw);
+    assert.match(h.text('dataFeedback'),/导入失败：|文件超过 10 MB/);
+    assert.deepEqual(h.entries,before,fixture.name);
+    assert.equal(h.readRecords().length,1);
+  }
+  const h=harness({records:[record(0)]}),before=new Map(h.entries),file=h.document.getElementById('importFile');
+  file.files=[{name:'read-error.txt',size:10,text:()=>Promise.reject(new Error('无法读取文件'))}];file.dispatch('change');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(h.text('dataFeedback'),/无法读取文件/);assert.deepEqual(h.entries,before);
+});
+
+test('legacy JSON arrays still use the original strict import path through the file picker',async()=>{
+  const h=harness();await importFile(h,'legacy.json',JSON.stringify([record(0)]));
+  assert.match(h.text('dataFeedback'),/已导入 1 条/);assert.equal(h.readRecords().length,1);
 });
 
 test('import in progress disables grouping and new timing even with synthetic change events',()=>{

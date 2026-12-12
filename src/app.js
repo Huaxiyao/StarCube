@@ -4626,12 +4626,16 @@
     el.feedback.textContent = '正在校验备份…';
     render();
     file.text().then(function (raw) {
-      var result = store.importRecords(raw);
+      var parsed = window.StarCubeImporters.parse(raw, file.name);
+      var result = store.importRecords(parsed.backup);
+      var skipped = result.skipped + (parsed.stats.skipped || 0);
+      var importedGroups = parsed.stats.source === 'starcube' ? 0 : parsed.backup.groups.length;
       readStore();
       if (result.formulaStudyAdded && formulaPractice) formulaPractice.refreshStudy();
-      el.feedback.textContent = '已导入 ' + result.added + ' 条，跳过 ' + result.skipped + ' 条重复或已删除成绩' +
+      el.feedback.textContent = '已导入 ' + result.added + ' 条，跳过 ' + skipped + ' 条重复、已删除或损坏成绩' +
         (result.conflicts ? '，保留 ' + result.conflicts + ' 条编号冲突成绩' : '') +
         '；新增 ' + result.groupsAdded + ' 个训练' +
+        (importedGroups ? '，合并 ' + Math.max(0, importedGroups - result.groupsAdded) + ' 个外部训练' : '') +
         (result.groupConflicts ? '，另存 ' + result.groupConflicts + ' 个 ID 冲突训练' : '') +
         (result.recoveredGroups ? '，恢复 ' + result.recoveredGroups + ' 个缺失分组' : '') + '（同名训练保留独立身份）。' +
         (result.formulaStudyAdded ? '已补充 ' + result.formulaStudyAdded + ' 条公式的学习数据。' : '');

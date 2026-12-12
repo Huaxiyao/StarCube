@@ -256,7 +256,7 @@
   function relaxAndroidJsonPicker() {
     var input = document.getElementById('importFile');
     if (input) {
-      input.setAttribute('accept', 'application/json,text/plain,application/octet-stream,.json');
+      input.setAttribute('accept', '.json,.txt,.csv,application/json,text/plain,text/csv,application/octet-stream');
     }
   }
 
