@@ -41,6 +41,12 @@
   const key = (position, normal) => position.join(',') + '/' + normal.join(',');
   const indexes = new Map(stickers.map(({ position, normal }, index) => [key(position, normal), index]));
   const permutations = new Map();
+  // Left/right mirror reflects every sticker across the x = 0 plane. `reflectFacelets` keeps
+  // colours attached to their stickers; `mirrorFacelets` additionally swaps the two side-face
+  // colours (R/L by default) so the mirrored case stays in the standard colour scheme and can be
+  // built from a normal solved cube with the displayed setup moves.
+  const mirroredSticker = stickers.map(({ position, normal }) =>
+    indexes.get(key([-position[0], position[1], position[2]], [-normal[0], normal[1], normal[2]])));
 
   function describe(token) {
     const parsed = /^([URFDLB]w?|[MESxyz])([2']?)$/.exec(token);
@@ -77,7 +83,8 @@
     return [x * cos - y * sin, x * sin + y * cos, z];
   }
 
-  function apply(facelets, token) {
+  // Source index -> destination index for one token. Shared by apply and the mirror derivation.
+  function permutation(token) {
     if (!permutations.has(token)) {
       const { axis, layers, degrees } = describe(token);
       const direction = Math.sign(degrees);
@@ -92,8 +99,12 @@
       });
       permutations.set(token, mapping);
     }
+    return permutations.get(token);
+  }
+
+  function apply(facelets, token) {
     const next = [];
-    permutations.get(token).forEach((destination, index) => { next[destination] = facelets[index]; });
+    permutation(token).forEach((destination, index) => { next[destination] = facelets[index]; });
     return next.join('');
   }
 
@@ -102,7 +113,98 @@
     return token.endsWith("'") ? token.slice(0, -1) : token + "'";
   }
 
-  const api = { faces, stickers, solved, describe, parseAlgorithm, quarterTurn, rotatePoint, apply, inverse };
+  function normalizeToken(value) {
+    const moves = parseAlgorithm(value);
+    if (moves.length !== 1) throw new Error('请一次只传入一个魔方记号。');
+    return moves[0];
+  }
+
+  // Mirroring a move conjugates its permutation by the sticker reflection: q(i) = m(p(m(i))).
+  // Deriving the table from geometry keeps wide turns, slices and whole-cube rotations honest.
+  const tokenBases = ['U', 'R', 'F', 'D', 'L', 'B', 'Uw', 'Rw', 'Fw', 'Dw', 'Lw', 'Bw', 'M', 'E', 'S', 'x', 'y', 'z'];
+  const suffixes = ['', "'", '2'];
+  const tokenMirrors = new Map();
+  const tokenSignatures = new Map();
+  const allTokens = [];
+  for (const base of tokenBases) {
+    for (const suffix of suffixes) {
+      const token = base + suffix;
+      const signature = permutation(token).join(',');
+      if (tokenSignatures.has(signature)) throw new Error('魔方记号 ' + token + ' 与 ' + tokenSignatures.get(signature) + ' 的转动等价，无法唯一镜像。');
+      tokenSignatures.set(signature, token);
+      allTokens.push(token);
+    }
+  }
+  for (const token of allTokens) {
+    const mapping = permutation(token);
+    const reflected = mapping.map((_, index) => mirroredSticker[mapping[mirroredSticker[index]]]);
+    const mirrored = tokenSignatures.get(reflected.join(','));
+    if (!mirrored) throw new Error('无法推导魔方记号 ' + token + ' 的镜像。');
+    tokenMirrors.set(token, mirrored);
+  }
+
+  function checkFacelets(facelets) {
+    if (typeof facelets !== 'string' || facelets.length !== stickers.length) {
+      throw new Error('请输入 54 张贴纸的魔方状态。');
+    }
+  }
+
+  function reflectFacelets(facelets) {
+    checkFacelets(facelets);
+    const next = [];
+    for (let i = 0; i < mirroredSticker.length; i++) next[mirroredSticker[i]] = facelets[i];
+    return next.join('');
+  }
+
+  function mirrorFacelets(facelets, sides = 'RL') {
+    checkFacelets(facelets);
+    if (typeof sides !== 'string' || sides.length !== 2 || sides[0] === sides[1]) {
+      throw new Error('请提供两个互为对面的贴纸颜色。');
+    }
+    const swap = new Map([[sides[0], sides[1]], [sides[1], sides[0]]]);
+    const next = [];
+    for (let i = 0; i < mirroredSticker.length; i++) {
+      next[mirroredSticker[i]] = swap.get(facelets[i]) || facelets[i];
+    }
+    return next.join('');
+  }
+
+  function mirrorTokens(tokens) {
+    if (!Array.isArray(tokens)) throw new Error('请输入公式步法。');
+    return tokens.map(value => {
+      const token = normalizeToken(value);
+      const mirrored = tokenMirrors.get(token);
+      if (!mirrored) throw new Error('无法识别魔方记号 ' + value);
+      return mirrored;
+    });
+  }
+
+  function inverseTokens(tokens) {
+    if (!Array.isArray(tokens)) throw new Error('请输入公式步法。');
+    return tokens.map(value => inverse(normalizeToken(value))).reverse();
+  }
+
+  function mirrorAlgorithm(value) {
+    return mirrorTokens(parseAlgorithm(value)).join(' ');
+  }
+
+  function inverseAlgorithm(value) {
+    return inverseTokens(parseAlgorithm(value)).join(' ');
+  }
+
+  function transformAlgorithm(value, variant) {
+    const tokens = parseAlgorithm(value);
+    if (variant === 'original') return tokens.join(' ');
+    if (variant === 'mirror') return mirrorTokens(tokens).join(' ');
+    if (variant === 'inverse') return inverseTokens(tokens).join(' ');
+    throw new Error('未知的公式变换方式 ' + variant);
+  }
+
+  const api = {
+    faces, stickers, solved, describe, parseAlgorithm, quarterTurn, rotatePoint, apply, inverse,
+    mirrorFacelets, reflectFacelets, mirrorTokens, inverseTokens, mirrorAlgorithm, inverseAlgorithm,
+    transformAlgorithm
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.StarCubeFormulaMoves = api;
 })(typeof window !== 'undefined' ? window : globalThis);

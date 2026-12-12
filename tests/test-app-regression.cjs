@@ -2565,6 +2565,153 @@ test('Formula practice emits layered native haptics and respects haptics setting
   assert.deepEqual(haptics,[]);
 });
 
+test('Formula detail: original, left mirror and inverse stay in sync across moves, 3D setup and copy',()=>{
+  const copied=[],haptics=[];
+  const h=harness({
+    width:390,
+    clipboard:{writeText(text){copied.push(text);return Promise.resolve();}},
+    nativeBridge:{getVersion:()=>'2.6.0',haptic(kind){haptics.push(kind);}}
+  });
+  const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+  h.click('navFormulas');
+  h.document.getElementById('formulaSeriesList').children[1].click();
+  h.document.getElementById('formulaCases').children[0].click();
+  // The harness does not parse template.html, so seed the speed select with the app's default.
+  h.document.getElementById('formulaSpeed').value='400';
+
+  const FM=h.window.StarCubeFormulaMoves;
+  const run=(tokens,state=FM.solved)=>tokens.reduce(FM.apply,state);
+  const shown=()=>Array.from(h.document.getElementById('formulaMoves').children).map(node=>node.textContent);
+  const facelets=()=>h.document.getElementById('formulaOrbit').starCubeScene.inspect().facelets;
+  const buttons=()=>Array.from(h.document.getElementById('formulaVariant').children);
+  const pressed=()=>buttons().find(button=>button.getAttribute('aria-pressed')==='true').dataset.formulaVariant;
+  const press=value=>buttons().find(button=>button.dataset.formulaVariant===value).click();
+
+  const target=FM.parseAlgorithm("R U R' U R U2 R'");
+  const base=FM.parseAlgorithm("U R U' R'");
+  const setup=target.concat(FM.inverseAlgorithm("U R U' R'").split(' '));
+  const mirrorSetup=FM.mirrorTokens(setup);
+  const originalFacelets=run(setup);
+  const originalMoves=shown();
+
+  // 原式：详情页默认展示目录原公式与对应起手摆态
+  assert.equal(h.document.getElementById('formulaVariantBar').hidden,false);
+  assert.equal(buttons().length,3);
+  assert.deepEqual(buttons().map(button=>button.textContent),['原式','左手镜像','逆序']);
+  assert.equal(pressed(),'original');
+  assert.deepEqual(originalMoves,Array.from(base));
+  assert.equal(h.text('formulaVariantText'),"U R U' R'");
+  assert.equal(h.document.getElementById('formulaCopy').getAttribute('aria-label'),'复制当前公式（原式）');
+  assert.equal(facelets(),originalFacelets);
+
+  // 左手镜像：公式、起手摆态和 3D 场景同时切换，且起手态严格等于原起手态的镜面
+  haptics.length=0;
+  press('mirror');
+  const mirrorMoves=FM.mirrorTokens(base);
+  assert.deepEqual(haptics,['tap']);
+  assert.equal(pressed(),'mirror');
+  assert.deepEqual(shown(),Array.from(mirrorMoves));
+  assert.equal(h.text('formulaVariantText'),"左手镜像 · U' L' U L");
+  assert.equal(h.document.getElementById('formulaCopy').getAttribute('aria-label'),'复制当前公式（左手镜像）');
+  assert.equal(facelets(),run(mirrorSetup));
+  assert.equal(facelets(),FM.mirrorFacelets(originalFacelets));
+
+  // 逐步演示：下一步与直接跳到末步都必须落在镜像序列的状态上
+  h.click('formulaNext');
+  h.advance(500);
+  assert.equal(h.text('formulaStatus'),'第 1 / 4 步');
+  assert.equal(facelets(),run(mirrorSetup.concat(mirrorMoves.slice(0,1))));
+  assert.equal(h.document.getElementById('formulaMoves').children[0].getAttribute('aria-current'),'step');
+  h.document.getElementById('formulaMoves').children[3].click();
+  assert.equal(h.text('formulaStatus'),'第 4 / 4 步');
+  assert.equal(facelets(),run(mirrorSetup.concat(mirrorMoves)));
+  assert.equal(run(mirrorSetup.concat(mirrorMoves)),FM.mirrorFacelets(run(target)));
+
+  // 复制按钮跟随当前镜像公式，不受演示步数影响
+  h.click('formulaCopy');
+  return tick().then(()=>{
+    assert.equal(copied.at(-1),"U' L' U L");
+    assert.match(h.text('toast'),/已复制左手镜像公式/);
+
+    // 逆序：步法反写、起手摆态按目标阶段重新推导，演示终点回到目标阶段
+    haptics.length=0;
+    press('inverse');
+    const inverseMoves=FM.inverseTokens(base);
+    const inverseSetup=target.concat(FM.inverseTokens(inverseMoves));
+    assert.deepEqual(haptics,['tap']);
+    assert.equal(pressed(),'inverse');
+    assert.deepEqual(shown(),Array.from(inverseMoves));
+    assert.equal(h.text('formulaVariantText'),"逆序 · R U R' U'");
+    assert.deepEqual(Array.from(inverseMoves),["R","U","R'","U'"]);
+    assert.equal(facelets(),run(inverseSetup));
+    h.document.getElementById('formulaMoves').children[3].click();
+    assert.equal(facelets(),run(target));
+    h.click('formulaCopy');
+    return tick().then(()=>{
+      assert.equal(copied.at(-1),"R U R' U'");
+      assert.match(h.text('toast'),/已复制逆序公式/);
+
+      // 切回原式必须逐字节恢复，且双重变换恒等
+      press('original');
+      assert.equal(pressed(),'original');
+      assert.deepEqual(shown(),originalMoves);
+      assert.equal(facelets(),originalFacelets);
+      assert.equal(h.text('formulaVariantText'),"U R U' R'");
+      assert.equal(FM.mirrorAlgorithm(FM.mirrorAlgorithm("U R U' R'")),"U R U' R'");
+      assert.equal(FM.inverseAlgorithm(FM.inverseAlgorithm("U R U' R'")),"U R U' R'");
+
+      // 自定义公式：保存后镜像/逆序都基于自定义步法；进入编辑自动回到原式并展示可编辑的基础步法
+      h.click('formulaEditCustom');
+      assert.equal(pressed(),'original');
+      assert.deepEqual(shown(),Array.from(base));
+      h.document.getElementById('formulaCustomInput').value="R U R'";
+      h.document.getElementById('formulaCustomForm').dispatch('submit');
+      assert.deepEqual(shown(),["R","U","R'"]);
+      assert.equal(h.text('formulaVariantText'),"R U R'");
+
+      press('mirror');
+      const custom=FM.parseAlgorithm("R U R'");
+      const customSetup=target.concat(FM.inverseTokens(custom));
+      assert.deepEqual(shown(),["L'","U'","L"]);
+      assert.equal(facelets(),run(FM.mirrorTokens(customSetup)));
+      assert.equal(facelets(),FM.mirrorFacelets(run(customSetup)));
+      h.click('formulaEditCustom');
+      assert.equal(pressed(),'original');
+      assert.equal(h.document.getElementById('formulaCustomInput').value,"R U R'");
+      assert.ok(buttons().every(button=>button.disabled),'编辑自定义公式期间锁定变换按钮');
+      press('mirror');
+      assert.equal(pressed(),'original');
+      h.click('formulaCancelCustom');
+      assert.ok(buttons().every(button=>!button.disabled),'退出编辑后恢复变换按钮');
+      assert.equal(pressed(),'original');
+      assert.deepEqual(shown(),["R","U","R'"]);
+
+      press('inverse');
+      assert.deepEqual(shown(),["R","U'","R'"]);
+      assert.equal(facelets(),run(target.concat(custom)));
+      h.click('formulaCopy');
+      return tick().then(()=>{
+        assert.equal(copied.at(-1),"R U' R'");
+        assert.match(h.text('toast'),/已复制逆序公式/);
+
+        // 切到另一条公式后变换状态归零，复制与演示都使用新公式原式
+        h.click('formulaBack');
+        h.document.getElementById('formulaCases').children[1].click();
+        assert.equal(pressed(),'original');
+        assert.deepEqual(shown(),Array.from(FM.parseAlgorithm("F R' F' R")));
+        assert.equal(h.text('formulaVariantText'),"F R' F' R");
+
+        // Cross 助手不是目录公式，变换条必须隐藏
+        h.click('formulaBack');
+        h.document.getElementById('crossScrambleInput').value='';
+        h.document.getElementById('formulaSeriesList').children[0].click();
+        assert.equal(h.document.getElementById('formulaVariantBar').hidden,true);
+        assert.equal(h.document.getElementById('formulaCrossBar').hidden,false);
+      });
+    });
+  });
+});
+
 test('Formula trainer setup: entries on both pages, live pool, series/status/favorite filters and empty-pool guard',()=>{
   const h=harness({width:390});
   h.click('navFormulas');

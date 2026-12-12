@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const { solved, apply, describe, inverse } = root.StarCubeFormulaMoves;
+  const { solved, apply, describe, inverse, parseAlgorithm, mirrorTokens, inverseTokens } = root.StarCubeFormulaMoves;
   const catalog = root.StarCubeFormulaCatalog;
   const CrossSolver = root.StarCubeCrossSolver || null;
   const Cube3D = root.StarCubeCube3D;
@@ -232,6 +232,10 @@
     const customForm = byId('CustomForm');
     const customInput = byId('CustomInput');
     const studyFeedback = byId('StudyFeedback');
+    const variantBar = byId('VariantBar');
+    const variantHost = byId('Variant');
+    const variantText = byId('VariantText');
+    const copyButton = byId('Copy');
     const orbitHelp = byId('OrbitHelp');
     const orbit = byId('Orbit');
     const turnBadge = createTurnBadge(doc);
@@ -306,6 +310,9 @@
     let onlyFavorites = false;
     let lastCameraResetHapticAt = 0;
     const seriesProgress = new Map();
+    const variantLabels = { original: '原式', mirror: '左手镜像', inverse: '逆序' };
+    const variantButtons = new Map();
+    let variant = 'original';
 
     // 通过原生桥接或上层开关触发轻触觉反馈，支持 ready（刻度）与 tap（按键）
     function triggerHaptic(kind) {
@@ -317,6 +324,16 @@
       if (nativeBridge && typeof nativeBridge.haptic === 'function') {
         try { nativeBridge.haptic(kind); } catch (err) {}
       }
+    }
+
+    for (const [value, label] of Object.entries(variantLabels)) {
+      const button = element(doc, 'button', 'formula-variant-btn', label);
+      button.type = 'button';
+      button.dataset.formulaVariant = value;
+      button.setAttribute('aria-pressed', String(variant === value));
+      button.addEventListener('click', () => selectVariant(value));
+      variantHost.append(button);
+      variantButtons.set(value, button);
     }
 
     function syncSkin(value) {
@@ -540,10 +557,52 @@
       if (editing) {
         pause();
         finishTurn();
+        // The editor always shows the stored base algorithm, so return to the original variant
+        // before the textarea is filled to avoid showing a transformed sequence as editable text.
+        if (variant !== 'original') {
+          variant = 'original';
+          renderStudyControls();
+        }
         const custom = studyFor(selected.id).custom;
         customInput.value = custom ? custom.algorithm : selected.defaultAlgorithm;
         customInput.focus();
       } else if (restoreFocus) editCustom.focus();
+      renderVariantControls();
+    }
+
+    function variantMoves(baseMoves) {
+      if (variant === 'mirror') return mirrorTokens(baseMoves);
+      if (variant === 'inverse') return inverseTokens(baseMoves);
+      return baseMoves.slice();
+    }
+
+    // A mirrored demo starts from the mirrored setup, so the mirrored algorithm ends on the
+    // mirrored target. The inverse demo keeps the series target and reverses the formula instead.
+    function variantSetup(baseMoves, moves) {
+      return variant === 'mirror' ? mirrorTokens(setupMoves(collection, baseMoves)) : setupMoves(collection, moves);
+    }
+
+    function renderVariantControls() {
+      const editing = !customForm.hidden;
+      for (const [value, button] of variantButtons) {
+        button.disabled = editing;
+        button.setAttribute('aria-pressed', String(variant === value));
+      }
+      if (copyButton) {
+        copyButton.disabled = editing || !(selected && selected.algorithm);
+        copyButton.setAttribute('aria-label', '复制当前公式（' + variantLabels[variant] + '）');
+      }
+      if (variantText) {
+        const text = selected && selected.algorithm ? selected.algorithm : '';
+        variantText.textContent = text ? (variant === 'original' ? '' : variantLabels[variant] + ' · ') + text : '';
+      }
+    }
+
+    function selectVariant(value) {
+      if (!customForm.hidden || variant === value || !variantLabels[value]) return;
+      variant = value;
+      triggerHaptic('tap');
+      renderStudyControls();
     }
 
     function renderStudyControls() {
@@ -557,12 +616,17 @@
       if (orbitHelp) orbitHelp.innerHTML = (study.custom?.active ? '自定义练习局面' : '起始朝向 · 顶黄 / 前绿') + orbitHint;
 
       const algorithm = activeAlgorithm(selected.defaultAlgorithm, study);
-      if (algorithm !== selected.algorithm) {
-        selected.algorithm = algorithm;
-        selected.moves = algorithm.split(' ');
-        selected.setup = setupMoves(collection, selected.moves);
-        changeMode(mode);
-      }
+      const baseMoves = parseAlgorithm(algorithm);
+      const moves = variantMoves(baseMoves);
+      const displayed = moves.join(' ');
+      const changed = selected.variant !== variant || displayed !== selected.algorithm;
+      selected.variant = variant;
+      selected.baseAlgorithm = algorithm;
+      selected.algorithm = displayed;
+      selected.moves = moves;
+      selected.setup = variantSetup(baseMoves, moves);
+      renderVariantControls();
+      if (changed) changeMode(mode);
     }
 
     function refreshStudy() {
@@ -598,6 +662,8 @@
     function openCase(entry) {
       isCrossMode = false;
       if (crossBar) crossBar.hidden = true;
+      if (variantBar) variantBar.hidden = false;
+      variant = 'original';
       if (!scene) scene = createScene(byId('Orbit'));
       scene.resetCamera();
       title.textContent = entry.name;
@@ -924,6 +990,7 @@
       collection = series[0];
       selectedSeriesButton = triggerButton || crossSeriesButton || null;
       if (crossBar) crossBar.hidden = false;
+      if (variantBar) variantBar.hidden = true;
       studyPanel.hidden = true;
       setEditing(false);
       if (!scene) scene = createScene(byId('Orbit'));
@@ -1139,6 +1206,16 @@
       onlyFavorites = !onlyFavorites;
       favoritesFilter.setAttribute('aria-pressed', String(onlyFavorites));
       filterCases();
+    });
+    if (copyButton) copyButton.addEventListener('click', () => {
+      if (!selected || isCrossMode || !selected.algorithm) return;
+      triggerHaptic('tap');
+      const message = '已复制' + (variant === 'original' ? '原公式' : variantLabels[variant] + '公式');
+      if (typeof hooks.copyText === 'function') {
+        hooks.copyText(selected.algorithm, message);
+      } else if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        root.navigator.clipboard.writeText(selected.algorithm).catch(() => {});
+      }
     });
     favorite.addEventListener('click', () => {
       triggerHaptic('tap');

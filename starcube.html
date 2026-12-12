@@ -1136,6 +1136,15 @@ html[data-cube-skin="contrast"] {
 .formula-study-help,.formula-study-feedback { margin:0; color:var(--muted); font-size:.84rem; line-height:1.45; }
 .formula-study-feedback:empty { display:none; }
 .formula-study-feedback.is-error { color:var(--red-text); }
+.formula-variant-bar { margin:0 0 16px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel); display:grid; gap:7px; }
+.formula-variant-row { display:flex; align-items:center; gap:8px; }
+.formula-variant { flex:1 1 auto; min-width:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; padding:3px; border-radius:var(--radius-control); background:var(--control); }
+.formula-variant button { min-width:0; min-height:34px; padding:0 6px; border:0; border-radius:8px; background:transparent; color:var(--muted); font:inherit; font-size:.82rem; white-space:nowrap; }
+.formula-variant button[aria-pressed="true"] { background:var(--panel); color:var(--text); box-shadow:var(--shadow-sm); font-weight:700; }
+.formula-variant button:active { transform:scale(.97); }
+.formula-copy-btn { flex:none; min-height:40px; padding-inline:12px; }
+.formula-variant-text { margin:0; font-family:var(--mono); font-size:.84rem; line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
+.formula-variant-text:empty { display:none; }
 .formula-cross-bar { margin:0 0 16px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel); display:flex; flex-direction:column; gap:10px; }
 .cross-input-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .cross-input-row input { flex:1 1 240px; min-width:0; min-height:42px; padding:8px 12px; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); font:500 0.88rem var(--mono); }
@@ -1328,6 +1337,10 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
   .formula-study { gap:6px; margin:0 0 10px; }
   .formula-study-row { gap:6px; }
   .formula-study select,.formula-study button { min-height:38px; padding-block:5px; font-size:.82rem; }
+  .formula-variant-bar { margin-bottom:10px; padding:8px 10px; gap:6px; }
+  .formula-variant button { min-height:36px; font-size:.8rem; }
+  .formula-copy-btn { min-height:38px; padding-inline:10px; font-size:.82rem; }
+  .formula-variant-text { font-size:.8rem; line-height:1.4; }
   .formula-cross-bar { margin-bottom:10px; padding:10px 12px; gap:8px; }
   .cross-input-row input { min-height:38px; font-size:.84rem; }
   .cross-input-actions { width:100%; }
@@ -1875,6 +1888,13 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
             </div>
             <p id="crossBlindStats" class="cross-blind-stats"></p>
           </div>
+        </section>
+        <section id="formulaVariantBar" class="formula-variant-bar" aria-label="公式变换与复制" hidden>
+          <div class="formula-variant-row">
+            <div id="formulaVariant" class="formula-variant" role="group" aria-label="公式变换"></div>
+            <button id="formulaCopy" class="small-btn formula-copy-btn" type="button" aria-label="复制当前公式">复制</button>
+          </div>
+          <p id="formulaVariantText" class="formula-variant-text" aria-live="polite"></p>
         </section>
         <div class="formula-workspace">
           <div class="formula-stage">
@@ -8569,6 +8589,12 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   const key = (position, normal) => position.join(',') + '/' + normal.join(',');
   const indexes = new Map(stickers.map(({ position, normal }, index) => [key(position, normal), index]));
   const permutations = new Map();
+  // Left/right mirror reflects every sticker across the x = 0 plane. `reflectFacelets` keeps
+  // colours attached to their stickers; `mirrorFacelets` additionally swaps the two side-face
+  // colours (R/L by default) so the mirrored case stays in the standard colour scheme and can be
+  // built from a normal solved cube with the displayed setup moves.
+  const mirroredSticker = stickers.map(({ position, normal }) =>
+    indexes.get(key([-position[0], position[1], position[2]], [-normal[0], normal[1], normal[2]])));
 
   function describe(token) {
     const parsed = /^([URFDLB]w?|[MESxyz])([2']?)$/.exec(token);
@@ -8605,7 +8631,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return [x * cos - y * sin, x * sin + y * cos, z];
   }
 
-  function apply(facelets, token) {
+  // Source index -> destination index for one token. Shared by apply and the mirror derivation.
+  function permutation(token) {
     if (!permutations.has(token)) {
       const { axis, layers, degrees } = describe(token);
       const direction = Math.sign(degrees);
@@ -8620,8 +8647,12 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       });
       permutations.set(token, mapping);
     }
+    return permutations.get(token);
+  }
+
+  function apply(facelets, token) {
     const next = [];
-    permutations.get(token).forEach((destination, index) => { next[destination] = facelets[index]; });
+    permutation(token).forEach((destination, index) => { next[destination] = facelets[index]; });
     return next.join('');
   }
 
@@ -8630,7 +8661,98 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return token.endsWith("'") ? token.slice(0, -1) : token + "'";
   }
 
-  const api = { faces, stickers, solved, describe, parseAlgorithm, quarterTurn, rotatePoint, apply, inverse };
+  function normalizeToken(value) {
+    const moves = parseAlgorithm(value);
+    if (moves.length !== 1) throw new Error('请一次只传入一个魔方记号。');
+    return moves[0];
+  }
+
+  // Mirroring a move conjugates its permutation by the sticker reflection: q(i) = m(p(m(i))).
+  // Deriving the table from geometry keeps wide turns, slices and whole-cube rotations honest.
+  const tokenBases = ['U', 'R', 'F', 'D', 'L', 'B', 'Uw', 'Rw', 'Fw', 'Dw', 'Lw', 'Bw', 'M', 'E', 'S', 'x', 'y', 'z'];
+  const suffixes = ['', "'", '2'];
+  const tokenMirrors = new Map();
+  const tokenSignatures = new Map();
+  const allTokens = [];
+  for (const base of tokenBases) {
+    for (const suffix of suffixes) {
+      const token = base + suffix;
+      const signature = permutation(token).join(',');
+      if (tokenSignatures.has(signature)) throw new Error('魔方记号 ' + token + ' 与 ' + tokenSignatures.get(signature) + ' 的转动等价，无法唯一镜像。');
+      tokenSignatures.set(signature, token);
+      allTokens.push(token);
+    }
+  }
+  for (const token of allTokens) {
+    const mapping = permutation(token);
+    const reflected = mapping.map((_, index) => mirroredSticker[mapping[mirroredSticker[index]]]);
+    const mirrored = tokenSignatures.get(reflected.join(','));
+    if (!mirrored) throw new Error('无法推导魔方记号 ' + token + ' 的镜像。');
+    tokenMirrors.set(token, mirrored);
+  }
+
+  function checkFacelets(facelets) {
+    if (typeof facelets !== 'string' || facelets.length !== stickers.length) {
+      throw new Error('请输入 54 张贴纸的魔方状态。');
+    }
+  }
+
+  function reflectFacelets(facelets) {
+    checkFacelets(facelets);
+    const next = [];
+    for (let i = 0; i < mirroredSticker.length; i++) next[mirroredSticker[i]] = facelets[i];
+    return next.join('');
+  }
+
+  function mirrorFacelets(facelets, sides = 'RL') {
+    checkFacelets(facelets);
+    if (typeof sides !== 'string' || sides.length !== 2 || sides[0] === sides[1]) {
+      throw new Error('请提供两个互为对面的贴纸颜色。');
+    }
+    const swap = new Map([[sides[0], sides[1]], [sides[1], sides[0]]]);
+    const next = [];
+    for (let i = 0; i < mirroredSticker.length; i++) {
+      next[mirroredSticker[i]] = swap.get(facelets[i]) || facelets[i];
+    }
+    return next.join('');
+  }
+
+  function mirrorTokens(tokens) {
+    if (!Array.isArray(tokens)) throw new Error('请输入公式步法。');
+    return tokens.map(value => {
+      const token = normalizeToken(value);
+      const mirrored = tokenMirrors.get(token);
+      if (!mirrored) throw new Error('无法识别魔方记号 ' + value);
+      return mirrored;
+    });
+  }
+
+  function inverseTokens(tokens) {
+    if (!Array.isArray(tokens)) throw new Error('请输入公式步法。');
+    return tokens.map(value => inverse(normalizeToken(value))).reverse();
+  }
+
+  function mirrorAlgorithm(value) {
+    return mirrorTokens(parseAlgorithm(value)).join(' ');
+  }
+
+  function inverseAlgorithm(value) {
+    return inverseTokens(parseAlgorithm(value)).join(' ');
+  }
+
+  function transformAlgorithm(value, variant) {
+    const tokens = parseAlgorithm(value);
+    if (variant === 'original') return tokens.join(' ');
+    if (variant === 'mirror') return mirrorTokens(tokens).join(' ');
+    if (variant === 'inverse') return inverseTokens(tokens).join(' ');
+    throw new Error('未知的公式变换方式 ' + variant);
+  }
+
+  const api = {
+    faces, stickers, solved, describe, parseAlgorithm, quarterTurn, rotatePoint, apply, inverse,
+    mirrorFacelets, reflectFacelets, mirrorTokens, inverseTokens, mirrorAlgorithm, inverseAlgorithm,
+    transformAlgorithm
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.StarCubeFormulaMoves = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -10357,7 +10479,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 (function (root) {
   'use strict';
 
-  const { solved, apply, describe, inverse } = root.StarCubeFormulaMoves;
+  const { solved, apply, describe, inverse, parseAlgorithm, mirrorTokens, inverseTokens } = root.StarCubeFormulaMoves;
   const catalog = root.StarCubeFormulaCatalog;
   const CrossSolver = root.StarCubeCrossSolver || null;
   const Cube3D = root.StarCubeCube3D;
@@ -10588,6 +10710,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     const customForm = byId('CustomForm');
     const customInput = byId('CustomInput');
     const studyFeedback = byId('StudyFeedback');
+    const variantBar = byId('VariantBar');
+    const variantHost = byId('Variant');
+    const variantText = byId('VariantText');
+    const copyButton = byId('Copy');
     const orbitHelp = byId('OrbitHelp');
     const orbit = byId('Orbit');
     const turnBadge = createTurnBadge(doc);
@@ -10662,6 +10788,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     let onlyFavorites = false;
     let lastCameraResetHapticAt = 0;
     const seriesProgress = new Map();
+    const variantLabels = { original: '原式', mirror: '左手镜像', inverse: '逆序' };
+    const variantButtons = new Map();
+    let variant = 'original';
 
     // 通过原生桥接或上层开关触发轻触觉反馈，支持 ready（刻度）与 tap（按键）
     function triggerHaptic(kind) {
@@ -10673,6 +10802,16 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (nativeBridge && typeof nativeBridge.haptic === 'function') {
         try { nativeBridge.haptic(kind); } catch (err) {}
       }
+    }
+
+    for (const [value, label] of Object.entries(variantLabels)) {
+      const button = element(doc, 'button', 'formula-variant-btn', label);
+      button.type = 'button';
+      button.dataset.formulaVariant = value;
+      button.setAttribute('aria-pressed', String(variant === value));
+      button.addEventListener('click', () => selectVariant(value));
+      variantHost.append(button);
+      variantButtons.set(value, button);
     }
 
     function syncSkin(value) {
@@ -10896,10 +11035,52 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (editing) {
         pause();
         finishTurn();
+        // The editor always shows the stored base algorithm, so return to the original variant
+        // before the textarea is filled to avoid showing a transformed sequence as editable text.
+        if (variant !== 'original') {
+          variant = 'original';
+          renderStudyControls();
+        }
         const custom = studyFor(selected.id).custom;
         customInput.value = custom ? custom.algorithm : selected.defaultAlgorithm;
         customInput.focus();
       } else if (restoreFocus) editCustom.focus();
+      renderVariantControls();
+    }
+
+    function variantMoves(baseMoves) {
+      if (variant === 'mirror') return mirrorTokens(baseMoves);
+      if (variant === 'inverse') return inverseTokens(baseMoves);
+      return baseMoves.slice();
+    }
+
+    // A mirrored demo starts from the mirrored setup, so the mirrored algorithm ends on the
+    // mirrored target. The inverse demo keeps the series target and reverses the formula instead.
+    function variantSetup(baseMoves, moves) {
+      return variant === 'mirror' ? mirrorTokens(setupMoves(collection, baseMoves)) : setupMoves(collection, moves);
+    }
+
+    function renderVariantControls() {
+      const editing = !customForm.hidden;
+      for (const [value, button] of variantButtons) {
+        button.disabled = editing;
+        button.setAttribute('aria-pressed', String(variant === value));
+      }
+      if (copyButton) {
+        copyButton.disabled = editing || !(selected && selected.algorithm);
+        copyButton.setAttribute('aria-label', '复制当前公式（' + variantLabels[variant] + '）');
+      }
+      if (variantText) {
+        const text = selected && selected.algorithm ? selected.algorithm : '';
+        variantText.textContent = text ? (variant === 'original' ? '' : variantLabels[variant] + ' · ') + text : '';
+      }
+    }
+
+    function selectVariant(value) {
+      if (!customForm.hidden || variant === value || !variantLabels[value]) return;
+      variant = value;
+      triggerHaptic('tap');
+      renderStudyControls();
     }
 
     function renderStudyControls() {
@@ -10913,12 +11094,17 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (orbitHelp) orbitHelp.innerHTML = (study.custom?.active ? '自定义练习局面' : '起始朝向 · 顶黄 / 前绿') + orbitHint;
 
       const algorithm = activeAlgorithm(selected.defaultAlgorithm, study);
-      if (algorithm !== selected.algorithm) {
-        selected.algorithm = algorithm;
-        selected.moves = algorithm.split(' ');
-        selected.setup = setupMoves(collection, selected.moves);
-        changeMode(mode);
-      }
+      const baseMoves = parseAlgorithm(algorithm);
+      const moves = variantMoves(baseMoves);
+      const displayed = moves.join(' ');
+      const changed = selected.variant !== variant || displayed !== selected.algorithm;
+      selected.variant = variant;
+      selected.baseAlgorithm = algorithm;
+      selected.algorithm = displayed;
+      selected.moves = moves;
+      selected.setup = variantSetup(baseMoves, moves);
+      renderVariantControls();
+      if (changed) changeMode(mode);
     }
 
     function refreshStudy() {
@@ -10954,6 +11140,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     function openCase(entry) {
       isCrossMode = false;
       if (crossBar) crossBar.hidden = true;
+      if (variantBar) variantBar.hidden = false;
+      variant = 'original';
       if (!scene) scene = createScene(byId('Orbit'));
       scene.resetCamera();
       title.textContent = entry.name;
@@ -11280,6 +11468,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       collection = series[0];
       selectedSeriesButton = triggerButton || crossSeriesButton || null;
       if (crossBar) crossBar.hidden = false;
+      if (variantBar) variantBar.hidden = true;
       studyPanel.hidden = true;
       setEditing(false);
       if (!scene) scene = createScene(byId('Orbit'));
@@ -11495,6 +11684,16 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       onlyFavorites = !onlyFavorites;
       favoritesFilter.setAttribute('aria-pressed', String(onlyFavorites));
       filterCases();
+    });
+    if (copyButton) copyButton.addEventListener('click', () => {
+      if (!selected || isCrossMode || !selected.algorithm) return;
+      triggerHaptic('tap');
+      const message = '已复制' + (variant === 'original' ? '原公式' : variantLabels[variant] + '公式');
+      if (typeof hooks.copyText === 'function') {
+        hooks.copyText(selected.algorithm, message);
+      } else if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        root.navigator.clipboard.writeText(selected.algorithm).catch(() => {});
+      }
     });
     favorite.addEventListener('click', () => {
       triggerHaptic('tap');

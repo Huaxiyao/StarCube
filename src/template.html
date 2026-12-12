@@ -1136,6 +1136,15 @@ html[data-cube-skin="contrast"] {
 .formula-study-help,.formula-study-feedback { margin:0; color:var(--muted); font-size:.84rem; line-height:1.45; }
 .formula-study-feedback:empty { display:none; }
 .formula-study-feedback.is-error { color:var(--red-text); }
+.formula-variant-bar { margin:0 0 16px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel); display:grid; gap:7px; }
+.formula-variant-row { display:flex; align-items:center; gap:8px; }
+.formula-variant { flex:1 1 auto; min-width:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; padding:3px; border-radius:var(--radius-control); background:var(--control); }
+.formula-variant button { min-width:0; min-height:34px; padding:0 6px; border:0; border-radius:8px; background:transparent; color:var(--muted); font:inherit; font-size:.82rem; white-space:nowrap; }
+.formula-variant button[aria-pressed="true"] { background:var(--panel); color:var(--text); box-shadow:var(--shadow-sm); font-weight:700; }
+.formula-variant button:active { transform:scale(.97); }
+.formula-copy-btn { flex:none; min-height:40px; padding-inline:12px; }
+.formula-variant-text { margin:0; font-family:var(--mono); font-size:.84rem; line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
+.formula-variant-text:empty { display:none; }
 .formula-cross-bar { margin:0 0 16px; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--panel); display:flex; flex-direction:column; gap:10px; }
 .cross-input-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .cross-input-row input { flex:1 1 240px; min-width:0; min-height:42px; padding:8px 12px; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); font:500 0.88rem var(--mono); }
@@ -1328,6 +1337,10 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
   .formula-study { gap:6px; margin:0 0 10px; }
   .formula-study-row { gap:6px; }
   .formula-study select,.formula-study button { min-height:38px; padding-block:5px; font-size:.82rem; }
+  .formula-variant-bar { margin-bottom:10px; padding:8px 10px; gap:6px; }
+  .formula-variant button { min-height:36px; font-size:.8rem; }
+  .formula-copy-btn { min-height:38px; padding-inline:10px; font-size:.82rem; }
+  .formula-variant-text { font-size:.8rem; line-height:1.4; }
   .formula-cross-bar { margin-bottom:10px; padding:10px 12px; gap:8px; }
   .cross-input-row input { min-height:38px; font-size:.84rem; }
   .cross-input-actions { width:100%; }
@@ -1875,6 +1888,13 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
             </div>
             <p id="crossBlindStats" class="cross-blind-stats"></p>
           </div>
+        </section>
+        <section id="formulaVariantBar" class="formula-variant-bar" aria-label="公式变换与复制" hidden>
+          <div class="formula-variant-row">
+            <div id="formulaVariant" class="formula-variant" role="group" aria-label="公式变换"></div>
+            <button id="formulaCopy" class="small-btn formula-copy-btn" type="button" aria-label="复制当前公式">复制</button>
+          </div>
+          <p id="formulaVariantText" class="formula-variant-text" aria-live="polite"></p>
         </section>
         <div class="formula-workspace">
           <div class="formula-stage">
