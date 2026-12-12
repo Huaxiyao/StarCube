@@ -3072,6 +3072,135 @@ test('CFOP 四段分段计时：4 次拍屏写入 splits，详情弹窗与复盘
   assert.deepEqual(JSON.parse(JSON.stringify(h.readRecords()[2].splits)),[1000,2020,1500,1000]);
 });
 
+function padTouch(h,action,pointerId,x=100){
+  h.nodes.get('pad').dispatch('pointer'+action,{pointerId,pointerType:'touch',clientX:x,clientY:210});
+}
+
+test('A second finger cannot hijack a hold and swipe-delete the latest record',()=>{
+  const h=harness({width:375,records:[record(0)]});
+  padTouch(h,'down',1);
+  padTouch(h,'down',2,280);
+  padTouch(h,'move',2,150);
+  padTouch(h,'up',2,150);
+  assert.equal(h.readRecords().length,1);
+  h.advance(350);
+  padTouch(h,'up',1);
+  assert.equal(status(h),'计时中');
+});
+
+test('Two-hand inspection and CFOP keep the split owner until its release even after debounce',()=>{
+  const h=harness({width:375,inspection:true});
+  h.click('twoHandToggle');h.click('cfopSplitsToggle');
+  padTouch(h,'down',1);padTouch(h,'down',2,600);
+  h.advance(360);padTouch(h,'up',1);padTouch(h,'up',2);
+  h.advance(1200);padTouch(h,'down',3);
+  padTouch(h,'down',4);padTouch(h,'up',4);
+  h.advance(300);padTouch(h,'down',5);padTouch(h,'up',5);
+  assert.match(h.text('subStatus'),/阶段 2\/4/);
+  padTouch(h,'up',3);
+  for(let i=6;i<=8;i++){
+    h.advance(400);padTouch(h,'down',i);padTouch(h,'up',i);
+  }
+  assert.deepEqual(Array.from(h.readRecords()[0].splits),[1200,700,400,400]);
+});
+
+test('Blur clears the single-thumb prompt and interrupted inspection explains two-hand restart',()=>{
+  const h=harness({width:375,inspection:true});
+  h.click('twoHandToggle');padTouch(h,'down',1);
+  h.window.dispatch('blur');
+  assert.doesNotMatch(h.text('subStatus'),/另一只/);
+  padTouch(h,'down',2);padTouch(h,'down',3,600);
+  h.advance(80);padTouch(h,'up',2);padTouch(h,'up',3);h.advance(100);
+  assert.match(h.text('subStatus'),/观察中.*双手/);
+});
+
+test('Hidden timer does not reveal live split durations',()=>{
+  const h=harness({width:375});
+  h.click('cfopSplitsToggle');h.click('hideTimerToggle');hold(h);
+  h.advance(1300);padTouch(h,'down',1);padTouch(h,'up',1);
+  assert.match(h.text('subStatus'),/阶段 2\/4/);
+  assert.doesNotMatch(h.text('subStatus'),/\d+\.\d+s/);
+});
+
+test('History navigation supersedes pending subset generation and clears timeout errors',()=>{
+  const h=harness({width:375});
+  chooseSubset(h,'pll');
+  h.respond(h.requests().at(-1),ALGORITHMS[0]);
+  h.click('newScramble');h.respond(h.requests().at(-1),ALGORITHMS[1]);
+  h.click('newScramble');const late=h.requests().at(-1);
+  h.click('menuPrevScramble');h.respond(late,ALGORITHMS[2]);h.advance(5100);
+  assert.equal(h.text('scrambleText'),ALGORITHMS[0]);
+  h.click('newScramble');h.advance(5100);
+  assert.equal(h.text('scrambleText'),'生成失败');
+  h.click('menuNextScramble');
+  assert.equal(h.text('scrambleText'),ALGORITHMS[1]);
+});
+
+test('Manual and replay entries keep their source in history without claiming the selected subset',()=>{
+  const h=harness({width:375,records:[{...record(0),scramble:'L U'}]});
+  chooseSubset(h,'pll');h.respond(h.requests().at(-1));
+  h.click('menuManualScramble');h.nodes.get('manualScrambleInput').value='R F';
+  h.nodes.get('manualScrambleForm').dispatch('submit');
+  assert.match(h.text('scrambleHint'),/手动/);
+  assert.notEqual(h.text('scrambleSubsetBtn'),'纯 PLL');
+  h.click('navReview');h.click('globalPbDetail');h.click('recordReplayScramble');
+  h.click('menuPrevScramble');
+  assert.equal(h.text('scrambleText'),'R F');
+  assert.match(h.text('scrambleHint'),/手动/);
+  h.click('menuNextScramble');
+  assert.equal(h.text('scrambleText'),'L U');
+  assert.match(h.text('scrambleHint'),/重测历史打乱/);
+  const count=h.requests().length;
+  chooseSubset(h,'pll');
+  assert.equal(h.requests().length,count+1);
+  assert.equal(h.requests().at(-1).subset,'pll');
+});
+
+test('Deleting the active 222 group restores a fresh 333 subset and clears incompatible history',()=>{
+  const h=harness({width:375,puzzles:['222']});
+  chooseSubset(h,'pll');h.respond(h.requests().at(-1));
+  h.nodes.get('puzzleBar').children[0].click();
+  const count=h.requests().length;
+  h.click('groupDelete');
+  assert.equal(h.requests().length,count+1);
+  assert.equal(h.requests().at(-1).subset,'pll');
+  h.respond(h.requests().at(-1));h.click('menuPrevScramble');
+  assert.equal(h.text('scrambleText'),ALGORITHMS[0]);
+});
+
+test('Global PB replay across puzzles uses the source net and saves the attempt in its group',()=>{
+  const h=harness({width:375,importedRecords:{format:'starcube',version:3,
+    groups:[{id:'a',origin:'origin-a',name:'A',puzzle:'222'}],
+    records:[{...record(1,4200),uid:'a1',groupId:'a',scramble:"R F2 U'"}]}});
+  h.click('navReview');h.click('globalPbDetail');h.click('recordReplayScramble');
+  assert.equal(h.nodes.get('groupSelect').value,'a');
+  assert.equal(h.descendants(h.nodes.get('net')).filter(n=>n.tagName==='RECT').length,24);
+  hold(h);h.advance(1200);h.key('keydown');h.key('keyup');
+  assert.equal(h.readRecords().filter(r=>r.groupId==='a').length,2);
+});
+
+test('Back from manual forms unlocks controls even when a scramble arrived during editing',()=>{
+  for(const menu of ['menuManualScramble','menuAddRecord']){
+    const h=harness({width:375});
+    h.click('newScramble');h.click(menu);h.respond(h.requests().at(-1));
+    assert.equal(h.window.StarCubeApp.handleBack(),true);
+    assert.equal(h.nodes.get('scrambleSubsetBtn').disabled,false);
+    assert.equal(h.nodes.get('navReview').disabled,false);
+  }
+});
+
+test('Preview and bottom sheets guard timer keys and restore the opener on Back',()=>{
+  for(const id of ['netPreviewTrigger','mobileSettingsBtn','mobileGroupBtn']){
+    const h=harness({width:375});
+    h.nodes.get(id).focus();h.click(id);
+    h.key('keydown');h.advance(350);h.key('keyup');
+    assert.equal(status(h),'就绪');
+    assert.equal(h.window.StarCubeApp.handleBack(),true);
+    assert.equal(h.document.activeElement.id,id);
+    hold(h);
+  }
+});
+
 Promise.all(pendingTests).then(()=>{
   console.log('\n'+passed+' passed, '+failures+' failed');
   if(failures)process.exitCode=1;

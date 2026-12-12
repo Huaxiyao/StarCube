@@ -952,7 +952,7 @@
       btn.addEventListener('click', function (event) {
         if (!dialog.open || !canSelectSubset()) return;
         closeSubsetDialog();
-        if (key !== settings.scrambleSubset) {
+        if (key !== settings.scrambleSubset || (currentScramble && currentScramble.source)) {
           settings.scrambleSubset = key;
           persistSettings();
           resetScrambleSequence();
@@ -990,8 +990,9 @@
     subsetBtn.hidden = !supportsSubsets(puzzle.id);
     subsetBtn.disabled = !canSelectSubset();
     if (subsetBtn.disabled) closeSubsetDialog();
-    subsetBtn.textContent = SCRAMBLE_SUBSETS[settings.scrambleSubset].label;
-    subsetBtn.classList.toggle('is-special', settings.scrambleSubset !== 'full');
+    var source = !generating && !genFailed && currentScramble && currentScramble.source;
+    subsetBtn.textContent = source || SCRAMBLE_SUBSETS[settings.scrambleSubset].label;
+    subsetBtn.classList.toggle('is-special', !source && settings.scrambleSubset !== 'full');
     var text = '—';
     var message = false;
     var hint = '';
@@ -1018,7 +1019,7 @@
       facelets = currentScramble.facelets;
       puzzleForNet = currentScramble.puzzle || puzzle.id;
       var isRandomState = puzzle.scrambleMode === 'random-state' || puzzle.usesWorker;
-      hint = (currentScramble.replayed ? '重测历史打乱 · ' : (isRandomState ? '随机状态 · ' : puzzle.name + ' · ')) + currentScramble.algorithm.split(' ').length + ' 步';
+      hint = (source || (isRandomState ? '随机状态' : puzzle.name)) + ' · ' + currentScramble.algorithm.split(' ').length + ' 步';
     } else if (engineDead && puzzle.usesWorker) {
       text = '打乱不可用';
       message = true;
@@ -1034,7 +1035,7 @@
     el.scrambleText.classList.toggle('is-message', message);
     el.scrambleHint.textContent = hint;
     if (el.scrambleHintWrap) {
-      el.scrambleHintWrap.dataset.important = String(showRetry || !!(currentScramble && currentScramble.replayed) || (engineDead && puzzle.usesWorker));
+      el.scrambleHintWrap.dataset.important = String(showRetry || !!source || (engineDead && puzzle.usesWorker));
     }
     el.retryBtn.hidden = !showRetry;
     el.copyScrambleBtn.disabled = !currentCopyableScramble() || !!press || state === 'RUNNING' || state === 'INSPECTING' || state === 'READY';
@@ -1225,11 +1226,14 @@
     if (el.trainingPanel) el.trainingPanel.classList.toggle('is-sheet-open', kind === 'groups');
     if (el.settingsPanel) el.settingsPanel.classList.toggle('is-sheet-open', kind === 'settings');
     if (el.mobileSheetBackdrop) el.mobileSheetBackdrop.hidden = false;
+    var closeButton = kind === 'groups' ? el.groupSheetClose : el.settingsSheetClose;
+    closeButton.focus({ preventScroll: true });
     triggerNativeHaptic('tap');
   }
 
   function closeMobileSheet() {
     if (!activeMobileSheet) return;
+    var opener = activeMobileSheet === 'groups' ? el.mobileGroupBtn : el.mobileSettingsBtn;
     activeMobileSheet = null;
     resetSheetTransform(el.trainingPanel, el.mobileSheetBackdrop);
     resetSheetTransform(el.settingsPanel, el.mobileSheetBackdrop);
@@ -1237,6 +1241,7 @@
     if (el.settingsPanel) el.settingsPanel.classList.remove('is-sheet-open');
     if (el.mobileSheetBackdrop) el.mobileSheetBackdrop.hidden = true;
     if (editingGroup !== null) closeGroupEditor();
+    if (!opener.disabled) opener.focus({ preventScroll: true });
   }
 
   function canPreview3D() {
@@ -1308,6 +1313,7 @@
     if (el.netPreview3dHost) el.netPreview3dHost.hidden = true;
     if (el.netPreviewCanvas) el.netPreviewCanvas.hidden = false;
     if (el.netPreviewDialog && el.netPreviewDialog.open) el.netPreviewDialog.close();
+    el.netPreviewTrigger.focus({ preventScroll: true });
   }
 
   function inspectionColor(elapsed, holding) {
@@ -1330,7 +1336,7 @@
       el.subStatus.textContent = '按住，保持到变绿' + mark;
       return;
     }
-    el.subStatus.textContent = '观察中' + mark + ' · ' + holdDelayLabel();
+    el.subStatus.textContent = '观察中' + mark + ' · ' + (twoHandEnabled() ? '双手按住左右拇指区' : holdDelayLabel());
   }
 
   function inspectionFrame() {
@@ -2182,6 +2188,11 @@
       el.groupSelect.value = currentGroupId; return;
     }
     var prevPuzzle = currentPuzzleId();
+    activateGroup(id);
+    renderGroupChange(prevPuzzle);
+  }
+
+  function activateGroup(id) {
     currentGroupId = id;
     try { window.sessionStorage.setItem(SELECTION_KEY, id); }
     catch (err) { el.feedback.textContent = '本页无法记住训练选择；刷新后可能恢复默认训练。'; }
@@ -2190,8 +2201,10 @@
     el.historyBody.scrollTop = 0;
     if (activeMobileSheet === 'groups') closeMobileSheet();
     dataChanged();
-    var nextPuzzle = currentPuzzleId();
-    if (nextPuzzle !== prevPuzzle) {
+  }
+
+  function renderGroupChange(prevPuzzle) {
+    if (currentPuzzleId() !== prevPuzzle) {
       resetScrambleSequence();
       if (state === 'STOPPED') state = 'IDLE';
       render();
@@ -2315,6 +2328,7 @@
 
   function performDeleteGroup(group) {
     if (!group || group.id === window.StarCubeStore.defaultGroupId) return;
+    var prevPuzzle = currentPuzzleId();
     var removedCount = groupRecords(group.id).length;
     if (!memoryMode) {
       try {
@@ -2336,15 +2350,10 @@
       groups = groups.filter(function (item) { return item.id !== group.id; });
       allRecords = allRecords.filter(function (item) { return item.groupId !== group.id; });
     }
-    currentGroupId = window.StarCubeStore.defaultGroupId;
-    try { window.sessionStorage.setItem(SELECTION_KEY, currentGroupId); } catch (err) {}
     undoDeletions = undoDeletions.filter(function (entry) { return entry.record.groupId !== group.id; });
     if (!undoDeletions.length) undoMessage = '';
-    historyLimit = 50;
-    reviewSelectedUid = null;
-    el.historyBody.scrollTop = 0;
-    dataChanged();
-    render();
+    activateGroup(window.StarCubeStore.defaultGroupId);
+    renderGroupChange(prevPuzzle);
     var detail = removedCount ? '（已移除 ' + removedCount + ' 条成绩）' : '';
     el.feedback.textContent = (memoryMode ? '仅在本页删除训练「' : '已删除训练「') + group.name + '」' + detail + '，已切回默认训练。' +
       (memoryMode ? '请导出备份保存当前数据。' : '');
@@ -2968,13 +2977,17 @@
   }
 
   // 项目或专项切换后，上下条导航和异步回包都不能带回旧模式的打乱。
-  function resetScrambleSequence() {
-    scrambleHistory = [];
-    scrambleHistoryIdx = -1;
+  function cancelScrambleRequest() {
     if (genTimer) { clearTimeout(genTimer); genTimer = 0; }
     generating = false;
     pendingRequestId = null;
     genFailed = false;
+  }
+
+  function resetScrambleSequence() {
+    cancelScrambleRequest();
+    scrambleHistory = [];
+    scrambleHistoryIdx = -1;
     currentScramble = null;
     scrambleUsed = false;
   }
@@ -2982,12 +2995,13 @@
   function pushScrambleHistory(entry) {
     if (!entry || !entry.algorithm || entry.algorithm === '—') return;
     var top = scrambleHistory[scrambleHistoryIdx];
-    if (top && top.algorithm === entry.algorithm && (top.puzzle || '') === (entry.puzzle || '')) return;
+    if (top && top.algorithm === entry.algorithm && top.puzzle === entry.puzzle && top.source === entry.source) return;
     if (scrambleHistoryIdx < scrambleHistory.length - 1) {
       scrambleHistory = scrambleHistory.slice(0, scrambleHistoryIdx + 1);
     }
     scrambleHistory.push({
       algorithm: entry.algorithm,
+      source: entry.source,
       facelets: entry.facelets || null,
       puzzle: entry.puzzle || currentPuzzleId()
     });
@@ -3010,20 +3024,19 @@
     if (timerMoreOpen) triggerNativeHaptic('tap');
   }
 
-  function prevScrambleInHistory() {
-    closeTimerMoreMenu();
-    if (!canChangeGroup() || editingGroup !== null || scrambleHistoryIdx <= 0) return;
-    var item = scrambleHistory[--scrambleHistoryIdx];
-    currentScramble = {
-      algorithm: item.algorithm,
-      facelets: item.facelets,
-      puzzle: item.puzzle,
-      requestId: ++requestSerial,
-      replayed: false
-    };
+  function restoreScramble(index) {
+    cancelScrambleRequest();
+    scrambleHistoryIdx = index;
+    currentScramble = Object.assign({}, scrambleHistory[index], { requestId: ++requestSerial });
     scrambleUsed = false;
     if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
     render();
+  }
+
+  function prevScrambleInHistory() {
+    closeTimerMoreMenu();
+    if (!canChangeGroup() || editingGroup !== null || scrambleHistoryIdx <= 0) return;
+    restoreScramble(scrambleHistoryIdx - 1);
     showToast('已切回上一条打乱');
   }
 
@@ -3031,17 +3044,7 @@
     closeTimerMoreMenu();
     if (!canChangeGroup() || editingGroup !== null) return;
     if (scrambleHistoryIdx < scrambleHistory.length - 1) {
-      var item = scrambleHistory[++scrambleHistoryIdx];
-      currentScramble = {
-        algorithm: item.algorithm,
-        facelets: item.facelets,
-        puzzle: item.puzzle,
-        requestId: ++requestSerial,
-        replayed: false
-      };
-      scrambleUsed = false;
-      if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
-      render();
+      restoreScramble(scrambleHistoryIdx + 1);
       return;
     }
     newScramble();
@@ -3066,6 +3069,7 @@
     if (!manualScrambleOpen && (!el.manualScrambleDialog || !el.manualScrambleDialog.open)) return;
     manualScrambleOpen = false;
     if (el.manualScrambleDialog && el.manualScrambleDialog.open) el.manualScrambleDialog.close();
+    render();
   }
 
   function applyManualScramble(event) {
@@ -3095,24 +3099,22 @@
           return;
         }
       }
+    } else if (Puzzles) {
+      facelets = Puzzles.replayScramble(pid, cleaned);
     }
-    if (genTimer) { clearTimeout(genTimer); genTimer = 0; }
-    generating = false;
-    genFailed = false;
-    pendingRequestId = null;
+    cancelScrambleRequest();
     activeScramble = null;
     currentScramble = {
       algorithm: cleaned,
       facelets: facelets,
       puzzle: pid,
       requestId: ++requestSerial,
-      replayed: true
+      source: '手动打乱'
     };
     pushScrambleHistory(currentScramble);
     scrambleUsed = false;
     if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
     closeManualScrambleDialog();
-    render();
     showToast('已载入自定义打乱');
   }
 
@@ -3150,6 +3152,7 @@
     if (!manualRecordOpen && (!el.manualRecordDialog || !el.manualRecordDialog.open)) return;
     manualRecordOpen = false;
     if (el.manualRecordDialog && el.manualRecordDialog.open) el.manualRecordDialog.close();
+    render();
   }
 
   function saveManualRecord(event) {
@@ -3173,7 +3176,6 @@
     saveRecord(record);
     if (state === 'BOOT' || state === 'IDLE') state = 'STOPPED';
     closeManualRecordDialog();
-    render();
     showToast('已添加成绩：' + formatDisplayResult(record));
   }
 
@@ -3183,20 +3185,23 @@
     if (!record) { render(); return; }
     var algorithm = normalizeScrambleText(record.scramble);
     if (!algorithm) return;
-    if (genTimer) {
-      clearTimeout(genTimer);
-      genTimer = 0;
+    var group = groups.find(function (item) { return item.id === record.groupId; });
+    if (group && Puzzles && Puzzles.normalize(group.puzzle || '333') !== currentPuzzleId()) {
+      activateGroup(group.id);
+      resetScrambleSequence();
+    } else {
+      cancelScrambleRequest();
     }
-    generating = false;
-    genFailed = false;
-    pendingRequestId = null;
+    var pid = currentPuzzleId();
     activeScramble = null;
     currentScramble = {
       algorithm: algorithm,
-      facelets: computeFacelets(algorithm),
+      puzzle: pid,
+      facelets: Puzzles ? Puzzles.replayScramble(pid, algorithm) : computeFacelets(algorithm),
       requestId: ++requestSerial,
-      replayed: true
+      source: '重测历史打乱'
     };
+    pushScrambleHistory(currentScramble);
     scrambleUsed = false;
     if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
 
@@ -3291,7 +3296,7 @@
     }
     var index = runSplitMarks.length;
     var done = [];
-    for (var i = 0; i < index; i++) done.push(PHASE_LABELS[i] + ' ' + (splitPhaseMs(i) / 1000).toFixed(2) + 's');
+    for (var i = 0; !settings.hideTimer && i < index; i++) done.push(PHASE_LABELS[i] + ' ' + (splitPhaseMs(i) / 1000).toFixed(2) + 's');
     var head = '阶段 ' + (index + 1) + '/4 · ' + PHASE_LABELS[index];
     var tail = index < 3 ? '轻点记下一段' : '轻点停表';
     return done.length ? head + '（' + done.join(' · ') + '）· ' + tail : head + ' · ' + tail;
@@ -3360,7 +3365,7 @@
       if (runSplitsActive && runSplitMarks) {
         // 防多指同拍连触：上一次分段后 180ms 内或同源手指尚未抬起时，忽略重复拍屏，避免双指同落连切两段或误停表。
         var inSplitCooldown = runLastSplitAt > 0 && (performance.now() - runLastSplitAt) < SPLIT_DEBOUNCE_MS;
-        if ((press && press.source === source && press.suppressed) || inSplitCooldown) return;
+        if (press || inSplitCooldown) return;
         if (runSplitMarks.length < 3) {
           markSplitPhase();
           press = { source: source, suppressed: true, ready: false };
@@ -4176,28 +4181,33 @@
     touchGestureBlocked = false;
     swipe = null;
     hideSwipeHint();
+    var waitingForThumb = !press && (twoHand.left !== null || twoHand.right !== null);
     resetTwoHand(false);
     abortPress();
+    if (waitingForThumb) renderTimerAndPad();
   }
 
   function getPointerPress(event) {
     trackTouchStart(event);
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    beginSwipe(event);
     var touchMode = isTouchOnlyUi();
     // 手机计时中任意手指拍屏都能立刻停表，避免双手拍表漏停
     if (touchMode && state === 'RUNNING') {
       if (currentView !== 'timer' || detailsOpen() || importing || editingGroup !== null) return;
+      // 被防抖忽略的触点不能接管上一段的抬手事件。
+      if (press) return;
+      beginPress('pointer');
+      if (!press) return;
       pointerId = event.pointerId;
       pointerGesture = { x: event.clientX || 0, y: event.clientY || 0, type: event.pointerType };
-      beginPress('pointer');
       return;
     }
     if (twoHandDown(event)) return;
     if (!touchMode && event.pointerType === 'touch' && (touchGestureBlocked || touchContacts.size > 1)) return;
     if (currentView !== 'timer' || detailsOpen() || importing || editingGroup !== null) return;
-    if (pointerId !== null) return;
+    if (pointerId !== null || (swipe && swipe.direction)) return;
     if (press && press.source !== 'pointer') return;
+    beginSwipe(event);
     pointerId = event.pointerId;
     pointerGesture = { x: event.clientX || 0, y: event.clientY || 0, type: event.pointerType };
     try { el.pad.setPointerCapture(event.pointerId); } catch (err) {}
@@ -4209,7 +4219,7 @@
     if (pointerId !== event.pointerId || !pointerGesture || pointerGesture.type === 'mouse') return;
     // 手机一屏模式：一旦进入 READY 变绿状态后永不因手指微移断触；蓄力中放宽容差至 80px
     var touchMode = isTouchOnlyUi();
-    if (touchMode && state === 'READY') return;
+    if (touchMode && (state === 'READY' || state === 'RUNNING')) return;
     var limit = touchMode ? 80 : TOUCH_MOVE_PX;
     var dx = (event.clientX || 0) - pointerGesture.x, dy = (event.clientY || 0) - pointerGesture.y;
     if (dx * dx + dy * dy >= limit * limit) abandonPointerGesture();
@@ -4643,7 +4653,7 @@
       return event.isComposing || (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)));
     }
     window.addEventListener('keydown', function (event) {
-      if (detailsOpen() || el.scrambleSubsetDialog.open) return;
+      if (detailsOpen() || el.scrambleSubsetDialog.open || netPreviewOpen || activeMobileSheet) return;
       // A timer stop must still work when a control retained focus after a touch start.
       if (state === 'RUNNING' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && (event.code === 'Space' || event.key === ' ')) {
         event.preventDefault();
