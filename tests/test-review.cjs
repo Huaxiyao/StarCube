@@ -19,6 +19,17 @@ test('空训练不生成虚构的零成绩', () => {
   assert.deepEqual(Review.build(null), Review.build([]));
 });
 
+test('专项保留在成绩分布，整拧目标、自动推荐和分段统计排除专项', () => {
+  const full = [rec(1, 20000), rec(2, 19000)];
+  const drill = { ...rec(3, 3000), subset: 'pll', splits: [0,0,0,3000] };
+  const mixed = full.concat(drill);
+  assert.equal(Review.analyze(mixed, 'all').summary.validCount, 3);
+  assert.deepEqual(Review.analyze(mixed, 'all').target, Review.analyze(full, 'all').target);
+  assert.equal(Review.analyze(mixed, 'all', undefined, { targetSec: 15 }).target.metCount, 0);
+  assert.equal(Review.cfopPhases(mixed, 'all').count, 0);
+  assert.equal(Review.analyze([drill], 'all').target.metRate, null);
+});
+
 test('单次成绩保持 UID 与序号，不足五次没有 Ao5', () => {
   const result = Review.build([rec(17, 0)]);
   assert.equal(result.average, 0);

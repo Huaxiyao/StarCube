@@ -9,7 +9,7 @@ node scripts/build.cjs
 node scripts/test.cjs --report
 ```
 
-构建将 `src/template.html`、`stats.js`、`review.js`、`store.js`、`audio.js`、`backup.js`、`app.js` 和 `solver.bundle.js` 内联到根目录的 `starcube.html`。生成文件也纳入版本控制，下载后即可使用；平均明细、提示音和备份提醒均不增加联网依赖。
+构建按 `scripts/build.cjs` 的顺序把 `src/template.html`、各功能模块和求解器内联到根目录的 `starcube.html`。其中 `coach.js` 在 `formula-trainer.js` 之后、`app.js` 之前加载。生成文件纳入版本控制，安卓打包脚本会从中准备离线页面。
 
 `src/worker-entry.js` 是内置求解器的可编辑 Worker 入口。修改它后，先执行 `node scripts/sync-solver.cjs`，再构建与测试。同步脚本检查并保留已有 cubejs 依赖部分，不重新下载依赖。
 
@@ -21,13 +21,19 @@ node scripts/test.cjs --report
 
 日期复盘使用 `Review.build(records, 'today' | '7days', now)`；旧 50/100 次模式保持兼容。`now` 可传日期或毫秒时间戳用于确定性测试。当前窗口为本地自然日起点至 now（包含），前期为紧邻的完整 1/7 个自然日，采用左闭右开边界；排除未来记录。使用日历加减处理夏令时。`shown` 是当前日期窗口全部次数，`points` 至多最近 100 条并保留全组序号，`plotTruncated` 指示绘图截断。历史复用导出的 `Review.filterHistory(records, limit, now)`（底层沿用 `Review.dateRange(mode, now)` 边界），日期模式按日分段并保留原编号/UID，每次加载 50 条，不受绘图 100 点上限影响；次数模式显示全组历史。`Review.historyCsv(entries)` 沿用同一筛选结果，按历史列表倒序输出带 UTF-8 BOM 与 CRLF 的 CSV（列为记录时间、原始用时、状态、打乱公式），供 Excel 直接打开；CSV 导出不影响全量 JSON 备份提醒状态。本组统计与记录本身不受筛选影响。
 
-两期有效平均和总体标准差只包含有效用时（+2 已计入），标准差采用 Welford 算法且至少需 2 次；DNF 率以全部次数为分母。无数据返回 null，有效次数少于 5 标记小样本，差值为当前减前期。缓存包含数据版本、当前分钟与时区偏移；前台日期视图在趋势或历史任一展开时按分钟同步刷新，离开复盘、两者都折叠或后台时取消定时器，回到前台重新校验。窗口内历史修改、删除和撤销复用数据版本更新机制。
+两期有效平均和总体标准差只包含有效用时（+2 已计入），标准差采用 Welford 算法且至少需 2 次。DNF 率以全部次数为分母。无数据返回 null，有效次数少于 5 标记小样本，差值为当前减前期。缓存包含数据版本、当前分钟与时区偏移。前台复盘页按分钟同步今日进度与公式到期状态，折叠图表时继续更新。离开复盘或进入后台时取消定时器，回到前台重新校验。窗口内历史修改、删除和撤销复用数据版本更新机制。
 
 范围偏好保存在现有 `starcube.settings.v1.reviewRange`，仅接受字符串 `50`、`100`、`today`、`7days`，旧或非法值回退到 50 次，保留观察及提示音设置。范围改变会重置历史分页与滚动；「全部历史」将范围设为 50。偏好不保存某个绝对日期，重开页面仍进入计时页，日期范围按当前时间重新计算；写入失败沿用已有存储提示，本页筛选继续工作。
 
 删除后撤销使用 `store.remove(uid)` 返回的唯一 `token`，再调用 `store.restore(uid, token)`。恢复标记只确认对应的那次删除，不改写原记录；更晚的删除使旧撤销失效。应用监听 `keys.restoredPrefix` 以同步其他标签页。撤销栈只保留在当前页面，普通导入仍尊重未撤销的删除；存储失败须显示失败且保留可重试的撤销。旧版已打开页面不识别恢复标记，需要刷新到新版。
 
-`audio.js` 使用浏览器音频能力本地生成提示音。开关默认关闭，试听独立于开关及计时状态；观察 8 秒一声、12 秒两声。不可用或播放失败时需有可见反馈，音频失败不得阻断计时。
+`StarCubeCoach.build(records, options)` 接收当前组按时间升序排列的成绩及本地学习记录。近 50 把有效整拧用于目标、波动和分段分析，最近两个不重叠的五把窗口用于比较趋势。CFOP 分段超出基准的秒数按各段均时减去整拧原始均时乘以基准占比计算，+2 只计入最终成绩。公式处方复用抽测引擎的 `dueAt` 和权重，选定最多五个同系列题号，评完一题就从本轮移除。
+
+新专项成绩可含 `subset` 字段，沿用 v3 JSON 备份与原存储键。未标记专项的旧成绩指纹保持不变。目标、音效与当日盲拧进度随 `starcube.settings.v1` 留在设备上。计时把数和各专项完成量直接从成绩重算，改判、删除或撤销后会同步变化。
+
+`audio.js` 使用 Web Audio 离线合成。通过用户手势解锁，观察计时在 8 秒和 12 秒提示。显式目标启用配速时，`startPace(seconds)` 和 `updatePace(elapsedMs)` 共用主计时时钟。普通帧仅判断阈值，停表先清除配速音，再按同类单次纪录决定是否播放和弦。
+
+`scene.enqueueTurn('R', 100)` 每次接收一个转动记号，第二个参数是毫秒。积压超过 8 步时立即结算最旧的转动，保持最终贴纸顺序。`scene.flushTurns()` 同步完成所有待转动的步骤并返回 54 个贴纸的状态。`show()` 和 `rotate()` 会接管场景并放弃尚未落位的动画。减少动态效果开启时，队列直接落位。
 
 `backup.js` 按全部训练组的成绩总数判断提醒：自上次导出或「稍后提醒」起净新增 100 条后提醒，首次已有至少 100 条也提醒。导出记录的是发起下载的时点，不能视为确认文件落盘；提醒状态只保存在本机。
 
@@ -67,7 +73,9 @@ $browserProcess | Stop-Process
 node scripts/test-browser.cjs '<isolated-browser-CDP-WebSocket-URL>' existing
 ```
 
-支持 `existing`、`training`、`review`、`layout`、`usability`、`theme`、`redesign`、`polish`、`enhancements` 和 `all`。`all` 顺序执行所有套件，任意一套失败即返回非零退出码；实际检查数以运行报告为准。
+支持 `existing`、`training`、`review`、`layout`、`usability`、`theme`、`redesign`、`polish`、`enhancements`、`formulas`、`coach` 和 `all`。`all` 顺序执行所有套件，任意一套失败即返回非零退出码。实际检查数以运行报告为准。
+
+`coach` 套件自动准备安卓资源，仅在本机回环地址加载 `mobile/www/index.html`，随后模拟断网。覆盖三主题、目标重启恢复、三种处方、触屏计时、音频调度、动画采样和 10 步/秒的队列。截图与采样结果保存在 `test-results/browser/coach/`。
 
 `enhancements` 在断网条件下检查平均值明细与原生弹窗、独立试听、8/12 秒音频调度、不支持音频时的反馈、备份阈值与真实下载、跨标签页状态，以及 1280 / 375 / 320 像素视口。音频断言检查 Web Audio 调度，不能代替实体设备的听感验收。
 

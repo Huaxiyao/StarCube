@@ -125,6 +125,7 @@
     if (cleanTags !== undefined) normalized.tags = cleanTags;
     if (cleanNote !== undefined) normalized.note = cleanNote;
     if (cleanSplits !== undefined) normalized.splits = cleanSplits;
+    if (['f2l', 'lsll', 'll', 'zbll', 'pll'].includes(record.subset)) normalized.subset = record.subset;
     return normalized;
   }
 
@@ -156,6 +157,8 @@
     }
     // 仅有 splits 的成绩才追加该字段：不含 splits 的旧成绩指纹保持字节级不变。
     if (Array.isArray(record.splits)) fields.push(record.splits);
+    // Group IDs may themselves be named "pll" etc. Keep optional fields unambiguous.
+    if (record.subset) fields.push({ subset: record.subset });
     return JSON.stringify(fields);
   }
 

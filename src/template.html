@@ -477,6 +477,28 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .review-target-meta strong { color:var(--text); }
 .review-progress-track { height:7px; border-radius:999px; background:var(--control); overflow:hidden; }
 .review-progress-fill { height:100%; border-radius:999px; background:var(--green-bright); width:0%; transition:width 180ms ease; }
+.coach { margin-bottom:14px; padding:4px 16px; border-radius:var(--radius); background:var(--panel); border:1px solid var(--line-soft); font-variant-numeric:tabular-nums; }
+.coach-heading,.coach-goal-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.coach-heading h3 { margin:0; font-size:1rem; }
+.coach-heading .text-btn { padding-inline:8px 2px; }
+.coach-goals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding:4px 0 14px; }
+.coach-metric { display:grid; gap:5px; align-content:end; color:var(--muted); font-size:.76rem; line-height:1.5; }
+.coach-metric strong { font-size:1.05rem; color:var(--text); }
+.coach .review-progress-track { height:5px; background:var(--line-soft); }
+#coachTargetFill { background:var(--accent); }
+.coach-editor { padding-bottom:12px; }
+.coach-editor label { display:flex; flex-direction:column; gap:5px; font-size:.8rem; font-weight:600; }
+.goal-input { width:100%; min-width:0; min-height:44px; padding:0 10px; font-size:1rem; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); }
+.coach-goal-actions { justify-content:flex-end; }
+.coach-editor p { font-size:.76rem; color:var(--muted); margin:0 0 10px; line-height:1.5; }
+.coach-list { margin:0; padding:0; list-style:none; }
+.coach-task { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:12px 0; border-top:1px solid var(--line-soft); }
+.coach-task h4 { margin:0; font-size:.9rem; line-height:1.45; overflow-wrap:anywhere; }
+.coach-task p { grid-column:1/-1; margin:0; color:var(--muted); font-size:.8125rem; line-height:1.55; overflow-wrap:anywhere; }
+.coach-task button { font-size:.8rem; font-weight:600; padding:0 12px; max-width:128px; border-radius:var(--radius-control); color:var(--accent); background:var(--accent-soft); }
+.coach-task:first-child button,.coach-goal-actions .small-btn { color:var(--on-accent); background:var(--accent-fill); }
+.coach-task button:active:not(:disabled),.coach-goal-actions .small-btn:active:not(:disabled) { color:var(--on-accent); background:var(--accent-pressed); }
+@media (prefers-reduced-motion:reduce) { .coach .review-progress-fill { transition:none; } }
 .review-histogram { display:flex; flex-direction:column; gap:8px; }
 .review-bucket-row { display:grid; grid-template-columns:82px minmax(0,1fr) auto; align-items:center; gap:8px; font-size:0.75rem; font-variant-numeric:tabular-nums; }
 .review-bucket-label { color:var(--muted); font-family:var(--mono); font-size:0.72rem; white-space:nowrap; }
@@ -526,8 +548,12 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 
 /* 底部工具收拢卡片（轻量降噪） */
 .footer-dock { margin-top:24px; padding:16px 20px; background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius); box-shadow:var(--shadow-sm); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px 24px; align-items:start; }
-.practice-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
-.practice-tools .switch { padding-left:0; gap:10px; }
+.sound-settings .setting-row { gap:8px; }
+.sound-settings .seg-btn { min-height:44px; }
+.sound-settings .setting-info { flex:1; }
+.sound-settings .text-btn { padding:0 6px; }
+.sound-settings .switch { padding:0; justify-content:flex-end; }
+.sound-settings .goal-input { width:88px; background:var(--panel); }
 .sound-feedback { flex-basis:100%; margin:0; min-height:20px; color:var(--muted); font-size:.75rem; line-height:1.6; overflow-wrap:anywhere; }
 .workspace-tools { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:flex-end; gap:8px 14px; }
 .storage-caption { color:var(--muted); font-size:0.75rem; font-weight:500; flex:none; min-height:44px; display:inline-flex; align-items:center; }
@@ -818,7 +844,7 @@ button:active:not(:disabled) { background:var(--control-active); }
   .training.is-sheet-open .training-form { max-width:none; margin-top:12px; padding:14px; background:var(--panel-subtle); box-shadow:none; }
   .footer-dock.is-sheet-open { display:flex; flex-direction:column; gap:12px; }
   .footer-dock.is-sheet-open .desktop-hide-settings { display:flex; }
-  .footer-dock.is-sheet-open .practice-tools { padding:12px 14px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
+  .footer-dock.is-sheet-open .sound-settings { width:100%; }
   .footer-dock.is-sheet-open .workspace-tools { justify-content:flex-start; padding:12px 14px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
   .footer-dock.is-sheet-open .storage-caption { width:100%; margin-bottom:4px; }
   .footer-dock.is-sheet-open .data-tools { width:100%; justify-content:flex-start; }
@@ -1326,7 +1352,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
   .formula-series-progress progress { width:56px; height:4px; }
   .formula-filters { grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:6px; }
   #formulaSearch { grid-column:1/-1; }
-  .formula-filters input,.formula-filters select,.formula-filters .small-btn { min-height:40px; padding:6px 9px; font-size:.84rem; }
+  .formula-filters input,.formula-filters select,.formula-filters .small-btn { min-height:44px; padding:6px 9px; font-size:.84rem; }
   .formula-count,.formula-empty { margin:7px 0 6px; font-size:.78rem; }
   .formula-cases { grid-template-columns:minmax(0,1fr); gap:7px; }
   .formula-case { min-height:70px; padding:8px 11px; gap:11px; }
@@ -1642,6 +1668,36 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 
     <section id="reviewView" aria-label="复盘" tabindex="-1" hidden>
       <div class="view-heading"><h2>训练复盘</h2><p>当前训练的趋势、统计与每一把成绩</p></div>
+      <section class="coach" aria-labelledby="coachHeading">
+        <div class="coach-heading">
+          <h3 id="coachHeading" tabindex="-1">今日训练</h3>
+          <button id="coachEdit" class="text-btn" type="button" aria-controls="coachEditor" aria-expanded="false">调整目标</button>
+        </div>
+        <div id="coachProgress" class="coach-goals">
+          <div class="coach-metric">
+            <span id="coachDailyLabel">本组今日有效</span>
+            <strong id="coachDailyCount"></strong>
+            <div class="review-progress-track"><div id="coachDailyFill" class="review-progress-fill"></div></div>
+          </div>
+          <div class="coach-metric">
+            <span id="coachTargetLabel"></span>
+            <strong id="coachTargetCount"></strong>
+            <div class="review-progress-track"><div id="coachTargetFill" class="review-progress-fill"></div></div>
+          </div>
+        </div>
+        <form id="coachEditor" class="coach-editor" hidden>
+          <div class="coach-goals">
+            <label>每日有效把数<input id="dailyGoalInput" class="goal-input" type="number" inputmode="numeric" min="1" max="999" required></label>
+            <label>Sub-X 目标（秒）<input id="coachTargetInput" class="goal-input" type="number" inputmode="decimal" min="1" max="600" step="0.01" placeholder="自动推荐"></label>
+          </div>
+          <p>各组共用目标，进度分组计算。每日把数含专项，Sub-X 看最近 50 把有效整拧。秒数留空时自动推荐，配速提示暂停。</p>
+          <div class="coach-goal-actions">
+            <button id="coachCancel" class="text-btn" type="button">取消</button>
+            <button class="small-btn" type="submit">保存目标</button>
+          </div>
+        </form>
+        <ol id="coachList" class="coach-list"></ol>
+      </section>
       <div class="review-layout">
 
 
@@ -1708,7 +1764,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
             <button class="review-target-chip" type="button" data-target-sec="15" aria-pressed="false">15s</button>
             <button class="review-target-chip" type="button" data-target-sec="20" aria-pressed="false">20s</button>
             <button class="review-target-chip" type="button" data-target-sec="30" aria-pressed="false">30s</button>
-            <input id="reviewTargetInput" class="review-target-input" type="number" min="1" max="600" step="1" aria-label="自定义目标秒数" placeholder="自定义">
+            <input id="reviewTargetInput" class="review-target-input" type="number" inputmode="decimal" min="1" max="600" step="0.01" aria-label="自定义目标秒数" placeholder="自定义">
           </div>
         </div>
         <div class="review-target-progress">
@@ -1758,7 +1814,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
         <div class="stat"><span class="stat-label">本组 PB</span><button id="pbDetail" class="average-trigger" type="button" aria-label="查看本组最佳成绩" aria-haspopup="dialog" disabled><span id="pb" class="stat-value">—</span></button></div>
         <div class="stat"><span class="stat-label">最佳 Ao5</span><button id="bestAo5Detail" class="average-trigger" type="button" aria-label="查看最佳 Ao5 明细" aria-haspopup="dialog" disabled><span id="bestAo5" class="stat-value">—</span></button></div>
       </div>
-      <details class="stats-help"><summary>统计说明</summary><p>除全局 PB 外，统计及历史仅包含当前训练。全局 PB 为全部训练的最佳有效单次。AoN 取本组最近 N 次，分别去掉最好与最差的 5%（向上取整）后平均。Ao5 / Ao12 各去 1 次，Ao50 各去 3 次，Ao100 各去 5 次。DNF 视为最差，去尾后仍有 DNF 则该组为 DNF。本组平均排除 DNF，+2 计入所有统计。</p></details>
+      <details class="stats-help"><summary>统计说明</summary><p>本组统计与全局 PB 包含专项成绩。刷新纪录提示会分开比较整拧和各专项，Sub-X 只看整拧。旧成绩没有专项标记，按整拧计算。</p><p>全局 PB 为全部训练的最佳有效单次。AoN 取本组最近 N 次，分别去掉最好与最差的 5%（向上取整）后平均。Ao5 / Ao12 各去 1 次，Ao50 各去 3 次，Ao100 各去 5 次。DNF 视为最差，去尾后仍有 DNF 则该组为 DNF。本组平均排除 DNF，+2 计入所有统计。</p></details>
     </section>
 
     <section class="history-wrap panel" aria-label="历史记录">
@@ -2049,7 +2105,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
           <button id="twoHandToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="双手放屏起表"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
         <div class="setting-row">
-          <div class="setting-info"><div class="setting-name">CFOP 四段分段计时</div><div class="setting-desc">三阶计时中轻点 3 次依次记录 Cross / F2L / OLL，第 4 次停表并补齐 PLL</div></div>
+          <div class="setting-info"><div class="setting-name">CFOP 四段分段计时</div><div class="setting-desc">三阶整拧中轻点 3 次记录 Cross / F2L / OLL，第 4 次停表。专项打乱单次停表。</div></div>
           <button id="cfopSplitsToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="CFOP 四段分段计时"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
         <div class="setting-row">
@@ -2084,9 +2140,34 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
           <button class="cube-skin-card" type="button" data-cube-skin-pick="contrast" aria-pressed="false"><span class="cube-skin-preview" style="--skin-body:#0f1117;" aria-hidden="true"><i style="background:#ffe600"></i><i style="background:#00d084"></i><i style="background:#d90429"></i><i style="background:#0057ff"></i></span><span>高对比色觉</span></button>
         </div>
       </section>
-      <section class="practice-tools" aria-label="观察提示音设置">
-        <button id="soundToggle" class="switch" type="button" role="switch" aria-checked="false" aria-describedby="soundFeedback"><span class="switch-label">观察提示音</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
-        <button id="soundPreview" class="small-btn" type="button" aria-describedby="soundFeedback">试听</button>
+      <section class="settings-group sound-settings" aria-label="计时音效">
+        <h4 class="settings-group-title">计时音效</h4>
+        <div class="setting-row">
+          <span class="setting-name">音色</span>
+          <div class="seg-group" role="group" aria-label="提示音风格">
+            <button id="soundCompetition" class="seg-btn" type="button" aria-pressed="true">清脆竞赛</button>
+            <button id="soundWood" class="seg-btn" type="button" aria-pressed="false">柔和木琴</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">观察提示音</div><div class="setting-desc">8 秒一声，12 秒两声</div></div>
+          <button id="soundPreview" class="text-btn" type="button" aria-label="试听观察提示音">试听</button>
+          <button id="soundToggle" class="switch" type="button" role="switch" aria-label="观察提示音" aria-checked="false" aria-describedby="soundFeedback"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">刷新 PB</div><div class="setting-desc">打破本组单次纪录时响起和弦，整拧和各专项分开比较</div></div>
+          <button id="pbPreview" class="text-btn" type="button" aria-label="试听 PB 和弦">试听</button>
+          <button id="pbSoundToggle" class="switch" type="button" role="switch" aria-label="刷新 PB 和弦" aria-checked="false"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
+        <div class="setting-row">
+          <label for="paceTargetInput" class="setting-info"><span class="setting-name">Sub-X 目标（秒）</span><span class="setting-desc" style="display:block">与复盘同步，留空自动推荐</span></label>
+          <input id="paceTargetInput" class="goal-input" type="number" inputmode="decimal" min="1" max="600" step="0.01" placeholder="自动">
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">配速提示</div><div class="setting-desc" id="paceHint"></div></div>
+          <button id="pacePreview" class="text-btn" type="button" aria-label="试听配速提示">试听</button>
+          <button id="paceToggle" class="switch" type="button" role="switch" aria-label="配速提示" aria-describedby="paceHint" aria-checked="false"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
         <p id="soundFeedback" class="sound-feedback" role="status">8 秒一声，12 秒两声</p>
       </section>
       <div class="workspace-tools"><p class="storage-caption">本机数据 <span aria-hidden="true">/</span> 全部分组备份</p><section class="data-tools" aria-label="成绩备份">

@@ -129,6 +129,9 @@
     importFile: $('importFile'),
     feedback: $('dataFeedback'),
     soundToggle: $('soundToggle'), soundPreview: $('soundPreview'), soundFeedback: $('soundFeedback'),
+    soundCompetition: $('soundCompetition'), soundWood: $('soundWood'),
+    pbSoundToggle: $('pbSoundToggle'), pbPreview: $('pbPreview'), pacePreview: $('pacePreview'),
+    paceToggle: $('paceToggle'), paceTargetInput: $('paceTargetInput'), paceHint: $('paceHint'),
     backupReminder: $('backupReminder'), backupMessage: $('backupMessage'), backupLater: $('backupLater'), backupExport: $('backupExport'), backupStatus: $('backupStatus'),
     aboutVersion: $('aboutVersion'), aboutActions: $('aboutActions'), checkUpdateBtn: $('checkUpdateBtn'), downloadUpdateBtn: $('downloadUpdateBtn'), openReleaseBtn: $('openReleaseBtn'), updateProgressWrap: $('updateProgressWrap'), updateProgressFill: $('updateProgressFill'), updateStatus: $('updateStatus'), updateNotes: $('updateNotes'),
     coreAo5Detail: $('coreAo5Detail'), coreAo12Detail: $('coreAo12Detail'), ao5Detail: $('ao5Detail'), ao12Detail: $('ao12Detail'),
@@ -185,6 +188,11 @@
     historyTitle: $('historyTitle'), historyScope: $('historyScope'), historyScopeBar: $('historyScopeBar'),
     historyAll: $('historyAll'), exportHistoryCsv: $('exportHistoryCsv'), reviewHistory: $('reviewHistory'),
     reviewToggle: $('reviewToggle'), reviewBody: $('reviewBody'), reviewRange: $('reviewRange'),
+    coachHeading: $('coachHeading'), coachProgress: $('coachProgress'), coachList: $('coachList'),
+    coachEdit: $('coachEdit'), coachEditor: $('coachEditor'), coachCancel: $('coachCancel'),
+    dailyGoalInput: $('dailyGoalInput'), coachTargetInput: $('coachTargetInput'),
+    coachDailyLabel: $('coachDailyLabel'), coachDailyCount: $('coachDailyCount'), coachDailyFill: $('coachDailyFill'),
+    coachTargetLabel: $('coachTargetLabel'), coachTargetCount: $('coachTargetCount'), coachTargetFill: $('coachTargetFill'),
     reviewChart: $('reviewChart'), reviewSummary: $('reviewSummary'), reviewEmpty: $('reviewEmpty'),
     reviewContent: $('reviewContent'), reviewAverage: $('reviewAverage'), reviewBest: $('reviewBest'),
     reviewMetrics: $('reviewMetrics'), reviewComparison: $('reviewComparison'), reviewPeriod: $('reviewPeriod'),
@@ -254,6 +262,10 @@
     scrambleSubset: 'full',
     inspection: true,
     inspectionSound: false,
+    soundStyle: 'competition',
+    pbSound: false,
+    paceCue: false,
+    dailyGoal: 20,
     reviewRange: '50',
     theme: 'light',
     cubeSkin: 'classic',
@@ -280,8 +292,10 @@
   var toastHideTimer = 0;
   var backup = null;
   function showAudioStatus(status) {
-    el.soundFeedback.textContent = status.message || '8 秒一声，12 秒两声';
-    el.soundPreview.setAttribute('aria-busy', String(status.state === 'loading'));
+    el.soundFeedback.textContent = status.message || '试听不影响开关状态';
+    [el.soundPreview, el.pacePreview, el.pbPreview].forEach(function (button) {
+      button.setAttribute('aria-busy', String(status.state === 'loading'));
+    });
   }
   var audio = window.StarCubeAudio.create({ AudioContext: window.AudioContext || window.webkitAudioContext, onStatus: showAudioStatus });
   var nextId = 1;
@@ -309,6 +323,10 @@
   var reviewVersion = -1;
   var reviewTimeKey = null;
   var reviewRefreshTimer = 0;
+  var coachCacheKey = null;
+  var coachTimerOrigin = null;
+  var coachFormulaOrigin = null;
+  var coachCrossGroup = null;
   var reviewData = null;
   var reviewSelectedUid = null;
   var selectedRecordUid = null;
@@ -456,6 +474,20 @@
       }
       if (parsedSettings && typeof parsedSettings.inspection === 'boolean') settings.inspection = parsedSettings.inspection;
       if (parsedSettings && typeof parsedSettings.inspectionSound === 'boolean') settings.inspectionSound = parsedSettings.inspectionSound;
+      if (parsedSettings && parsedSettings.soundStyle === 'wood') settings.soundStyle = 'wood';
+      if (parsedSettings && typeof parsedSettings.pbSound === 'boolean') settings.pbSound = parsedSettings.pbSound;
+      if (parsedSettings && typeof parsedSettings.paceCue === 'boolean') settings.paceCue = parsedSettings.paceCue;
+      if (parsedSettings && Number.isInteger(parsedSettings.dailyGoal) && parsedSettings.dailyGoal >= 1 && parsedSettings.dailyGoal <= 999) {
+        settings.dailyGoal = parsedSettings.dailyGoal;
+      }
+      var blind = parsedSettings && parsedSettings.coachCross;
+      if (blind && blind.day === localDayKey(Date.now()) && blind.counts && typeof blind.counts === 'object') {
+        settings.coachCross = { day: blind.day, counts: Object.create(null) };
+        Object.keys(blind.counts).forEach(function (id) {
+          var n = blind.counts[id];
+          if (Number.isInteger(n) && n > 0 && n <= 5) settings.coachCross.counts[id] = n;
+        });
+      }
       if (parsedSettings && VALID_REVIEW_RANGES.includes(parsedSettings.reviewRange)) settings.reviewRange = parsedSettings.reviewRange;
       if (parsedSettings && VALID_HOLD_MS.includes(parsedSettings.holdMs)) settings.holdMs = parsedSettings.holdMs;
       if (parsedSettings && (parsedSettings.precision === 2 || parsedSettings.precision === 3)) settings.precision = parsedSettings.precision;
@@ -489,6 +521,7 @@
     el.reviewRange.value = String(reviewLimit);
     backup = window.StarCubeBackup.create({ storage: storage, threshold: 100 });
     audio.setEnabled(settings.inspectionSound);
+    if (settings.soundStyle !== 'competition') audio.setStyle(settings.soundStyle);
     showAudioStatus(audio.getStatus());
     try { currentGroupId = window.sessionStorage.getItem(SELECTION_KEY) || currentGroupId; } catch (err) {}
     readStore();
@@ -588,7 +621,7 @@
   }
 
   function canStart() {
-    if (currentView !== 'timer' || importing || editingGroup !== null || detailsOpen() || el.scrambleSubsetDialog.open) return false;
+    if (currentView !== 'timer' || importing || editingGroup !== null || activeMobileSheet || detailsOpen() || el.scrambleSubsetDialog.open) return false;
     if (state !== 'IDLE' && state !== 'STOPPED') return false;
     if (engineDead) return true;
     if (!engineReady || generating || genFailed) return false;
@@ -675,11 +708,31 @@
     formulaPractice = window.StarCubeFormulas.create(el.formulasView, {
       study: store.formulaStudy,
       trainer: store.formulaTrainer,
+      onCoachCrossReveal: function () {
+        if (!coachCrossGroup || currentView !== 'formulas') return;
+        var today = localDayKey(Date.now());
+        if (!settings.coachCross || settings.coachCross.day !== today) {
+          settings.coachCross = { day: today, counts: Object.create(null) };
+        }
+        var counts = settings.coachCross.counts;
+        counts[coachCrossGroup] = Math.min(5, (counts[coachCrossGroup] || 0) + 1);
+        coachCacheKey = null;
+        persistSettings();
+        return counts[coachCrossGroup];
+      },
+      onCoachReturn: function (message) {
+        returnToCoach(coachFormulaOrigin);
+        coachFormulaOrigin = null;
+        coachCrossGroup = null;
+        if (message) showToast(message, 'subset');
+      },
       onTrainerChange: function () {
+        coachCacheKey = null;
         backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();
       },
       onStudyChange: function (message) {
+        coachCacheKey = null;
         backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();
         showToast(message);
@@ -728,9 +781,12 @@
     closeTimerMoreMenu();
     closeMobileSheet();
     if (currentView !== view) {
+      if (el.toast.classList.contains('is-subset')) hideToast();
       var prevIdx = VIEW_ORDER.indexOf(currentView);
       var nextIdx = VIEW_ORDER.indexOf(view);
       if (currentView === 'formulas') formulaPractice.pause();
+      if (currentView === 'review') setCoachEditor(false);
+      if (currentView === 'timer') coachTimerOrigin = null;
       currentView = view;
       if (view === 'records') recordsPageLimit = 60;
       if (!undoDeletions.length) undoMessage = '';
@@ -756,7 +812,7 @@
   function returnTimerFocus(event) {
     // Mouse/touch actions hand the next Space back to the timer. Keyboard and
     // assistive-technology clicks (detail = 0) retain normal control semantics.
-    if (event && event.detail > 0 && currentView === 'timer' && canChangeGroup() && editingGroup === null) {
+    if (event && event.detail > 0 && !activeMobileSheet && currentView === 'timer' && canChangeGroup() && editingGroup === null) {
       el.pad.focus({ preventScroll: true });
     }
   }
@@ -937,6 +993,16 @@
     if (el.scrambleSubsetDialog.open) el.scrambleSubsetDialog.close();
   }
 
+  function selectScrambleSubset(key) {
+    if (key === settings.scrambleSubset && !(currentScramble && currentScramble.source) && !genFailed) return;
+    settings.scrambleSubset = key;
+    persistSettings();
+    resetScrambleSequence();
+    requestScramble(true);
+    triggerNativeHaptic('tap');
+    showToast('已切换到 ' + SCRAMBLE_SUBSETS[key].label, 'subset');
+  }
+
   function bindSubsetPicker() {
     var dialog = el.scrambleSubsetDialog;
     Object.keys(SCRAMBLE_SUBSETS).forEach(function (key) {
@@ -952,14 +1018,7 @@
       btn.addEventListener('click', function (event) {
         if (!dialog.open || !canSelectSubset()) return;
         closeSubsetDialog();
-        if (key !== settings.scrambleSubset || (currentScramble && currentScramble.source)) {
-          settings.scrambleSubset = key;
-          persistSettings();
-          resetScrambleSequence();
-          requestScramble(true);
-          triggerNativeHaptic('tap');
-          showToast('已切换到 ' + option.label, 'subset');
-        }
+        selectScrambleSubset(key);
         returnTimerFocus(event);
       });
       el.scrambleSubsetOptions.appendChild(btn);
@@ -1428,8 +1487,10 @@
 
     if (latest && records.length >= 2 && latest.penalty !== 'dnf' &&
         (state === 'IDLE' || state === 'STOPPED')) {
-      var pb = Stats.personalBest(records);
+      var comparable = records.filter(function (item) { return item.subset === latest.subset; });
+      var pb = comparable.length > 1 && Stats.personalBest(comparable);
       if (pb && Stats.effectiveMs(latest) === pb.value) {
+        el.pbBadge.textContent = latest.subset ? SCRAMBLE_SUBSETS[latest.subset].label + ' PB' : '本组 PB';
         el.pbBadge.hidden = false;
       }
     }
@@ -1677,6 +1738,17 @@
     el.soundToggle.disabled = !canToggle;
     el.soundToggle.setAttribute('aria-checked', String(settings.inspectionSound));
     el.soundPreview.disabled = !canToggle;
+    [el.soundCompetition, el.soundWood, el.pbSoundToggle, el.pbPreview, el.pacePreview, el.paceTargetInput, el.paceToggle].forEach(function (control) {
+      control.disabled = !canToggle;
+    });
+    el.soundCompetition.setAttribute('aria-pressed', String(settings.soundStyle === 'competition'));
+    el.soundWood.setAttribute('aria-pressed', String(settings.soundStyle === 'wood'));
+    el.pbSoundToggle.setAttribute('aria-checked', String(settings.pbSound));
+    el.paceToggle.setAttribute('aria-checked', String(settings.paceCue));
+    if (document.activeElement !== el.paceTargetInput) el.paceTargetInput.value = settings.reviewTargetSec === null ? '' : String(settings.reviewTargetSec);
+    el.paceHint.textContent = settings.reviewTargetSec === null ? '先填目标秒数，计时到 50% 和 80% 时各响一声' :
+      '计时到 ' + Number((settings.reviewTargetSec * 0.5).toFixed(2)) + ' 秒和 ' +
+        Number((settings.reviewTargetSec * 0.8).toFixed(2)) + ' 秒时各响一声';
     [[el.coreAo5Detail, 5], [el.ao5Detail, 5], [el.coreAo12Detail, 12], [el.ao12Detail, 12]].forEach(function (pair) {
       pair[0].disabled = !canToggle || records.length < pair[1];
       pair[0].title = records.length < pair[1] ? '本组满 ' + pair[1] + ' 次后可查看明细' : '查看 Ao' + pair[1] + ' 计算明细';
@@ -2459,12 +2531,118 @@
     renderReview();
   }
 
+  function setCoachEditor(open) {
+    el.coachEditor.hidden = !open;
+    el.coachProgress.hidden = open;
+    el.coachEdit.setAttribute('aria-expanded', String(open));
+    if (open) {
+      el.dailyGoalInput.value = String(settings.dailyGoal);
+      el.coachTargetInput.value = settings.reviewTargetSec === null ? '' : String(settings.reviewTargetSec);
+      el.dailyGoalInput.focus({ preventScroll: true });
+    }
+  }
+
+  function saveTarget(value) {
+    var seconds = Number(value);
+    settings.reviewTargetSec = isFinite(seconds) && seconds > 0 ? Math.min(600, Math.max(1, Math.round(seconds * 100) / 100)) : null;
+    persistSettings();
+    reviewVersion = -1;
+    render();
+  }
+
+  function returnToCoach(origin) {
+    switchView('review');
+    if (currentView !== 'review') return;
+    var trigger = Array.from(el.coachList.querySelectorAll('button')).find(function (button) {
+      return button.dataset.coachKey === origin;
+    });
+    (trigger || el.coachHeading).focus({ preventScroll: true });
+  }
+
+  function startPrescription(action, trigger) {
+    if (currentView !== 'review' || !canChangeGroup() || editingGroup !== null || activeMobileSheet ||
+        !el.coachEditor.hidden || !trigger.isConnected || trigger.disabled) return;
+    if (action.type === 'timer') {
+      switchView('timer');
+      if (currentView !== 'timer') return;
+      coachTimerOrigin = trigger.dataset.coachKey;
+      if (canSelectSubset()) selectScrambleSubset(action.subset);
+      return;
+    }
+    switchView('formulas');
+    if (currentView !== 'formulas') return;
+    coachFormulaOrigin = trigger.dataset.coachKey;
+    coachCrossGroup = action.type === 'cross' ? currentGroupId : null;
+    if (!formulaPractice.startCoachRun(action)) {
+      coachCacheKey = null;
+      returnToCoach(coachFormulaOrigin);
+      coachFormulaOrigin = null;
+      coachCrossGroup = null;
+      showToast('练习内容已变化，请重新选择');
+    }
+  }
+
+  // The plan follows the current group and local day, independently of chart filters.
+  function renderCoach(now) {
+    var locked = !canChangeGroup() || editingGroup !== null;
+    el.coachEdit.disabled = locked;
+    var focused = null;
+    var key = [dataVersion, currentGroupId, Math.floor(now / 60000), new Date(now).getTimezoneOffset(),
+      settings.dailyGoal, settings.reviewTargetSec, settings.cfopSplits].join('|');
+    if (key !== coachCacheKey) {
+      var blind = settings.coachCross;
+      var plan = window.StarCubeCoach.build(records, {
+        puzzle: currentPuzzleId(), now: now, dailyGoal: settings.dailyGoal, targetSec: settings.reviewTargetSec,
+        cfopSplits: settings.cfopSplits,
+        crossCount: blind && blind.day === localDayKey(now) ? blind.counts[currentGroupId] : 0,
+        study: store.formulaStudy.load(), stats: store.formulaTrainer.load()
+      });
+      coachCacheKey = key;
+      var daily = plan.daily, target = plan.target;
+      el.coachDailyLabel.textContent = daily.remaining ? '本组今日有效' : '今日目标已完成';
+      el.coachDailyCount.textContent = daily.count + ' / ' + daily.goal + ' 把';
+      el.coachDailyFill.style.width = (daily.ratio * 100) + '%';
+      el.coachTargetLabel.textContent = 'Sub-' + target.targetSec + (target.autoRecommended ? '（自动）' : '') + ' · 整拧';
+      el.coachTargetCount.textContent = target.validTotal ? target.metCount + ' / ' + target.validTotal + ' 把达标' : '待首把成绩';
+      el.coachTargetFill.style.width = ((target.metRate || 0) * 100) + '%';
+      focused = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.coachKey;
+      var rows = plan.prescriptions.map(function (item) {
+        var row = document.createElement('li');
+        row.className = 'coach-task';
+        var title = document.createElement('h4');
+        title.textContent = item.title;
+        var reason = document.createElement('p');
+        reason.textContent = item.reason;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.coachAction = item.action.type;
+        button.dataset.coachKey = item.action.type + ':' + (item.action.subset || item.action.moves || item.action.filters.series);
+        button.textContent = item.label;
+        button.setAttribute('aria-label', item.label + '，' + item.title);
+        button.addEventListener('click', function () { startPrescription(item.action, button); });
+        row.append(title, button, reason);
+        return row;
+      });
+      el.coachList.replaceChildren.apply(el.coachList, rows);
+    }
+    var focusTarget = null;
+    el.coachList.querySelectorAll('button').forEach(function (button) {
+      var timer = button.dataset.coachAction === 'timer';
+      button.disabled = locked || !el.coachEditor.hidden || (timer
+        ? supportsSubsets(currentPuzzleId()) && (!engineReady || engineDead)
+        : el.navFormulas.hidden);
+      if (button.dataset.coachKey === focused && !button.disabled) focusTarget = button;
+    });
+    if (focused) (focusTarget || el.coachHeading).focus({ preventScroll: true });
+  }
+
   function renderReview() {
     el.reviewPosterBtn.hidden = currentView !== 'review' || !reviewOpen || !records.length;
     el.reviewInspect.disabled = !canChangeGroup() || editingGroup !== null || !reviewSelectedUid;
     var now = Date.now();
-    // History remains date-aware even when the trend panel is collapsed.
-    var refreshDates = currentView === 'review' && dateReview() && (reviewOpen || historyOpen) && !document.hidden;
+    // Today's goals and spaced reviews still advance when the chart is collapsed.
+    var refreshDates = currentView === 'review' && !document.hidden;
+    if (refreshDates) renderCoach(now);
     if (refreshDates && !reviewRefreshTimer) {
       reviewRefreshTimer = setTimeout(function () { reviewRefreshTimer = 0; refreshReviewPanels(); }, 60000 - now % 60000);
     } else if (!refreshDates && reviewRefreshTimer) {
@@ -2599,7 +2777,7 @@
       el.reviewTargetInput.value = settings.reviewTargetSec !== null ? String(settings.reviewTargetSec) : '';
     }
     if (el.reviewTargetLabel) {
-      el.reviewTargetLabel.textContent = '目标 Sub-' + tgt.targetSec + 's' + (tgt.autoRecommended ? '（自动）' : '');
+      el.reviewTargetLabel.textContent = '整拧 Sub-' + tgt.targetSec + 's' + (tgt.autoRecommended ? '（自动）' : '');
     }
     if (el.reviewTargetRate) {
       el.reviewTargetRate.textContent = tgt.metRate === null ? '—' :
@@ -2869,7 +3047,7 @@
     var group = groups.find(function (item) { return item.id === record.groupId; });
     el.recordClose.textContent = detailCloseLabel();
     el.recordTitle.textContent = '第 ' + (index + 1) + ' 次成绩';
-    el.recordGroup.textContent = group ? group.name : '';
+    el.recordGroup.textContent = (group ? group.name : '') + (record.subset ? ' · ' + SCRAMBLE_SUBSETS[record.subset].label : '');
     el.recordResult.textContent = Stats.formatResult(record);
     el.recordResult.classList.toggle('is-dnf', record.penalty === 'dnf');
     el.recordRaw.textContent = Stats.formatMs(record.ms);
@@ -2995,13 +3173,14 @@
   function pushScrambleHistory(entry) {
     if (!entry || !entry.algorithm || entry.algorithm === '—') return;
     var top = scrambleHistory[scrambleHistoryIdx];
-    if (top && top.algorithm === entry.algorithm && top.puzzle === entry.puzzle && top.source === entry.source) return;
+    if (top && top.algorithm === entry.algorithm && top.puzzle === entry.puzzle && top.source === entry.source && top.subset === entry.subset) return;
     if (scrambleHistoryIdx < scrambleHistory.length - 1) {
       scrambleHistory = scrambleHistory.slice(0, scrambleHistoryIdx + 1);
     }
     scrambleHistory.push({
       algorithm: entry.algorithm,
       source: entry.source,
+      subset: entry.subset,
       facelets: entry.facelets || null,
       puzzle: entry.puzzle || currentPuzzleId()
     });
@@ -3173,6 +3352,7 @@
       scramble: currentCopyableScramble() || '—',
       at: new Date().toISOString()
     };
+    if (record.scramble !== '—' && currentScramble && currentScramble.subset) record.subset = currentScramble.subset;
     saveRecord(record);
     if (state === 'BOOT' || state === 'IDLE') state = 'STOPPED';
     closeManualRecordDialog();
@@ -3201,6 +3381,7 @@
       requestId: ++requestSerial,
       source: '重测历史打乱'
     };
+    if (record.subset) currentScramble.subset = record.subset;
     pushScrambleHistory(currentScramble);
     scrambleUsed = false;
     if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
@@ -3246,6 +3427,7 @@
     activeScramble = currentScramble ? { algorithm: currentScramble.algorithm, facelets: currentScramble.facelets,
       puzzle: currentScramble.puzzle || currentPuzzleId(), requestId: currentScramble.requestId } : { algorithm: '—', facelets: null, puzzle: currentPuzzleId(), requestId: null };
     activeScramble.groupId = currentGroupId;
+    if (currentScramble && currentScramble.subset) activeScramble.subset = currentScramble.subset;
   }
 
   function armHold() {
@@ -3280,7 +3462,7 @@
 
   // CFOP 四段分段计时：仅在开关打开且当前项目为三阶（333 / 333oh）时生效。
   function splitsEligible() {
-    if (settings.cfopSplits !== true) return false;
+    if (settings.cfopSplits !== true || (activeScramble && activeScramble.subset)) return false;
     var puzzle = currentPuzzleId();
     return puzzle === '333' || puzzle === '333oh';
   }
@@ -3391,7 +3573,7 @@
       if (!canStart()) return;
       hidePbCelebration();
       audio.stop();
-      if (settings.inspectionSound && settings.inspection) audio.unlock();
+      if ((settings.inspectionSound && settings.inspection) || settings.pbSound || (settings.paceCue && settings.reviewTargetSec)) audio.unlock();
       freezeScramble();
       if (settings.inspection) {
         press = { source: source, suppressed: true, ready: false };
@@ -3483,6 +3665,7 @@
     }
     state = 'RUNNING';
     runStart = now;
+    if (settings.paceCue && settings.reviewTargetSec) audio.startPace(settings.reviewTargetSec);
     runPenalty = penalty;
     scrambleUsed = true;
     usedScramble = activeScramble.algorithm;
@@ -3504,7 +3687,9 @@
       runRaf = 0;
       return;
     }
-    el.timer.textContent = settings.hideTimer ? '计时中' : formatDisplayMs(performance.now() - runStart);
+    var elapsed = performance.now() - runStart;
+    if (settings.paceCue && settings.reviewTargetSec) audio.updatePace(elapsed);
+    el.timer.textContent = settings.hideTimer ? '计时中' : formatDisplayMs(elapsed);
     el.timer.style.color = C.white;
     runRaf = requestAnimationFrame(runFrame);
   }
@@ -3512,9 +3697,13 @@
   function stopRun() {
     if (state !== 'RUNNING') return;
     var ms = Math.max(0, Math.round(performance.now() - runStart));
+    audio.stop();
     cancelAnimationFrame(runRaf);
     runRaf = 0;
-    var prevGroupRecords = groupRecords(activeScramble.groupId);
+    // Short drills and full solves have different PBs, even in a shared group.
+    var prevGroupRecords = groupRecords(activeScramble.groupId).filter(function (item) {
+      return item.subset === activeScramble.subset;
+    });
     var prevPb = Stats.personalBest(prevGroupRecords);
     var prevBestAo5 = Stats.bestAo5(prevGroupRecords);
     var record = {
@@ -3525,6 +3714,7 @@
       scramble: usedScramble || '—',
       at: new Date().toISOString()
     };
+    if (activeScramble.subset) record.subset = activeScramble.subset;
     // 累计边界取整后单调不减，四段之和严格等于 record.ms。
     if (runSplitsActive && runSplitMarks && runSplitMarks.length === 3) {
       var c1 = runSplitMarks[0], c2 = runSplitMarks[1], c3 = runSplitMarks[2];
@@ -3542,18 +3732,17 @@
     activeScramble = null;
     if (engineDead) currentScramble = null;
 
-    var celebrated = false;
+    var discipline = record.subset ? SCRAMBLE_SUBSETS[record.subset].label : '整拧';
     if (record.penalty !== 'dnf' && prevGroupRecords.length >= 1) {
       var newEff = Stats.effectiveMs(record);
       if (prevPb && newEff < prevPb.value) {
+        if (settings.pbSound) audio.playPB();
         var diffSec = ((prevPb.value - newEff) / 1000).toFixed(2);
-        celebrateMilestone('🎉 NEW PB · 快 ' + diffSec + 's');
-        celebrated = true;
+        celebrateMilestone('🎉 ' + discipline + ' NEW PB · 快 ' + diffSec + 's');
       } else {
-        var currAo5 = Stats.aoN(records, 5);
-        if (typeof currAo5 === 'number' && records.length >= 6 && (prevBestAo5 === null || currAo5 < prevBestAo5)) {
-          celebrateMilestone('🏆 NEW BEST Ao5 · ' + formatDisplayMs(currAo5));
-          celebrated = true;
+        var currAo5 = Stats.aoN(prevGroupRecords.slice(-4).concat(record), 5);
+        if (typeof currAo5 === 'number' && prevGroupRecords.length >= 5 && (prevBestAo5 === null || currAo5 < prevBestAo5)) {
+          celebrateMilestone('🏆 ' + discipline + ' NEW BEST Ao5 · ' + formatDisplayMs(currAo5));
         }
       }
     }
@@ -3596,6 +3785,7 @@
     generating = false;
     genFailed = false;
     currentScramble = { algorithm: algorithm, facelets: facelets, puzzle: currentPuzzleId(), requestId: pendingRequestId };
+    if (data.subset && data.subset !== 'full') currentScramble.subset = data.subset;
     pushScrambleHistory(currentScramble);
     pendingRequestId = null;
     scrambleUsed = false;
@@ -4658,6 +4848,11 @@
     }
     window.addEventListener('keydown', function (event) {
       if (detailsOpen() || el.scrambleSubsetDialog.open || netPreviewOpen || activeMobileSheet) return;
+      if (currentView === 'review' && !el.coachEditor.hidden && event.key === 'Escape') {
+        event.preventDefault();
+        el.coachCancel.click();
+        return;
+      }
       // A timer stop must still work when a control retained focus after a touch start.
       if (state === 'RUNNING' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && (event.code === 'Space' || event.key === ' ')) {
         event.preventDefault();
@@ -4889,6 +5084,36 @@
     el.soundPreview.addEventListener('click', function (event) {
       if (canChangeGroup() && editingGroup === null) { audio.preview(); returnTimerFocus(event); }
     });
+    [[el.soundCompetition, 'competition'], [el.soundWood, 'wood']].forEach(function (pair) {
+      pair[0].addEventListener('click', function () {
+        if (!canChangeGroup() || editingGroup !== null) return;
+        settings.soundStyle = pair[1];
+        audio.setStyle(pair[1]);
+        persistSettings();
+        render();
+      });
+    });
+    [[el.pbSoundToggle, 'pbSound'], [el.paceToggle, 'paceCue']].forEach(function (pair) {
+      pair[0].addEventListener('click', function () {
+        if (!canChangeGroup() || editingGroup !== null) return;
+        settings[pair[1]] = !settings[pair[1]];
+        persistSettings();
+        render();
+        if (settings.paceCue && !settings.reviewTargetSec && pair[1] === 'paceCue') el.paceTargetInput.focus();
+      });
+    });
+    [[el.pbPreview, 'pb'], [el.pacePreview, 'pace']].forEach(function (pair) {
+      pair[0].addEventListener('click', function (event) {
+        if (!canChangeGroup() || editingGroup !== null) return;
+        audio.preview(pair[1]);
+        returnTimerFocus(event);
+      });
+    });
+    el.paceTargetInput.addEventListener('change', function () {
+      if (!canChangeGroup() || editingGroup !== null) return;
+      saveTarget(el.paceTargetInput.value);
+      el.paceTargetInput.value = settings.reviewTargetSec === null ? '' : String(settings.reviewTargetSec);
+    });
     [[el.coreAo5Detail, 5], [el.ao5Detail, 5], [el.coreAo12Detail, 12], [el.ao12Detail, 12]].forEach(function (pair) {
       pair[0].addEventListener('click', function () { openAverage(pair[1], pair[0]); });
     });
@@ -5015,24 +5240,39 @@
       persistSettings();
       drawReviewChart();
     });
+    el.coachEdit.addEventListener('click', function () {
+      if (currentView !== 'review' || !canChangeGroup() || editingGroup !== null || activeMobileSheet) return;
+      if (!el.coachEditor.hidden) return el.coachCancel.click();
+      setCoachEditor(true);
+      renderCoach(Date.now());
+    });
+    el.coachCancel.addEventListener('click', function () {
+      setCoachEditor(false);
+      renderCoach(Date.now());
+      el.coachEdit.focus({ preventScroll: true });
+    });
+    el.coachEditor.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (currentView !== 'review' || el.coachEditor.hidden || !canChangeGroup() || editingGroup !== null || activeMobileSheet) return;
+      var goal = Number(el.dailyGoalInput.value);
+      if (!Number.isInteger(goal) || goal < 1 || goal > 999) return;
+      settings.dailyGoal = goal;
+      setCoachEditor(false);
+      saveTarget(el.coachTargetInput.value);
+      el.coachEdit.focus({ preventScroll: true });
+    });
     if (el.reviewTargetBar && el.reviewTargetBar.querySelectorAll) {
       el.reviewTargetBar.querySelectorAll('button').forEach(function (btn) {
         btn.addEventListener('click', function () {
+          if (currentView !== 'review' || !canChangeGroup()) return;
           var val = btn.getAttribute('data-target-sec');
-          settings.reviewTargetSec = val === 'auto' ? null : Number(val);
-          persistSettings();
-          reviewVersion = -1;
-          renderReview();
+          saveTarget(val);
         });
       });
     }
     if (el.reviewTargetInput) {
       el.reviewTargetInput.addEventListener('change', function () {
-        var val = Number(el.reviewTargetInput.value);
-        settings.reviewTargetSec = isFinite(val) && val > 0 ? Math.min(600, Math.round(val)) : null;
-        persistSettings();
-        reviewVersion = -1;
-        renderReview();
+        if (currentView === 'review' && canChangeGroup()) saveTarget(el.reviewTargetInput.value);
       });
     }
     el.reviewRange.addEventListener('change', function () {
@@ -5307,6 +5547,8 @@
       if (key === 'starcube.backup.v1') { backup.refresh(); renderBackup(); return; }
       var studyChanged = !key || key === window.StarCubeStore.keys.formulaStudy;
       if (studyChanged || key === window.StarCubeStore.keys.formulaTrainer) {
+        coachCacheKey = null;
+        if (currentView === 'review') renderReview();
         if (studyChanged && formulaPractice) formulaPractice.refreshStudy();
         backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();
@@ -5370,6 +5612,14 @@
       if (state === 'RUNNING') showToast('计时中，请先停表');
       return true;
     }
+    if (currentView === 'review' && !el.coachEditor.hidden) {
+      el.coachCancel.click();
+      return true;
+    }
+    if (currentView === 'timer' && coachTimerOrigin) {
+      if (!press && !activeScramble) returnToCoach(coachTimerOrigin);
+      return true;
+    }
     if (currentView !== 'timer') {
       if (currentView === 'formulas' && formulaPractice.back()) return true;
       switchView('timer');
@@ -5380,6 +5630,7 @@
 
   loadData();
   initAboutSection();
+  setCoachEditor(false);
   el.historyBody.hidden = !historyOpen;
   el.historyToggle.setAttribute('aria-expanded', String(historyOpen));
   el.reviewBody.hidden = !reviewOpen;

@@ -259,3 +259,227 @@ function projectAt(yaw, pitch, point) {
   assert.doesNotMatch(source, /<\/script/i, 'safe for the inline single-file build');
   console.log('PASS cube3d stays fully offline and parses skin colours and sticker rings');
 }
+
+// A deterministic WebView clock. Each advance delivers one display frame, including
+// when a long stall spans several turns. Canvas records only lighting and draw calls.
+function sceneHarness({ reduced = false, canvas = true, frames = true, gradients = true, theme = 'light', skin = 'classic', yellow = '' } = {}) {
+  let now = 0, serial = 0, change;
+  const callbacks = new Map(), handlers = {};
+  const media = { matches: reduced, addEventListener(name, fn) { if (name === 'change') change = fn; } };
+  const draws = { count: 0, gradients: [], strokes: [] };
+  function gradient(type, line) {
+    const stops = [];
+    draws.gradients.push({ type, stops, line, base: context.fillStyle });
+    return { addColorStop(position, color) { stops.push([position, color]); } };
+  }
+  const context = {
+    save() {}, restore() {}, beginPath() {}, closePath() {}, setTransform() {}, clip() {},
+    moveTo() {}, lineTo() {}, arc() {}, fill() {}, stroke() { draws.strokes.push(this.strokeStyle); },
+    translate(x, y) { draws.offset = [x, y]; }, scale(x, y) { draws.scale = [x, y]; },
+    clearRect() { draws.count++; draws.gradients = []; draws.strokes = []; }
+  };
+  if (gradients) {
+    context.createLinearGradient = (...line) => gradient('sticker', line);
+    context.createRadialGradient = () => gradient('shadow');
+  }
+  const win = {
+    performance: { now: () => now },
+    matchMedia(query) { assert.match(query, /prefers-reduced-motion/); return media; },
+    getComputedStyle: () => ({ getPropertyValue: key => key === '--cube-y' ? yellow : key === '--cube-body-border' ? '1px solid rgb(15 23 42 / .12)' : '' }),
+    addEventListener() {}
+  };
+  if (frames) win.requestAnimationFrame = fn => { callbacks.set(++serial, fn); return serial; };
+  const doc = {
+    defaultView: win, hidden: false,
+    createElement: () => ({ dataset: {}, setAttribute() {}, getContext: () => canvas ? context : null }),
+    documentElement: { getAttribute: key => key === 'data-theme' ? theme : skin }
+  };
+  const host = {
+    ownerDocument: doc, append() {}, getBoundingClientRect: () => stage,
+    addEventListener(name, fn) { handlers[name] = fn; }
+  };
+  const scene = Cube3D.createScene(host);
+  scene.show(Moves.solved);
+  return {
+    scene, draws, doc, handlers, callbacks,
+    reduce() { media.matches = true; change(); },
+    advance(time) {
+      now = time;
+      const next = [...callbacks.values()];
+      callbacks.clear();
+      next.forEach(fn => fn(now));
+    }
+  };
+}
+
+{
+  for (const degrees of [90, -90, 180, -180]) {
+    const curve = Array.from({ length: 101 }, (_, i) => Cube3D.magneticSnap(i / 100, degrees));
+    assert.equal(curve[0], 0);
+    assert.equal(curve[50], 0.5);
+    assert.equal(curve[100], 1);
+    const peak = Math.max(...curve);
+    const travel = (peak - 1) * Math.abs(degrees);
+    assert.ok(travel > 2 && travel < 3, 'same small overtravel for single and double moves');
+    const crest = curve.indexOf(peak);
+    for (let i = 1; i <= 100; i++) {
+      assert.ok(i <= crest ? curve[i] > curve[i - 1] : curve[i] < curve[i - 1], 'one smooth magnetic catch');
+      assert.equal(Cube3D.magneticSnap(-i / 100, degrees), -curve[i], 'reverse motion mirrors forward');
+    }
+  }
+  const { scene } = sceneHarness();
+  scene.guide(Moves.describe('R'));
+  scene.rotate(Moves.describe('R'), -0.89);
+  assert.equal(scene.inspect().turn.angle, -92.7);
+  assert.equal(scene.inspect().turn.guided, true);
+  scene.rotate(Moves.describe('R'), -1);
+  assert.equal(scene.inspect().turn.angle, -90);
+  assert.equal(scene.inspect().facelets, Moves.solved, 'manual animation leaves permutation to the formula player');
+  console.log('PASS cube3d magnetic snap catches once in both directions and lands at the exact angle');
+}
+
+{
+  const { scene, callbacks, draws, advance } = sceneHarness();
+  let state = Moves.solved;
+  for (const [index, token] of everyMove.entries()) {
+    const start = index * 100;
+    assert.equal(scene.enqueueTurn(token), true);
+    for (const elapsed of [17, 50, 80, 100]) {
+      assert.equal(callbacks.size, 1, 'all turns share one frame clock');
+      const count = draws.count;
+      advance(start + elapsed);
+      assert.equal(draws.count, count + 1);
+      const view = scene.inspect();
+      if (elapsed === 100) {
+        state = Moves.apply(state, token);
+        assert.equal(view.turn, null);
+        assert.equal(view.pendingTurns, 0);
+      } else {
+        const { degrees, layers, axis } = Moves.describe(token);
+        assert.deepEqual(view.turn.layers, layers);
+        assert.equal(view.turn.axis, axis);
+        assert.equal(view.turn.guided, false);
+        if (elapsed === 50) assert.equal(view.turn.angle, degrees / 2);
+        if (elapsed === 80) assert.ok(view.turn.angle / degrees > 1);
+      }
+      assert.equal(view.facelets, state);
+    }
+  }
+  assert.equal(callbacks.size, 0, 'a resting stream costs no frames');
+  console.log('PASS cube3d sustained 10 TPS stream lands all 54 moves on schedule without drift');
+}
+
+{
+  const { scene, advance, callbacks, draws } = sceneHarness();
+  scene.guide(Moves.describe('L'));
+  const tokens = ['R', 'F2', "U'", 'M'];
+  tokens.forEach(token => scene.enqueueTurn(token, 125));
+  assert.equal(callbacks.size, 1);
+  assert.equal(scene.inspect().hint, null, 'stale formula guide is cleared');
+  const count = draws.count;
+  advance(312.5);
+  assert.equal(draws.count, count + 1, 'one paint even after a stall');
+  assert.equal(scene.inspect().facelets, tokens.slice(0, 2).reduce(Moves.apply, Moves.solved));
+  assert.equal(scene.inspect().turn.angle, 45, 'spare time advances the next step at 8 TPS');
+  assert.equal(scene.inspect().pendingTurns, 2);
+  for (const invalid of [null, '', 'R U', 'J']) assert.equal(scene.enqueueTurn(invalid), false);
+  for (const duration of [-1, NaN, Infinity]) assert.equal(scene.enqueueTurn('B', duration), false);
+  assert.equal(scene.inspect().pendingTurns, 2);
+  const end = tokens.reduce(Moves.apply, Moves.solved);
+  assert.equal(scene.flushTurns(), end);
+  assert.equal(scene.flushTurns(), end, 'flush is idempotent');
+  advance(1000);
+  assert.equal(scene.inspect().facelets, end);
+  assert.equal(scene.inspect().turn, null);
+  assert.equal(callbacks.size, 0);
+  everyMove.forEach(token => scene.enqueueTurn(token));
+  assert.ok(scene.inspect().pendingTurns <= 8);
+  advance(2000);
+  assert.equal(scene.inspect().facelets, everyMove.reduce(Moves.apply, end), 'backlog never drops a permutation');
+  assert.equal(callbacks.size, 0);
+  console.log('PASS cube3d uses elapsed time at 8 TPS, bounds bursts and flushes in order across missed frames');
+}
+
+{
+  const { scene, advance, reduce, callbacks } = sceneHarness();
+  const colors = 'W'.repeat(9) + 'R'.repeat(9) + 'G'.repeat(9) + 'Y'.repeat(9) + 'O'.repeat(9) + 'B'.repeat(9);
+  scene.enqueueTurn('F');
+  advance(40);
+  scene.show(colors, 'cubeColor');
+  advance(500);
+  assert.equal(scene.inspect().facelets, colors, 'an old packet cannot overwrite an external resync');
+  scene.enqueueTurn('U');
+  scene.rotate(Moves.describe('D'), 0.25);
+  advance(600);
+  assert.equal(scene.inspect().turn.angle, 22.5);
+  assert.equal(scene.inspect().pendingTurns, 0, 'manual playback takes control');
+  scene.enqueueTurn('R');
+  scene.enqueueTurn("r'");
+  advance(680);
+  assert.ok(scene.inspect().turn.angle > 90);
+  reduce();
+  const after = Moves.apply(Moves.apply(colors, 'R'), "Rw'");
+  assert.equal(scene.inspect().facelets, after, 'live reduced-motion change commits the whole queue');
+  assert.equal(scene.inspect().colorAttr, 'cubeColor');
+  assert.equal(scene.inspect().turn, null);
+  advance(700);
+  scene.rotate(Moves.describe("U'"), -0.89);
+  assert.equal(scene.inspect().turn.angle, -90, 'no overtravel under reduced motion');
+  scene.enqueueTurn('B');
+  assert.equal(scene.inspect().facelets, Moves.apply(after, 'B'));
+  assert.equal(callbacks.size, 0);
+  console.log('PASS cube3d explicit state changes supersede packets and reduced motion stops in-flight snap immediately');
+}
+
+{
+  for (const options of [{ canvas: false }, { frames: false }, { reduced: true }, { hidden: true }, { instant: true }]) {
+    const { scene, doc, callbacks } = sceneHarness(options);
+    doc.hidden = !!options.hidden;
+    scene.enqueueTurn('M2', options.instant ? 0 : 100);
+    assert.equal(scene.inspect().facelets, Moves.apply(Moves.solved, 'M2'));
+    assert.equal(scene.inspect().pendingTurns, 0);
+    assert.equal(callbacks.size, 0);
+  }
+  const simple = sceneHarness({ gradients: false });
+  simple.scene.enqueueTurn('U');
+  simple.advance(100);
+  assert.equal(simple.scene.inspect().facelets, Moves.apply(Moves.solved, 'U'));
+  console.log('PASS cube3d degrades to immediate turns without a display clock or canvas and tolerates flat shading');
+}
+
+{
+  const shadows = new Set(), highlights = new Set();
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'template.html'), 'utf8');
+  const yellows = new Map([...css.matchAll(/html\[data-cube-skin="(\w+)"\]\s*\{[^}]*--cube-y:(#[0-9a-f]+);/gi)].map(([, skin, color]) => [skin, color]));
+  assert.equal(yellows.size, 6);
+  for (const theme of ['light', 'warm', 'dark']) {
+    for (const [skin, yellow] of yellows) {
+      const { draws, handlers, scene } = sceneHarness({ theme, skin, yellow });
+      const shadow = draws.gradients.find(g => g.type === 'shadow');
+      const stickers = draws.gradients.filter(g => g.type === 'sticker');
+      assert.ok(shadow && stickers.length);
+      assert.match(shadow.stops.at(-1)[1], /,0\)$/);
+      shadows.add(shadow.stops[0][1]);
+      highlights.add(stickers[0].stops[0][1]);
+      const [x, y] = scene.inspect().stickers[4].screen;
+      const top = stickers.find(({ line: [x0, y0, x1, y1] }) =>
+        Math.hypot((x0 + x1) / 2 - x, (y0 + y1) / 2 - y) < 2);
+      assert.equal(top.base, 'rgb(' + Cube3D.parseColor(yellow).slice(0, 3).join(',') + ')', skin + ' retains its configured yellow');
+      const [x0, y0, x1, y1] = top.line;
+      const dx = x1 - x0, dy = y1 - y0;
+      const centre = ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy);
+      const next = top.stops.findIndex(([at]) => at > centre);
+      assert.match(top.stops[next - 1][1], /,0\)$/, 'glint fades to transparent before sticker centre');
+      assert.match(top.stops[next][1], /,0\)$/, 'shading starts beyond sticker centre');
+      assert.ok(draws.strokes.includes('rgba(15,23,42,0.12)'), 'translucent skin borders stay translucent');
+      const { offset, scale } = draws;
+      handlers.keydown({ key: 'ArrowLeft', preventDefault() {} });
+      assert.notDeepEqual(draws.offset, offset);
+      assert.notDeepEqual(draws.scale, scale);
+      assert.ok([...draws.scale, ...draws.offset].every(Number.isFinite));
+    }
+  }
+  assert.equal(shadows.size, 3);
+  assert.ok(highlights.size >= 6);
+  console.log('PASS cube3d contact shadows track orbit and sticker lighting adapts to all themes and skins');
+}

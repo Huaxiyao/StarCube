@@ -245,6 +245,138 @@ async function test(name, callback) { await callback(); passed++; console.log('P
     assert.equal(await h.player.unlock(), true); assert.equal(h.contexts.length, 2);
   });
 
+  await test('wood uses a short upper partial and soft tail, falling back to crisp competition for unknown styles', async () => {
+    const h = harness();
+    h.player.setStyle('wood');
+    assert.equal(h.contexts.length, 0);
+    await h.player.preview();
+    const { oscillators, gains } = h.context();
+    assert.deepEqual(oscillators.map(node => node.pitches[0][0]), [660, 2640, 880, 3520, 880, 3520]);
+    assert.ok(oscillators.every(node => node.type === 'sine'));
+    assert.ok(oscillators[1].stopTimes[0] < oscillators[0].stopTimes[0]);
+    assert.ok(gains[1].events[1].args[0] < gains[0].events[1].args[0] * 0.2);
+    h.player.setStyle('invalid');
+    assert.ok(oscillators.every(node => node.disconnected));
+    await h.player.preview();
+    assert.deepEqual(oscillators.slice(-3).map(node => node.type), ['triangle', 'triangle', 'triangle']);
+    assert.deepEqual(oscillators.slice(-3).map(node => node.pitches[0][0]), [660, 880, 880]);
+  });
+
+  await test('pace cues require an explicit positive finite target, never unlock in a frame and never create timers', async () => {
+    const h = harness();
+    for (const value of [null, undefined, 0, -1, NaN, Infinity, Number.MAX_VALUE, '20']) {
+      assert.equal(h.player.startPace(value), false);
+      assert.equal(h.player.updatePace(10000), false);
+    }
+    assert.equal(h.player.startPace(20), true);
+    assert.equal(h.player.updatePace(10000), false);
+    assert.equal(h.contexts.length, 0);
+    await h.player.unlock();
+    assert.equal(h.player.updatePace(10001), false, 'an earlier blocked cue cannot replay');
+    assert.equal(h.player.updatePace(16000), true);
+    assert.equal(h.context().oscillators.length, 1);
+  });
+
+  await test('pace is independent of inspection and fires once at 50% and 80% of a fractional target', async () => {
+    const h = harness();
+    await h.player.unlock();
+    assert.equal(h.player.updatePace(10000), false);
+    h.player.startPace(12.5);
+    for (const elapsed of [NaN, -1, Infinity, '7000', 6249.9]) assert.equal(h.player.updatePace(elapsed), false);
+    assert.equal(h.player.updatePace(6250), true);
+    for (let t = 6250; t < 10000; t += 5) assert.equal(h.player.updatePace(t), false);
+    assert.equal(h.player.updatePace(10000), true);
+    for (const elapsed of [10000, 6250, 12499]) assert.equal(h.player.updatePace(elapsed), false);
+    assert.deepEqual(h.context().oscillators.map(node => node.pitches[0][0]), [440, 587.33]);
+    assert.ok(h.context().gains.every(gain => gain.events[1].args[0] < 0.03));
+    assert.equal(h.player.updatePace(12500), false);
+    assert.ok(h.context().oscillators.every(node => node.disconnected));
+    h.player.startInspection(); assert.equal(h.player.updateInspection(8000), false);
+  });
+
+  await test('a late pace frame plays only the latest unexpired cue and stop or inspection disarms it', async () => {
+    const h = harness(); await h.player.unlock();
+    h.player.startPace(10);
+    assert.equal(h.player.updatePace(8500), true);
+    assert.equal(h.player.updatePace(5000), false);
+    assert.deepEqual(h.context().oscillators.map(node => node.pitches[0][0]), [587.33]);
+    h.player.startPace(10);
+    assert.equal(h.context().oscillators[0].disconnected, true);
+    assert.equal(h.player.updatePace(10000), false);
+    assert.equal(h.player.updatePace(8500), false);
+    for (const cancel of ['stop', 'startInspection']) {
+      h.player.startPace(10);
+      assert.equal(h.player.updatePace(5000), true);
+      h.player[cancel]();
+      assert.equal(h.player.updatePace(8000), false);
+      assert.ok(h.context().oscillators.every(node => node.disconnected));
+    }
+  });
+
+  await test('pace interrupts preview and observation, consuming suspended milestones without resuming', async () => {
+    const h = harness({ state: 'suspended', deferred: true });
+    const sample = h.player.preview('pace');
+    h.player.startPace(20); h.pending.resolve();
+    assert.equal(await sample, false);
+    h.player.setEnabled(true);
+    h.player.startInspection(); h.player.updateInspection(12000);
+    h.player.startPace(20);
+    assert.ok(h.context().oscillators.every(node => node.disconnected));
+    assert.equal(h.player.updateInspection(12000), false);
+    h.context().state = 'suspended';
+    assert.equal(h.player.updatePace(10000), false);
+    assert.equal(h.context().resumeCalls, 1);
+    await h.player.unlock();
+    assert.equal(h.player.updatePace(10001), false);
+    assert.equal(h.player.updatePace(16000), true);
+  });
+
+  await test('PB makes one quiet rising chord with no retrigger from timer frames, cancelable before its last note', async () => {
+    const h = harness(); await h.player.unlock();
+    assert.equal(h.player.playPB(), true);
+    const { oscillators, gains } = h.context();
+    assert.deepEqual(oscillators.map(node => node.pitches[0][0]), [523.25, 659.25, 783.99]);
+    assert.ok(gains.reduce((sum, gain) => sum + gain.events[1].args[0], 0) <= 0.055);
+    assert.ok(oscillators[0].startTimes[0] < oscillators[1].startTimes[0]);
+    assert.ok(oscillators[2].startTimes[0] < oscillators[0].stopTimes[0]);
+    h.player.updatePace(8000); h.player.updateInspection(12000);
+    assert.equal(oscillators.length, 3);
+    h.player.stop();
+    assert.ok(oscillators.every(node => node.disconnected));
+    assert.ok(gains.every(node => node.disconnected));
+  });
+
+  await test('optional samples match the chosen style and leave pace disarmed', async () => {
+    const h = harness();
+    assert.equal(await h.player.preview('pace'), true);
+    assert.deepEqual(h.context().oscillators.map(node => node.pitches[0][0]), [440, 587.33]);
+    h.player.setStyle('wood');
+    assert.equal(await h.player.preview('pb'), true);
+    const notes = h.context().oscillators.slice(2);
+    assert.equal(notes.length, 6);
+    assert.ok(notes.every(node => node.type === 'sine'));
+    assert.equal(h.player.updatePace(10000), false);
+    h.player.startInspection();
+    assert.ok(notes.every(node => node.disconnected));
+  });
+
+  await test('unsupported audio and failed synthesis leave PB and pace silent without throwing or leaking nodes', async () => {
+    const unsupported = Audio.create({ AudioContext: null });
+    unsupported.startPace(20);
+    assert.equal(unsupported.updatePace(10000), false);
+    assert.equal(unsupported.playPB(), false);
+    assert.equal(unsupported.getStatus().state, 'unavailable');
+    const h = harness({ toneError: true, callbackThrows: true });
+    await h.player.unlock();
+    h.player.startPace(20);
+    assert.equal(h.player.updatePace(10000), false);
+    assert.equal(h.player.updatePace(10001), false);
+    assert.equal(h.player.playPB(), false);
+    assert.equal(await h.player.preview('pb'), false);
+    assert.equal(h.context().gains.length, 3);
+    assert.ok(h.context().gains.every(node => node.disconnected));
+  });
+
   await test('browser global entry loads with no CommonJS or network dependencies', () => {
     const scope = { self: {}, Promise, isFinite, Math };
     vm.createContext(scope);

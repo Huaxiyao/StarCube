@@ -99,7 +99,7 @@ function harness(options = {}) {
     requestAnimationFrame:raf,cancelAnimationFrame:caf,
     Blob:class{constructor(parts,settings){this.parts=parts;this.type=settings&&settings.type;}},URL:{createObjectURL(blob){const url='blob:test-app-regression-'+(++urlSequence);blobUrls.set(url,blob);return url;},revokeObjectURL(url){blobUrls.delete(url);}},Date:HarnessDate,Math,JSON,String,Array,Object,Number,Map,Set,Infinity,isFinite};
   vm.createContext(context);
-  for(const name of ['stats.js','review.js','store.js','importers.js','audio.js','backup.js','puzzles.js','poster.js','formula-catalog.js','formula-moves.js','formula-trainer.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
+  for(const name of ['stats.js','review.js','store.js','importers.js','audio.js','backup.js','puzzles.js','poster.js','formula-catalog.js','formula-moves.js','formula-trainer.js','coach.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
     const file=path.join(__dirname,'../src',name);
     if(name==='store.js'&&!fs.existsSync(file))continue;
     if(name==='app.js'&&options.audioFactory)window.StarCubeAudio={create:options.audioFactory};
@@ -1004,10 +1004,204 @@ function audioProbe() {
   return {calls,create(options){return {
     setEnabled(value){calls.push(['enabled',value]);},unlock(){calls.push(['unlock']);},
     startInspection(){calls.push(['start']);},updateInspection(elapsed){calls.push(['update',elapsed]);},
-    stop(){calls.push(['stop']);},preview(){calls.push(['preview']);},
+    stop(){calls.push(['stop']);},preview(...args){calls.push(['preview',...args]);},
+    setStyle(value){calls.push(['style',value]);},playPB(){calls.push(['pb']);},
+    startPace(seconds){calls.push(['pace',seconds]);},updatePace(elapsed){calls.push(['elapsed',elapsed]);},
     getStatus(){return {state:'ready',message:''};}
   };}};
 }
+
+function coachHarness(options={}) {
+  const now = new Date(2026,11,13,15).getTime();
+  const records = Array.from({length:5},(_,i)=>({
+    ...record(i,20000),at:new Date(now - (5-i)*1000).toISOString(),splits:[4000,12000,1500,2500]
+  }));
+  const stats = {'PLL:T Perm':{count:1,bestMs:2100,consecutiveGood:0,
+    recentAttempts:[{ms:2100,rating:'forgot',at:now-21600000}]}};
+  const h=harness({width:390,now,records,storageEntries:[['starcube.formulaTrainer.v1',JSON.stringify(stats)]],...options});
+  h.click('navReview');
+  h.action=key=>h.nodes.get('coachList').querySelectorAll('button').find(btn=>btn.dataset.coachKey===key);
+  return h;
+}
+
+test('复盘处方直达 F2L，迟到的打乱失效，专项无需四段拍屏，返回后更新把数与焦点',()=>{
+  const h=coachHarness();
+  assert.equal(h.nodes.get('coachList').children.length,3);
+  h.click('cfopSplitsToggle');
+  h.click('navTimer');h.click('newScramble');
+  const stale=h.requests().at(-1);
+  h.click('navReview');
+  const button=h.action('timer:f2l');
+  button.click();
+  assert.equal(h.nodes.get('app').dataset.view,'timer');
+  assert.equal(h.document.activeElement,h.nodes.get('pad'));
+  assert.equal(h.requests().at(-1).subset,'f2l');
+  h.respond(stale);
+  assert.equal(h.text('scrambleText'),'生成中…');
+  h.respond(h.requests().at(-1),ALGORITHMS[1]);
+  hold(h);button.click();h.click('coachEdit');
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(status(h),'计时中');
+  h.advance(3500);h.key('keydown');h.key('keyup');
+  assert.equal(h.readRecords().at(-1).subset,'f2l');
+  assert.equal(h.readRecords().at(-1).splits,undefined);
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(h.nodes.get('app').dataset.view,'review');
+  assert.equal(h.document.activeElement,h.action('timer:f2l'));
+  assert.equal(h.text('coachDailyCount'),'6 / 20 把');
+  assert.equal(h.text('coachTargetCount'),'5 / 5 把达标');
+  assert.match(h.text('coachList'),/F2L 专项 · 4 把/);
+  assert.equal(JSON.parse(h.storage.getItem('starcube.settings.v1')).cfopSplits,true);
+});
+
+test('处方只抽到期公式，演示可退回原题，自评完成回到复盘且不污染手动题池',()=>{
+  const h=coachHarness();
+  h.click('navFormulas');h.click('formulaTrainerEntry');h.click('formulaTrainerFavorites');
+  h.click('navReview');h.action('formula:PLL').click();
+  assert.equal(h.nodes.get('app').dataset.view,'formulas');
+  assert.equal(h.nodes.get('formulaTrainerRun').hidden,false);
+  assert.equal(h.document.activeElement,h.nodes.get('formulaTrainerTitle'));
+  assert.match(h.text('formulaTrainerTitle'),/T Perm/);
+  assert.match(h.text('formulaTrainerMeta'),/待复习 1\/1/);
+  h.click('formulaTrainerDemo');
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(h.nodes.get('formulaTrainerRun').hidden,false);
+  h.click('formulaTrainerSkipTimer');h.click('formulaTrainerGood');
+  assert.equal(h.nodes.get('app').dataset.view,'review');
+  assert.equal(h.action('formula:PLL'),undefined);
+  assert.equal(h.document.activeElement,h.nodes.get('coachHeading'));
+  assert.equal(JSON.parse(h.storage.getItem('starcube.formulaTrainer.v1'))['PLL:T Perm'].count,2);
+  h.click('navFormulas');h.click('formulaTrainerEntry');
+  assert.equal(h.nodes.get('formulaTrainerFavorites').getAttribute('aria-pressed'),'true');
+  assert.equal(h.nodes.get('formulaTrainerStart').disabled,true);
+});
+
+test('处方薄弱题池逐题收缩，刷题返回后同一分钟也能重新诊断',()=>{
+  const now=Date.now(), ids=['PLL:T Perm','PLL:H Perm'];
+  const entries=Object.fromEntries(ids.map(id=>[id,{count:1,bestMs:3100,consecutiveGood:0,
+    recentAttempts:[{ms:3100,rating:'hard',at:now-1000}]}]));
+  const h=coachHarness({now,records:[],storageEntries:[['starcube.formulaTrainer.v1',JSON.stringify(entries)]]});
+  h.action('formula:PLL').click();
+  const title=h.text('formulaTrainerTitle');
+  assert.match(h.text('formulaTrainerMeta'),/薄弱项 1\/2/);
+  h.click('formulaTrainerSkipTimer');h.click('formulaTrainerGood');
+  assert.match(h.text('formulaTrainerMeta'),/薄弱项 2\/2/);
+  assert.notEqual(h.text('formulaTrainerTitle'),title);
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(h.nodes.get('app').dataset.view,'review');
+  assert.match(h.text('coachList'),/巩固 1 条 PLL/);
+  assert.equal(h.document.activeElement,h.action('formula:PLL'));
+});
+
+test('复盘直达四步 Cross 盲拧，每次进入均遮住答案，返回复盘且保留主计时打乱',()=>{
+  const h=coachHarness(), scramble=h.text('scrambleText');
+  for (const back of [()=>h.window.StarCubeApp.handleBack(),()=>h.click('formulaBack')]) {
+    h.action('cross:4').click();
+    assert.equal(h.nodes.get('app').dataset.view,'formulas');
+    assert.equal(h.nodes.get('crossModeBlind').getAttribute('aria-pressed'),'true');
+    assert.match(h.text('crossBlindMeta'),/目标 4 步/);
+    assert.equal(h.nodes.get('crossBlindAnswers').hidden,true);
+    assert.equal(h.document.activeElement,h.nodes.get('formulaTitle'));
+    h.click('crossBlindReveal');
+    assert.equal(h.nodes.get('crossBlindAnswers').hidden,false);
+    back();
+    assert.equal(h.nodes.get('app').dataset.view,'review');
+    assert.equal(h.document.activeElement,h.action('cross:4'));
+    assert.equal(h.text('scrambleText'),scramble);
+  }
+  assert.match(h.text('coachList'),/4 步 × 3 题/);
+  const next=harness({now:new Date(2026,11,13,16),storageEntries:h.entries});
+  next.click('navReview');
+  assert.match(next.text('coachList'),/4 步 × 3 题/);
+  next.nodes.get('coachList').querySelectorAll('button').find(btn=>btn.dataset.coachAction==='cross').click();
+  for(let i=0;i<3;i++) {
+    next.click('crossBlindReveal');
+    next.click('crossBlindReveal');
+    if(i<2) next.click('crossBlindNext');
+  }
+  assert.match(next.text('crossBlindStatus'),/今日 5 题已完成/);
+  next.window.StarCubeApp.handleBack();
+  assert.doesNotMatch(next.text('coachList'),/Cross 盲拧/);
+  assert.equal(next.text('coachDailyCount'),'5 / 20 把');
+  next.setNow(new Date(2026,11,14,0,1));
+  next.window.dispatch('focus');
+  assert.match(next.text('coachList'),/4 步 × 5 题/);
+});
+
+test('同屏专项与完整练习按具体入口恢复焦点，整拧切回 full 且保留其他设置',()=>{
+  const h=coachHarness({records:[{...record(0,20000),splits:[2000,13000,2000,3000]}],storageEntries:[]});
+  h.action('timer:f2l').focus();
+  h.advance(60001);
+  assert.equal(h.document.activeElement,h.action('timer:f2l'));
+  h.action('timer:f2l').click();
+  h.respond(h.requests().at(-1));
+  h.window.StarCubeApp.handleBack();
+  assert.equal(h.document.activeElement,h.action('timer:f2l'));
+  h.action('timer:full').click();
+  assert.equal(h.requests().at(-1).subset,'full');
+  h.window.StarCubeApp.handleBack();
+  assert.equal(h.document.activeElement,h.action('timer:full'));
+});
+
+test('空组可设每日目标与 Sub-X，支持取消、冷启恢复、本地跨日刷新和异常偏好回退',()=>{
+  const h=harness({now:new Date(2026,11,13,23,59,40),width:360});
+  h.click('navReview');h.click('coachEdit');
+  assert.equal(h.document.activeElement,h.nodes.get('dailyGoalInput'));
+  h.nodes.get('dailyGoalInput').value='12';
+  assert.equal(h.window.StarCubeApp.handleBack(),true);
+  assert.equal(h.document.activeElement,h.nodes.get('coachEdit'));
+  assert.equal(h.text('coachDailyCount'),'0 / 20 把');
+  h.click('coachEdit');h.nodes.get('dailyGoalInput').value='8';h.nodes.get('coachTargetInput').value='12.75';
+  h.nodes.get('coachEditor').dispatch('submit');
+  assert.equal(h.nodes.get('paceTargetInput').value,'12.75');
+  assert.equal(h.text('coachDailyCount'),'0 / 8 把');
+  const later=harness({storageEntries:h.entries,now:new Date(2026,11,13,23,59,40)});
+  hold(later);finish(later,12750);later.click('navReview');
+  assert.equal(later.text('coachDailyCount'),'1 / 8 把');
+  assert.equal(later.text('coachTargetCount'),'1 / 1 把达标');
+  assert.match(later.text('coachTargetLabel'),/Sub-12.75/);
+  later.click('reviewToggle');later.advance(10000);
+  assert.equal(later.text('coachDailyCount'),'0 / 8 把');
+  const bad=harness({storageEntries:[['starcube.settings.v1','{"dailyGoal":-2,"soundStyle":"invalid","paceCue":"true"}']]});
+  bad.click('navReview');
+  assert.equal(bad.text('coachDailyCount'),'0 / 20 把');
+  assert.equal(bad.nodes.get('paceToggle').getAttribute('aria-checked'),'false');
+  assert.equal(bad.nodes.get('soundCompetition').getAttribute('aria-pressed'),'true');
+});
+
+test('木琴、配速和 PB 独立开关持久化，隐藏数字时也按计时帧触发，停表先撤配速再响和弦',()=>{
+  const probe=audioProbe(),h=harness({audioFactory:probe.create,records:[record(0,20000)]});
+  h.click('soundWood');h.click('paceToggle');h.click('pbSoundToggle');h.click('hideTimerToggle');
+  const input=h.nodes.get('paceTargetInput');input.value='10';input.dispatch('change');
+  h.click('pacePreview');h.click('pbPreview');
+  assert.deepEqual(probe.calls.slice(-2),[['preview','pace'],['preview','pb']]);
+  const next=audioProbe(),n=harness({storageEntries:h.entries,audioFactory:next.create});
+  assert.deepEqual(next.calls,[['enabled',false],['style','wood']]);
+  assert.equal(n.nodes.get('paceTargetInput').value,'10');
+  hold(n);n.advance(5000);
+  assert.equal(n.text('timer'),'计时中');
+  assert.ok(next.calls.some(call=>call[0]==='unlock'));
+  assert.ok(next.calls.some(call=>call[0]==='pace'&&call[1]===10));
+  assert.deepEqual(next.calls.at(-1),['elapsed',5000]);
+  n.click('soundCompetition');n.click('pbPreview');n.click('paceToggle');
+  assert.equal(n.nodes.get('soundWood').getAttribute('aria-pressed'),'true');
+  assert.equal(n.nodes.get('paceToggle').getAttribute('aria-checked'),'true');
+  n.key('keydown');n.key('keyup');
+  assert.deepEqual(next.calls.slice(-2),[['stop'],['pb']]);
+  assert.equal(n.readRecords().at(-1).ms,5000);
+});
+
+test('自动目标不启动配速，首次专项不冒充整拧 PB，恢复整拧后仍能刷新同类纪录',()=>{
+  const probe=audioProbe(),h=harness({audioFactory:probe.create,records:[record(0,20000)]});
+  h.click('paceToggle');h.click('pbSoundToggle');
+  chooseSubset(h,'pll');h.respond(h.requests().at(-1));
+  hold(h);h.advance(3000);h.key('keydown');h.key('keyup');
+  assert.ok(!probe.calls.some(call=>['pace','elapsed','pb'].includes(call[0])));
+  chooseSubset(h,'full');h.respond(h.requests().at(-1));
+  hold(h);h.advance(19000);h.key('keydown');h.key('keyup');
+  assert.deepEqual(probe.calls.at(-1),['pb']);
+  assert.equal(h.readRecords().at(-1).subset,undefined);
+});
 
 test('inspection sound defaults off and an explicit choice survives reload',()=>{
   const probe=audioProbe(),h=harness({inspection:true,audioFactory:probe.create});

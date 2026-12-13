@@ -477,6 +477,28 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 .review-target-meta strong { color:var(--text); }
 .review-progress-track { height:7px; border-radius:999px; background:var(--control); overflow:hidden; }
 .review-progress-fill { height:100%; border-radius:999px; background:var(--green-bright); width:0%; transition:width 180ms ease; }
+.coach { margin-bottom:14px; padding:4px 16px; border-radius:var(--radius); background:var(--panel); border:1px solid var(--line-soft); font-variant-numeric:tabular-nums; }
+.coach-heading,.coach-goal-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.coach-heading h3 { margin:0; font-size:1rem; }
+.coach-heading .text-btn { padding-inline:8px 2px; }
+.coach-goals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding:4px 0 14px; }
+.coach-metric { display:grid; gap:5px; align-content:end; color:var(--muted); font-size:.76rem; line-height:1.5; }
+.coach-metric strong { font-size:1.05rem; color:var(--text); }
+.coach .review-progress-track { height:5px; background:var(--line-soft); }
+#coachTargetFill { background:var(--accent); }
+.coach-editor { padding-bottom:12px; }
+.coach-editor label { display:flex; flex-direction:column; gap:5px; font-size:.8rem; font-weight:600; }
+.goal-input { width:100%; min-width:0; min-height:44px; padding:0 10px; font-size:1rem; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); }
+.coach-goal-actions { justify-content:flex-end; }
+.coach-editor p { font-size:.76rem; color:var(--muted); margin:0 0 10px; line-height:1.5; }
+.coach-list { margin:0; padding:0; list-style:none; }
+.coach-task { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:12px 0; border-top:1px solid var(--line-soft); }
+.coach-task h4 { margin:0; font-size:.9rem; line-height:1.45; overflow-wrap:anywhere; }
+.coach-task p { grid-column:1/-1; margin:0; color:var(--muted); font-size:.8125rem; line-height:1.55; overflow-wrap:anywhere; }
+.coach-task button { font-size:.8rem; font-weight:600; padding:0 12px; max-width:128px; border-radius:var(--radius-control); color:var(--accent); background:var(--accent-soft); }
+.coach-task:first-child button,.coach-goal-actions .small-btn { color:var(--on-accent); background:var(--accent-fill); }
+.coach-task button:active:not(:disabled),.coach-goal-actions .small-btn:active:not(:disabled) { color:var(--on-accent); background:var(--accent-pressed); }
+@media (prefers-reduced-motion:reduce) { .coach .review-progress-fill { transition:none; } }
 .review-histogram { display:flex; flex-direction:column; gap:8px; }
 .review-bucket-row { display:grid; grid-template-columns:82px minmax(0,1fr) auto; align-items:center; gap:8px; font-size:0.75rem; font-variant-numeric:tabular-nums; }
 .review-bucket-label { color:var(--muted); font-family:var(--mono); font-size:0.72rem; white-space:nowrap; }
@@ -526,8 +548,12 @@ kbd { display:inline-block; padding:1px 5px; margin-left:6px; border:1px solid v
 
 /* 底部工具收拢卡片（轻量降噪） */
 .footer-dock { margin-top:24px; padding:16px 20px; background:var(--panel); border:1px solid var(--line-soft); border-radius:var(--radius); box-shadow:var(--shadow-sm); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px 24px; align-items:start; }
-.practice-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
-.practice-tools .switch { padding-left:0; gap:10px; }
+.sound-settings .setting-row { gap:8px; }
+.sound-settings .seg-btn { min-height:44px; }
+.sound-settings .setting-info { flex:1; }
+.sound-settings .text-btn { padding:0 6px; }
+.sound-settings .switch { padding:0; justify-content:flex-end; }
+.sound-settings .goal-input { width:88px; background:var(--panel); }
 .sound-feedback { flex-basis:100%; margin:0; min-height:20px; color:var(--muted); font-size:.75rem; line-height:1.6; overflow-wrap:anywhere; }
 .workspace-tools { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:flex-end; gap:8px 14px; }
 .storage-caption { color:var(--muted); font-size:0.75rem; font-weight:500; flex:none; min-height:44px; display:inline-flex; align-items:center; }
@@ -818,7 +844,7 @@ button:active:not(:disabled) { background:var(--control-active); }
   .training.is-sheet-open .training-form { max-width:none; margin-top:12px; padding:14px; background:var(--panel-subtle); box-shadow:none; }
   .footer-dock.is-sheet-open { display:flex; flex-direction:column; gap:12px; }
   .footer-dock.is-sheet-open .desktop-hide-settings { display:flex; }
-  .footer-dock.is-sheet-open .practice-tools { padding:12px 14px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
+  .footer-dock.is-sheet-open .sound-settings { width:100%; }
   .footer-dock.is-sheet-open .workspace-tools { justify-content:flex-start; padding:12px 14px; border-radius:16px; background:var(--panel-subtle); border:1px solid var(--line-soft); }
   .footer-dock.is-sheet-open .storage-caption { width:100%; margin-bottom:4px; }
   .footer-dock.is-sheet-open .data-tools { width:100%; justify-content:flex-start; }
@@ -1326,7 +1352,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
   .formula-series-progress progress { width:56px; height:4px; }
   .formula-filters { grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:6px; }
   #formulaSearch { grid-column:1/-1; }
-  .formula-filters input,.formula-filters select,.formula-filters .small-btn { min-height:40px; padding:6px 9px; font-size:.84rem; }
+  .formula-filters input,.formula-filters select,.formula-filters .small-btn { min-height:44px; padding:6px 9px; font-size:.84rem; }
   .formula-count,.formula-empty { margin:7px 0 6px; font-size:.78rem; }
   .formula-cases { grid-template-columns:minmax(0,1fr); gap:7px; }
   .formula-case { min-height:70px; padding:8px 11px; gap:11px; }
@@ -1642,6 +1668,36 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
 
     <section id="reviewView" aria-label="复盘" tabindex="-1" hidden>
       <div class="view-heading"><h2>训练复盘</h2><p>当前训练的趋势、统计与每一把成绩</p></div>
+      <section class="coach" aria-labelledby="coachHeading">
+        <div class="coach-heading">
+          <h3 id="coachHeading" tabindex="-1">今日训练</h3>
+          <button id="coachEdit" class="text-btn" type="button" aria-controls="coachEditor" aria-expanded="false">调整目标</button>
+        </div>
+        <div id="coachProgress" class="coach-goals">
+          <div class="coach-metric">
+            <span id="coachDailyLabel">本组今日有效</span>
+            <strong id="coachDailyCount"></strong>
+            <div class="review-progress-track"><div id="coachDailyFill" class="review-progress-fill"></div></div>
+          </div>
+          <div class="coach-metric">
+            <span id="coachTargetLabel"></span>
+            <strong id="coachTargetCount"></strong>
+            <div class="review-progress-track"><div id="coachTargetFill" class="review-progress-fill"></div></div>
+          </div>
+        </div>
+        <form id="coachEditor" class="coach-editor" hidden>
+          <div class="coach-goals">
+            <label>每日有效把数<input id="dailyGoalInput" class="goal-input" type="number" inputmode="numeric" min="1" max="999" required></label>
+            <label>Sub-X 目标（秒）<input id="coachTargetInput" class="goal-input" type="number" inputmode="decimal" min="1" max="600" step="0.01" placeholder="自动推荐"></label>
+          </div>
+          <p>各组共用目标，进度分组计算。每日把数含专项，Sub-X 看最近 50 把有效整拧。秒数留空时自动推荐，配速提示暂停。</p>
+          <div class="coach-goal-actions">
+            <button id="coachCancel" class="text-btn" type="button">取消</button>
+            <button class="small-btn" type="submit">保存目标</button>
+          </div>
+        </form>
+        <ol id="coachList" class="coach-list"></ol>
+      </section>
       <div class="review-layout">
 
 
@@ -1708,7 +1764,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
             <button class="review-target-chip" type="button" data-target-sec="15" aria-pressed="false">15s</button>
             <button class="review-target-chip" type="button" data-target-sec="20" aria-pressed="false">20s</button>
             <button class="review-target-chip" type="button" data-target-sec="30" aria-pressed="false">30s</button>
-            <input id="reviewTargetInput" class="review-target-input" type="number" min="1" max="600" step="1" aria-label="自定义目标秒数" placeholder="自定义">
+            <input id="reviewTargetInput" class="review-target-input" type="number" inputmode="decimal" min="1" max="600" step="0.01" aria-label="自定义目标秒数" placeholder="自定义">
           </div>
         </div>
         <div class="review-target-progress">
@@ -1758,7 +1814,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
         <div class="stat"><span class="stat-label">本组 PB</span><button id="pbDetail" class="average-trigger" type="button" aria-label="查看本组最佳成绩" aria-haspopup="dialog" disabled><span id="pb" class="stat-value">—</span></button></div>
         <div class="stat"><span class="stat-label">最佳 Ao5</span><button id="bestAo5Detail" class="average-trigger" type="button" aria-label="查看最佳 Ao5 明细" aria-haspopup="dialog" disabled><span id="bestAo5" class="stat-value">—</span></button></div>
       </div>
-      <details class="stats-help"><summary>统计说明</summary><p>除全局 PB 外，统计及历史仅包含当前训练。全局 PB 为全部训练的最佳有效单次。AoN 取本组最近 N 次，分别去掉最好与最差的 5%（向上取整）后平均。Ao5 / Ao12 各去 1 次，Ao50 各去 3 次，Ao100 各去 5 次。DNF 视为最差，去尾后仍有 DNF 则该组为 DNF。本组平均排除 DNF，+2 计入所有统计。</p></details>
+      <details class="stats-help"><summary>统计说明</summary><p>本组统计与全局 PB 包含专项成绩。刷新纪录提示会分开比较整拧和各专项，Sub-X 只看整拧。旧成绩没有专项标记，按整拧计算。</p><p>全局 PB 为全部训练的最佳有效单次。AoN 取本组最近 N 次，分别去掉最好与最差的 5%（向上取整）后平均。Ao5 / Ao12 各去 1 次，Ao50 各去 3 次，Ao100 各去 5 次。DNF 视为最差，去尾后仍有 DNF 则该组为 DNF。本组平均排除 DNF，+2 计入所有统计。</p></details>
     </section>
 
     <section class="history-wrap panel" aria-label="历史记录">
@@ -2049,7 +2105,7 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
           <button id="twoHandToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="双手放屏起表"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
         <div class="setting-row">
-          <div class="setting-info"><div class="setting-name">CFOP 四段分段计时</div><div class="setting-desc">三阶计时中轻点 3 次依次记录 Cross / F2L / OLL，第 4 次停表并补齐 PLL</div></div>
+          <div class="setting-info"><div class="setting-name">CFOP 四段分段计时</div><div class="setting-desc">三阶整拧中轻点 3 次记录 Cross / F2L / OLL，第 4 次停表。专项打乱单次停表。</div></div>
           <button id="cfopSplitsToggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="CFOP 四段分段计时"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
         </div>
         <div class="setting-row">
@@ -2084,9 +2140,34 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
           <button class="cube-skin-card" type="button" data-cube-skin-pick="contrast" aria-pressed="false"><span class="cube-skin-preview" style="--skin-body:#0f1117;" aria-hidden="true"><i style="background:#ffe600"></i><i style="background:#00d084"></i><i style="background:#d90429"></i><i style="background:#0057ff"></i></span><span>高对比色觉</span></button>
         </div>
       </section>
-      <section class="practice-tools" aria-label="观察提示音设置">
-        <button id="soundToggle" class="switch" type="button" role="switch" aria-checked="false" aria-describedby="soundFeedback"><span class="switch-label">观察提示音</span><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
-        <button id="soundPreview" class="small-btn" type="button" aria-describedby="soundFeedback">试听</button>
+      <section class="settings-group sound-settings" aria-label="计时音效">
+        <h4 class="settings-group-title">计时音效</h4>
+        <div class="setting-row">
+          <span class="setting-name">音色</span>
+          <div class="seg-group" role="group" aria-label="提示音风格">
+            <button id="soundCompetition" class="seg-btn" type="button" aria-pressed="true">清脆竞赛</button>
+            <button id="soundWood" class="seg-btn" type="button" aria-pressed="false">柔和木琴</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">观察提示音</div><div class="setting-desc">8 秒一声，12 秒两声</div></div>
+          <button id="soundPreview" class="text-btn" type="button" aria-label="试听观察提示音">试听</button>
+          <button id="soundToggle" class="switch" type="button" role="switch" aria-label="观察提示音" aria-checked="false" aria-describedby="soundFeedback"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">刷新 PB</div><div class="setting-desc">打破本组单次纪录时响起和弦，整拧和各专项分开比较</div></div>
+          <button id="pbPreview" class="text-btn" type="button" aria-label="试听 PB 和弦">试听</button>
+          <button id="pbSoundToggle" class="switch" type="button" role="switch" aria-label="刷新 PB 和弦" aria-checked="false"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
+        <div class="setting-row">
+          <label for="paceTargetInput" class="setting-info"><span class="setting-name">Sub-X 目标（秒）</span><span class="setting-desc" style="display:block">与复盘同步，留空自动推荐</span></label>
+          <input id="paceTargetInput" class="goal-input" type="number" inputmode="decimal" min="1" max="600" step="0.01" placeholder="自动">
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">配速提示</div><div class="setting-desc" id="paceHint"></div></div>
+          <button id="pacePreview" class="text-btn" type="button" aria-label="试听配速提示">试听</button>
+          <button id="paceToggle" class="switch" type="button" role="switch" aria-label="配速提示" aria-describedby="paceHint" aria-checked="false"><span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span></button>
+        </div>
         <p id="soundFeedback" class="sound-feedback" role="status">8 秒一声，12 秒两声</p>
       </section>
       <div class="workspace-tools"><p class="storage-caption">本机数据 <span aria-hidden="true">/</span> 全部分组备份</p><section class="data-tools" aria-label="成绩备份">
@@ -4485,6 +4566,22 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return Math.ceil((sec + 1) / 30) * 30;
   }
 
+  // Callers choose the window. Only effective times for full solves belong here.
+  function targetProgress(values, seconds) {
+    var count = values.length;
+    var auto = !Number.isFinite(seconds) || seconds <= 0;
+    if (auto) {
+      var sorted = values.slice().sort(function (a, b) { return a - b; });
+      var middle = count >> 1;
+      seconds = recommendTargetSec(count ? (sorted[middle] + sorted[(count - 1) >> 1]) / 2 : null);
+    }
+    var targetMs = seconds * 1000;
+    var met = 0;
+    for (var i = 0; i < count; i++) if (values[i] <= targetMs) met++;
+    return { targetSec: seconds, targetMs: targetMs, autoRecommended: auto,
+      metCount: met, validTotal: count, metRate: count ? met / count : null };
+  }
+
   function buildHistogram(validValues) {
     if (!validValues.length) return [];
     var min = validValues[0];
@@ -4596,6 +4693,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     var count = 0;
     var totalMs = 0;
     scoped.forEach(function (record) {
+      if (record && record.subset && record.subset !== 'full') return;
       var splits = validSplits(record);
       if (!splits) return;
       count++;
@@ -4667,6 +4765,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     });
 
     var validValues = [];
+    var fullValues = [];
     var plus2Count = 0;
     var dnfCount = 0;
     var cleanCount = 0;
@@ -4694,6 +4793,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       var val = Stats.effectiveMs(rec);
       if (val !== null && isFinite(val)) {
         validValues.push(val);
+        if (!rec.subset || rec.subset === 'full') fullValues.push(val);
         if (runningBest === null) {
           runningBest = val;
         } else if (val < runningBest) {
@@ -4731,22 +4831,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       median = (sorted.length % 2 === 1) ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     }
 
-    var customTarget = typeof options.targetSec === 'number' && isFinite(options.targetSec) && options.targetSec > 0
-      ? options.targetSec : null;
-    var targetSec = customTarget !== null ? customTarget : recommendTargetSec(median);
-    var targetMs = targetSec * 1000;
-    var metCount = 0;
-    for (var mi = 0; mi < validValues.length; mi++) {
-      if (validValues[mi] <= targetMs) metCount++;
-    }
-    var target = {
-      targetSec: targetSec,
-      targetMs: targetMs,
-      autoRecommended: customTarget === null,
-      metCount: metCount,
-      validTotal: validValues.length,
-      metRate: validValues.length ? metCount / validValues.length : null
-    };
+    var target = targetProgress(fullValues, options.targetSec);
 
     var buckets = buildHistogram(validValues);
     var tagStats = Object.keys(tagCounts).map(function (tag) {
@@ -4764,7 +4849,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       var peak = buckets.find(function (b) { return b.isPeak; });
       if (peak) {
         insights.push('主力成绩落在 ' + peak.label + '（' + peak.count + ' / ' + validValues.length + ' 次，占 ' +
-          Math.round(peak.ratio * 100) + '%），Sub-' + targetSec + 's 达标率 ' + (target.metRate * 100).toFixed(1) + '%。');
+          Math.round(peak.ratio * 100) + '%）' + (target.validTotal ? '，整拧 Sub-' + target.targetSec + 's 达标率 ' +
+            (target.metRate * 100).toFixed(1) + '%' : '') + '。');
       }
       if (validValues.length >= 6) {
         var half = Math.floor(validValues.length / 2);
@@ -4949,6 +5035,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   global.StarCubeReview = {
     build: build,
     analyze: analyze,
+    targetProgress: targetProgress,
     cfopPhases: cfopPhases,
     CFOP_PHASES: CFOP_PHASES,
     activityStats: activityStats,
@@ -5086,6 +5173,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (cleanTags !== undefined) normalized.tags = cleanTags;
     if (cleanNote !== undefined) normalized.note = cleanNote;
     if (cleanSplits !== undefined) normalized.splits = cleanSplits;
+    if (['f2l', 'lsll', 'll', 'zbll', 'pll'].includes(record.subset)) normalized.subset = record.subset;
     return normalized;
   }
 
@@ -5117,6 +5205,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }
     // 仅有 splits 的成绩才追加该字段：不含 splits 的旧成绩指纹保持字节级不变。
     if (Array.isArray(record.splits)) fields.push(record.splits);
+    // Group IDs may themselves be named "pll" etc. Keep optional fields unambiguous.
+    if (record.subset) fields.push({ subset: record.subset });
     return JSON.stringify(fields);
   }
 
@@ -5987,10 +6077,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     var context = null;
     var resumePending = null;
     var enabled = false;
+    var style = options.style === 'wood' ? 'wood' : 'competition';
     var inspecting = false;
     var eightConsumed = false;
     var twelveConsumed = false;
     var lastElapsed = 0;
+    var paceTargetMs = 0;
+    var paceStep = 0;
     var operationGeneration = 0;
     var previewGeneration = 0;
     var voices = [];
@@ -6041,9 +6134,18 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (!enabled) {
         operationGeneration++;
         previewGeneration++;
-        silence();
+        silence('inspection');
+        silence('preview');
         clearLoading();
       }
+    }
+
+    function setStyle(value) {
+      var next = value === 'wood' ? 'wood' : 'competition';
+      if (style === next) return;
+      style = next;
+      previewGeneration++;
+      silence('preview');
     }
 
     // Invoke from a real user gesture. No context is created or resumed by RAF.
@@ -6090,41 +6192,59 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
     }
 
-    function tone(frequency, when, kind) {
+    function voiceNote(frequency, when, kind, waveform, peak, attack, decay) {
       var gain = context.createGain();
       var oscillator;
       try { oscillator = context.createOscillator(); }
       catch (err) { try { gain.disconnect(); } catch (ignored) {} throw err; }
       var voice = { oscillator: oscillator, gain: gain, kind: kind, context: context };
       voices.push(voice);
-      oscillator.type = 'sine';
+      oscillator.type = waveform;
       oscillator.frequency.setValueAtTime(frequency, when);
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(0.055, when + 0.012);
-      gain.gain.setValueAtTime(0.055, when + 0.065);
-      gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.13);
+      gain.gain.linearRampToValueAtTime(peak, when + attack);
+      gain.gain.exponentialRampToValueAtTime(peak * 0.45, when + decay * 0.32);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + decay);
       oscillator.connect(gain);
       gain.connect(context.destination);
       oscillator.onended = function () { disconnect(voice); };
       oscillator.start(when);
-      oscillator.stop(when + 0.14);
+      oscillator.stop(when + decay + 0.01);
     }
 
-    function cue(second, when, kind) {
-      if (second === 8) tone(660, when, kind);
-      else {
-        tone(880, when, kind);
-        tone(880, when + 0.20, kind);
+    function tone(frequency, when, kind, peak, decay) {
+      if (style === 'wood') {
+        // The brief upper partial suggests the mallet strike, leaving a rounded tail.
+        voiceNote(frequency, when, kind, 'sine', peak * 0.88, 0.008, decay * 1.45);
+        voiceNote(frequency * 4, when, kind, 'sine', peak * 0.09, 0.003, 0.045);
+      } else {
+        voiceNote(frequency, when, kind, 'triangle', peak, 0.004, decay);
       }
     }
 
-    function play(second, kind) {
+    function cue(event, when, kind) {
+      if (event === 8) tone(660, when, kind, 0.055, 0.14);
+      else if (event === 12) {
+        tone(880, when, kind, 0.055, 0.13);
+        tone(880, when + 0.20, kind, 0.055, 0.13);
+      } else if (event === 'half' || event === 'final') {
+        tone(event === 'half' ? 440 : 587.33, when, kind, 0.027, 0.14);
+      } else if (event === 'pb') {
+        // A lightly rolled C major chord. Its combined peak stays below one alert.
+        tone(523.25, when, kind, 0.018, 0.33);
+        tone(659.25, when + 0.045, kind, 0.016, 0.31);
+        tone(783.99, when + 0.09, kind, 0.016, 0.30);
+      }
+    }
+
+    function play(event, kind) {
+      if (typeof AudioContextClass !== 'function') return false;
       if (!context || context.state !== 'running') {
         report('blocked', '提示音被浏览器暂停，请在停止后点击试听恢复。');
         return false;
       }
       try {
-        cue(second, context.currentTime + 0.005, kind);
+        cue(event, context.currentTime + 0.005, kind);
         return true;
       } catch (err) {
         silence(kind);
@@ -6138,6 +6258,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       // initiated by the same key/touch event just before startInspection().
       previewGeneration++;
       silence();
+      paceTargetMs = 0;
       inspecting = true;
       eightConsumed = false;
       twelveConsumed = false;
@@ -6169,7 +6290,45 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       return play(second, 'inspection');
     }
 
-    function preview() {
+    // Arming is explicit so an automatically recommended Sub-X never produces cues.
+    // Use the timer's elapsed time, not a second clock or delayed JS callbacks.
+    function startPace(targetSec) {
+      previewGeneration++;
+      silence();
+      inspecting = false;
+      paceStep = 0;
+      paceTargetMs = typeof targetSec === 'number' && targetSec > 0 && isFinite(targetSec * 1000)
+        ? targetSec * 1000 : 0;
+      return paceTargetMs > 0;
+    }
+
+    function updatePace(elapsedMs) {
+      if (!paceTargetMs || typeof elapsedMs !== 'number' || !isFinite(elapsedMs)) return false;
+      if (elapsedMs >= paceTargetMs) {
+        paceTargetMs = 0;
+        silence('pace');
+        return false;
+      }
+      // Ordinary frames allocate nothing. Consume a missed mark even if audio is
+      // blocked, and never play both sounds together after a long frame.
+      if (paceStep < 2 && elapsedMs >= paceTargetMs * 0.8) {
+        paceStep = 2;
+        silence('pace');
+        return play('final', 'pace');
+      }
+      if (paceStep === 0 && elapsedMs >= paceTargetMs * 0.5) {
+        paceStep = 1;
+        return play('half', 'pace');
+      }
+      return false;
+    }
+
+    function playPB() {
+      silence('pb');
+      return play('pb', 'pb');
+    }
+
+    function preview(sample) {
       var previewToken = ++previewGeneration;
       var generation = operationGeneration;
       silence('preview');
@@ -6178,8 +6337,14 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         if (!context || context.state !== 'running') return false;
         try {
           var now = context.currentTime + 0.005;
-          cue(8, now, 'preview');
-          cue(12, now + 0.48, 'preview');
+          if (sample === 'pb') cue('pb', now, 'preview');
+          else if (sample === 'pace') {
+            cue('half', now, 'preview');
+            cue('final', now + 0.48, 'preview');
+          } else {
+            cue(8, now, 'preview');
+            cue(12, now + 0.48, 'preview');
+          }
           return true;
         } catch (err) {
           silence('preview');
@@ -6193,6 +6358,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       operationGeneration++;
       previewGeneration++;
       inspecting = false;
+      paceTargetMs = 0;
       eightConsumed = false;
       twelveConsumed = false;
       lastElapsed = 0;
@@ -6202,9 +6368,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     return {
       setEnabled: setEnabled,
+      setStyle: setStyle,
       unlock: unlock,
       startInspection: startInspection,
       updateInspection: updateInspection,
+      startPace: startPace,
+      updatePace: updatePace,
+      playPB: playPB,
       stop: stop,
       preview: preview,
       getStatus: getStatus
@@ -6239,6 +6409,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
       // 仅有 splits 的成绩才追加该字段：不含 splits 的旧备份指纹保持字节级不变。
       if (Array.isArray(record.splits)) base.push(record.splits);
+      if (record.subset) base.push({ subset: record.subset });
       return JSON.stringify(base);
     }
     function groupRow(group) {
@@ -8782,7 +8953,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   function filterPool(filters = {}, study = {}) {
     return cases.filter(item => {
       const entry = Object.hasOwn(study, item.id) ? study[item.id] : undefined;
-      return matches(filters.series, item.series) && matches(filters.subgroup, item.subgroup, item.subset) &&
+      return matches(filters.ids, item.id) && matches(filters.series, item.series) && matches(filters.subgroup, item.subgroup, item.subset) &&
         (!filters.favoritesOnly || entry?.favorite === true) && matches(filters.status, entry?.status ?? 'unlearned');
     });
   }
@@ -8869,6 +9040,17 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       recentAttempts: Object.freeze(recentAttempts) });
   }
 
+  function reviewInterval(entry) {
+    const last = entry.recentAttempts.at(-1);
+    // A forgotten case is due in six hours. A good streak lengthens the interval up to 30 days.
+    const days = last.rating === 'forgot' ? 0.25 : last.rating === 'hard' ? 1 : Math.min(30, 2 ** entry.consecutiveGood);
+    return dayMs * days;
+  }
+
+  function dueAt(entry) {
+    return entry ? entry.recentAttempts.at(-1).at + reviewInterval(entry) : null;
+  }
+
   function summarize(entry, now = Date.now()) {
     if (!entry) return { count: 0, recentAverageMs: null, bestMs: null, consecutiveGood: 0, reviewWeight: 5 };
     const { count, bestMs, consecutiveGood, recentAttempts } = entry;
@@ -8877,9 +9059,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     const ratingWeight = recentAttempts.reduce((sum, attempt, index) => sum + ratingPenalty[attempt.rating] * (index + 1), 0) /
       (length * (length + 1) / 2);
     const last = recentAttempts[length - 1];
-    // A forgotten case is due in six hours. A good streak lengthens the interval up to 30 days.
-    const interval = last.rating === 'forgot' ? 0.25 : last.rating === 'hard' ? 1 : Math.min(30, 2 ** consecutiveGood);
-    const overdue = Math.min(10, Math.max(0, now - last.at) / (dayMs * interval));
+    const overdue = Math.min(10, Math.max(0, now - last.at) / reviewInterval(entry));
     const reviewWeight = 1 + 4 / (1 + Math.sqrt(count)) + Math.min(3, recentAverageMs / 10000) + ratingWeight + overdue;
     return { count, recentAverageMs, bestMs, consecutiveGood, reviewWeight };
   }
@@ -8922,9 +9102,190 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return { draw };
   }
 
-  const api = { filterPool, createSession, recordAttempt, summarize, validateStats, emptyStats, recentLimit };
+  const api = { filterPool, createSession, recordAttempt, summarize, dueAt, validateStats, emptyStats, recentLimit };
   root.StarCubeFormulaTrainer = api;
   if (commonJS) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+(function (root) {
+  'use strict';
+
+  const commonJS = typeof module !== 'undefined' && module.exports;
+  const Stats = commonJS ? require('./stats.js') : root.StarCubeStats;
+  const Review = commonJS ? require('./review.js') : root.StarCubeReview;
+  const Trainer = commonJS ? require('./formula-trainer.js') : root.StarCubeFormulaTrainer;
+  const cases = Trainer.filterPool();
+  const recentLimit = 50;
+  const seconds = ms => (ms / 1000).toFixed(2) + ' 秒';
+
+  // 与复盘共用本地自然日。调用方传入当前组的时间正序成绩，专项计入练习量，
+  // 但不拉低整把均时。旧版没有记录专项类型，按完整成绩处理。
+  function collect(records, range, dailyGoal) {
+    const goal = Number.isInteger(dailyGoal) && dailyGoal >= 1 && dailyGoal <= 999 ? dailyGoal : 20;
+    const recent = [];
+    const drills = Object.create(null);
+    let count = 0;
+    for (let i = records.length - 1; i >= 0; i--) {
+      const row = records[i];
+      if (!row || !Number.isSafeInteger(row.ms) || row.ms < 0 || Stats.effectiveMs(row) === null) continue;
+      const at = Date.parse(row.at);
+      if (!Number.isFinite(at) || at > range.periodEnd) continue;
+      const full = !row.subset || row.subset === 'full';
+      if (at >= range.periodStart) {
+        count++;
+        if (!full) drills[row.subset] = (drills[row.subset] || 0) + 1;
+      } else if (recent.length === recentLimit) break;
+      if (recent.length < recentLimit && full) recent.push(row);
+    }
+    return {
+      recent: recent.reverse(), drills,
+      daily: { count, goal, ratio: Math.min(1, count / goal), remaining: Math.max(0, goal - count) }
+    };
+  }
+
+  function summarizeTimes(recent, targetSec) {
+    const values = recent.map(Stats.effectiveMs);
+    const n = values.length;
+    const target = Review.targetProgress(values, targetSec);
+    const meanMs = Stats.overallAverage(recent);
+    const stddevMs = n < 2 ? null : Math.sqrt(values.reduce((sum, ms) => sum + (ms - meanMs) ** 2, 0) / n);
+    // 相邻两组各五把，避免用重叠的滚动窗口放大单次变化。
+    const trendMs = n < 10 ? null :
+      Stats.overallAverage(recent.slice(-5)) - Stats.overallAverage(recent.slice(-10, -5));
+    return {
+      meanMs, stddevMs, trendMs,
+      target: { ...target, gapMs: n ? meanMs - target.targetMs : null }
+    };
+  }
+
+  function fullPractice({ meanMs, stddevMs, trendMs, target }, daily) {
+    const { validTotal: n, targetSec, gapMs } = target;
+    const amount = Math.min(daily.remaining || 5, n < 5 ? 5 - n : 5);
+    let reason;
+    if (!n) {
+      reason = '先按平时的节奏计时，练满 5 把看均时和稳定性。';
+    } else if (n < 5) {
+      reason = '本组已有 ' + n + ' 把完整成绩，练满 5 把再看稳定性。';
+    } else if (trendMs >= Math.max(200, meanMs * 0.03)) {
+      reason = '近 5 把比前 5 把慢 ' + seconds(trendMs) + '，放慢出手，减少停顿。';
+    } else if (stddevMs > meanMs * 0.15) {
+      reason = '近 ' + n + ' 把标准差达 ' + seconds(stddevMs) + '，先匀速连拧，缩小波动。';
+    } else if (gapMs >= 5) {
+      reason = '近 ' + n + ' 把均时离 Sub-' + targetSec + ' 还差 ' + seconds(gapMs) + '，试着少停一次。';
+    } else if (trendMs <= -200) {
+      reason = '近 5 把比前 5 把快 ' + seconds(-trendMs) + '，保持这个节奏。';
+    } else {
+      reason = '近 ' + n + ' 把有 ' + target.metCount + ' 把达到 Sub-' + targetSec + '，试试连续达标。';
+    }
+    return { title: (daily.remaining ? '' : '下次练习 · ') + '完整复原 ' + amount + ' 把',
+      reason, label: '去计时', action: { type: 'timer', subset: 'full' } };
+  }
+
+  // 抽测和处方共用目录、间隔与复习权重。每次只取同一系列的一个小题池，
+  // 已到期优先于刚刚卡顿，主动标为练习中但尚未抽测的条目也有入口。
+  function formulaPractice(study, stats, now, weakest) {
+    const pools = new Map();
+    let studyingZbll = false;
+    for (const { series, id } of cases) {
+      if (!pools.has(series)) pools.set(series, { series, mastered: 0, total: 0, due: [], weak: [], practicing: [] });
+      const pool = pools.get(series);
+      pool.total++;
+      const status = study?.[id]?.status;
+      if (status === 'mastered') pool.mastered++;
+      const entry = stats?.[id];
+      const last = entry?.recentAttempts?.at(-1);
+      if (series === 'ZBLL' && (status === 'practicing' || status === 'mastered' || last?.at <= now)) studyingZbll = true;
+      if (!last) {
+        if (status === 'practicing') pool.practicing.push({ id, weight: 0 });
+        continue;
+      }
+      if (last.at > now) continue;
+      const due = Trainer.dueAt(entry) <= now;
+      if (due || last.rating === 'hard' || last.rating === 'forgot') {
+        pool[due ? 'due' : 'weak'].push({ id, weight: Trainer.summarize(entry, now).reviewWeight });
+      }
+    }
+    for (const mode of ['due', 'weak', 'practicing']) {
+      const priority = pool => pool[mode].length + (pool.series === weakest ? 3 : 0);
+      const pool = [...pools.values()].filter(p => p[mode].length).sort((a, b) => priority(b) - priority(a))[0];
+      if (!pool) continue;
+      const { series, mastered, total } = pool;
+      const eligible = pool[mode];
+      const ids = eligible.sort((a, b) => b.weight - a.weight).slice(0, 5).map(item => item.id);
+      const reason = mode === 'due' ? eligible.length + ' 条已到复习时间，先巩固容易忘的题。'
+        : mode === 'weak' ? eligible.length + ' 条上次卡顿或遗忘，先练到看图就能出手。'
+          : '已掌握 ' + mastered + '/' + total + ' 条，抽测标为练习中但还没测过的题。';
+      const verb = mode === 'due' ? '复习' : mode === 'weak' ? '巩固' : '抽测';
+      return { studyingZbll, card: { title: verb + ' ' + ids.length + ' 条 ' + series, reason, label: '去刷题',
+        action: { type: 'formula', mode, filters: { series, ids } } } };
+    }
+    return { studyingZbll, card: null };
+  }
+
+  function phasePractice(phase, phases, count, studyingZbll, drills, crossCount) {
+    const { key, avgMs, lossMs } = phase;
+    const evidence = (count < 5 ? '仅 ' : '近 ') + count + ' 把，' + phase.label + ' 均时超基准 ' + seconds(lossMs) + '。';
+    if (key === 'cross') {
+      const left = 5 - (Number.isInteger(crossCount) && crossCount > 0 ? crossCount : 0);
+      if (left <= 0) return null;
+      const moves = avgMs > 4000 ? 3 : avgMs > 3000 ? 4 : avgMs > 2000 ? 5 : 6;
+      return { title: 'Cross 盲拧 · ' + moves + ' 步 × ' + left + ' 题', reason: evidence + '先想再拧。',
+        label: '练盲拧', action: { type: 'cross', moves } };
+    }
+    let subset = key === 'oll' ? 'll' : key;
+    // 两段同时超出基准时，缩小到衔接处。只给已经在学 ZBLL 的人安排定向打乱。
+    if (key === 'f2l' && phases.some(p => p.key === 'oll' && p.share >= p.baseline + 0.02)) subset = 'lsll';
+    if (key !== 'f2l' && studyingZbll && phases.filter(p => p.key === 'oll' || p.key === 'pll').every(p => p.delta > 0)) {
+      subset = 'zbll';
+    }
+    const remaining = 5 - (drills[subset] || 0);
+    if (remaining <= 0) return null;
+    const [name, cue] = {
+      f2l: ['F2L', '预判下一对。'], lsll: ['末槽接顶层', '练末槽到顶层的衔接。'],
+      ll: ['顶层 LL', '练 OLL 识别。'], pll: ['纯 PLL', '练排列识别和收尾。'],
+      zbll: ['ZBLL', '练顶层一步还原。']
+    }[subset];
+    return { title: name + ' 专项 · ' + remaining + ' 把', reason: evidence + cue,
+      label: '练专项', action: { type: 'timer', subset } };
+  }
+
+  function build(records = [], options = {}) {
+    const { puzzle = '333', now, dailyGoal, targetSec, study = {}, stats = {} } = options;
+    const range = Review.dateRange('today', now);
+    const { recent, daily, drills } = collect(Array.isArray(records) ? records : [], range, dailyGoal);
+    const result = summarizeTimes(recent, targetSec);
+    const prescriptions = [];
+    const three = puzzle === '333' || puzzle === '333oh';
+    const cfop = Review.cfopPhases(three ? recent : [], 'all');
+    const phases = cfop.phases.map(phase => ({ ...phase,
+      lossMs: Math.max(0, Math.round(phase.avgMs - phase.baseline * cfop.avgTotalMs)) }));
+    if (three) {
+      // 不把微小偏差当成瓶颈。按超出基准的秒数排序，至多一个专项和一项盲拧。
+      const losses = phases.filter(p => p.lossMs >= 100 && p.share >= p.baseline + 0.01).sort((a, b) => b.lossMs - a.lossMs);
+      const main = losses.find(p => p.key !== 'cross');
+      const { card, studyingZbll } = formulaPractice(study, stats, range.periodEnd, main?.label);
+      for (const phase of losses) {
+        if (phase.key !== 'cross' && phase !== main) continue;
+        const drill = phasePractice(phase, phases, cfop.count, studyingZbll, drills, options.crossCount);
+        if (drill) prescriptions.push(drill);
+      }
+      if (card) {
+        if (cfop.smallSample || card.action.mode === 'due') prescriptions.unshift(card);
+        else prescriptions.push(card);
+      }
+    }
+    if (prescriptions.length < 3 && (!prescriptions.length || daily.remaining)) {
+      const full = fullPractice(result, daily);
+      if (three && !cfop.count && !options.cfopSplits && !prescriptions.length) {
+        full.reason += '想看哪一段还有提升空间，可在设置里开启 CFOP 分段计时。';
+      }
+      prescriptions.push(full);
+    }
+    return { ...result, daily, phases, splitCount: cfop.count, prescriptions };
+  }
+
+  root.StarCubeCoach = { build };
+  if (commonJS) module.exports = root.StarCubeCoach;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 (function (root) {
@@ -8963,6 +9324,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   const INERTIA = 5;            // exponential drag on the glide, per second
   const CAMERA_DISTANCE = 11.7; // in cube units
   const STAGE_Y = 0.51;         // cube centre as a fraction of the stage height
+  const MAX_PENDING_TURNS = 8; // bound visual lag when a suspended WebView receives a burst
 
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -8971,6 +9333,20 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     return x * x * (3 - 2 * x);
   };
   const length = vector => Math.hypot(vector[0], vector[1], vector[2]);
+
+  // The formula player supplies signed, already eased progress. Leave the first half
+  // untouched, then catch the magnet and settle with zero velocity at both extrema.
+  // Cap the overtravel in degrees so a half-turn has the same small click as a quarter.
+  function magneticSnap(progress, degrees = 90) {
+    const p = clamp(Math.abs(progress), 0, 1);
+    if (p <= 0.5 || p === 1) return Math.sign(progress) * p;
+    const extra = 2.7 / Math.max(90, Math.abs(degrees));
+    const peak = 0.89;
+    const snapped = p < peak
+      ? p + (1 + extra - p) * smooth(0.5, peak, p)
+      : 1 + extra * (1 - smooth(peak, 1, p));
+    return Math.sign(progress) * snapped;
+  }
 
   function unit(vector) {
     const size = length(vector) || 1;
@@ -8983,6 +9359,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
   // Key light from the upper left front, in camera space.
   const LIGHT = unit([-0.3, -0.8, 0.52]);
+  const HALF_VECTOR = unit([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
 
   // Row-major 3x3 matrices.
   function multiply(a, b) {
@@ -9185,7 +9562,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
           maxX: Math.max(corners[0][0], corners[1][0], corners[2][0], corners[3][0]),
           minY: Math.min(corners[0][1], corners[1][1], corners[2][1], corners[3][1]),
           maxY: Math.max(corners[0][1], corners[1][1], corners[2][1], corners[3][1]),
-          shade: 0.86 + 0.14 * light, bodyShade: 0.72 + 0.28 * light
+          shade: Math.min(1, 0.83 + 0.18 * light), bodyShade: 0.68 + 0.32 * light
         });
         if (slot >= 0) stickers[slot] = project(centre);
       }
@@ -9366,6 +9743,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     const camera = { yaw: HOME.yaw, pitch: HOME.pitch };
     const velocity = { yaw: 0, pitch: 0 };
     const colourCache = new Map();
+    const turns = [];
+    let turnStart = 0;
     let pitchRaw = HOME.pitch, drag = null, motion = null, settle = null, observing = false;
     let frame = 0, lastTime = 0, dirty = true, width = 0, height = 0, ratio = 1, size = 40;
     let palette = null, hintStarted = 0, hintKey = '', stickerScreen = [];
@@ -9388,6 +9767,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       const variable = name => computed.getPropertyValue(name).trim();
       const color = (name, fallback) => parseColor(variable(name)) || fallback;
       const theme = doc.documentElement.getAttribute('data-theme');
+      const skin = doc.documentElement.getAttribute('data-cube-skin');
       palette = {
         stickers: {
           w: color('--cube-w', [244, 243, 237]), y: color('--cube-y', [248, 215, 70]),
@@ -9402,7 +9782,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         stage: color('--panel', [255, 255, 255]),
         ink: color('--accent-fill', [17, 24, 39]),
         accent: color('--accent', [29, 78, 216]),
-        shadow: theme === 'dark' ? 'rgba(0,0,0,0.75)' : theme === 'warm' ? 'rgba(44,36,27,0.3)' : 'rgba(15,23,42,0.26)'
+        shadow: theme === 'dark' ? [0, 0, 0, 0.66] : theme === 'warm' ? [44, 36, 27, 0.27] : [15, 23, 42, 0.23],
+        light: theme === 'warm' ? [255, 247, 224] : theme === 'dark' ? [224, 236, 255] : [255, 255, 255],
+        gloss: ({ stickerless: 0.24, white: 0.18, carbon: 0.1, pastel: 0.14, contrast: 0.12 })[skin] || 0.2
       };
       colourCache.clear();
     }
@@ -9412,7 +9794,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       const key = ((rgb[0] * 256 + rgb[1]) * 256 + rgb[2]) * 4096 + Math.round(factor * 63) * 64 + Math.round(fade * 63);
       let value = colourCache.get(key);
       if (!value) {
-        value = 'rgb(' + rgb.map((channel, index) =>
+        // parseColor returns RGBA, whereas fallback colours can be plain RGB. Only
+        // blend the three colour channels so a missing alpha never becomes NaN.
+        value = 'rgb(' + rgb.slice(0, 3).map((channel, index) =>
           clamp(Math.round((channel + (palette.stage[index] - channel) * fade) * factor), 0, 255)).join(',') + ')';
         if (colourCache.size > 4096) colourCache.clear();
         colourCache.set(key, value);
@@ -9426,17 +9810,32 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       context.closePath();
     }
 
-    function drawShadow() {
-      const radius = size * 1.5;
-      const gradient = context.createRadialGradient(0, 0, 0, 0, 0, radius);
-      gradient.addColorStop(0, palette.shadow);
-      gradient.addColorStop(1, palette.shadow.replace(/[\d.]+\)$/, '0)'));
+    function drawShadow(groups) {
+      if (typeof context.createRadialGradient !== 'function') return;
+      // Track the projected footprint including the moving slab. The shadow follows the
+      // lowest edge while its width responds to the silhouette as the camera orbits.
+      let left = width, right = 0, bottom = 0;
+      for (const group of groups) {
+        for (const face of group.faces) {
+          left = Math.min(left, face.minX);
+          right = Math.max(right, face.maxX);
+          bottom = Math.max(bottom, face.maxY);
+        }
+      }
+      const rx = (right - left) * 0.51;
+      const ry = size * (0.36 + 0.17 * Math.abs(Math.sin(camera.pitch * DEG)));
+      const shadow = palette.shadow;
+      const gradient = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+      gradient.addColorStop(0, rgba(shadow, shadow[3]));
+      gradient.addColorStop(0.32, rgba(shadow, shadow[3] * 0.63));
+      gradient.addColorStop(0.72, rgba(shadow, shadow[3] * 0.14));
+      gradient.addColorStop(1, rgba(shadow, 0));
       context.save();
-      context.translate(width / 2, height * STAGE_Y + size * 2.3);
-      context.scale(1, 0.24);
+      context.translate((left + right) / 2 + size * 0.12, Math.min(bottom - size * 0.06, height - ry));
+      context.scale(rx, ry);
       context.fillStyle = gradient;
       context.beginPath();
-      context.arc(0, 0, radius, 0, Math.PI * 2);
+      context.arc(0, 0, 1, 0, Math.PI * 2);
       context.fill();
       context.restore();
     }
@@ -9477,7 +9876,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       context.stroke();
       if (palette.border) {
         context.lineWidth = palette.border.width;
-        context.strokeStyle = styled(palette.border.color, 1, fade);
+        context.strokeStyle = rgba(palette.border.color, palette.border.color[3] * (1 - fade));
         context.stroke();
       }
       if (face.sticker) {
@@ -9485,6 +9884,22 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         context.fillStyle = styled(palette.stickers[key] || [0, 0, 0], face.shade, fade);
         trace(face.sticker.outline);
         context.fill();
+        // Reuse the sticker path. The key light glances across the bevel and brightens
+        // when the face normal bisects the light and view directions.
+        if (typeof context.createLinearGradient === 'function') {
+          const glint = Math.pow(Math.max(0, dot(face.normal, HALF_VECTOR)), 12);
+          const strength = palette.gloss * (0.52 + glint) * (1 - fade);
+          const dx = (face.maxX - face.minX) * 0.33;
+          const sheen = context.createLinearGradient(face.minX + dx, face.minY, face.maxX - dx, face.maxY);
+          sheen.addColorStop(0, rgba(palette.light, strength));
+          // Keep the middle clear so the skin's own colour remains easy to read.
+          sheen.addColorStop(0.2, rgba(palette.light, strength * 0.52));
+          sheen.addColorStop(0.38, rgba(palette.light, 0));
+          sheen.addColorStop(0.66, rgba(palette.shadow, 0));
+          sheen.addColorStop(1, rgba(palette.shadow, 0.08 * (1 - fade)));
+          context.fillStyle = sheen;
+          context.fill();
+        }
         // Clipping keeps the skin's inset ring on the inside of the sticker.
         context.save();
         context.clip();
@@ -9579,7 +9994,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       const result = buildFrame(model, focus ? Object.assign({}, setup, { turn: focus }) : setup);
       const fade = guide ? 0.36 * guide.focus : 0;
       const nearest = result.groups.length - 1;
-      drawShadow();
+      drawShadow(result.groups);
       result.groups.forEach((group, index) => {
         if (group.moving && guide && guide.glow > 0) drawGlow(group.hull, guide.glow);
         group.faces.forEach(face => drawFace(face, group.moving ? 0 : fade));
@@ -9595,8 +10010,42 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (!frame) frame = win.requestAnimationFrame(tick);
     }
 
+    function setTurn(rotation, progress, guided) {
+      const { axis, layers, degrees } = rotation;
+      // A system setting change can arrive during an externally driven formula step.
+      // Land immediately and leave the logical permutation to the caller's show().
+      if (media.matches) progress = Math.sign(progress);
+      const angle = degrees * magneticSnap(progress, degrees);
+      shown.turn = { axis, layers, degrees, angle, progress, guided };
+    }
+
+    function landTurns() {
+      if (!turns.length) return;
+      shown.facelets = turns[turns.length - 1].after;
+      shown.turn = null;
+      turns.length = 0;
+    }
+
+    // Use absolute packet times, carrying spare frame time into the next turn. This
+    // avoids adding a frame of latency to every packet on a 10 turns/sec stream.
+    function advanceTurns(now) {
+      if (media.matches || doc.hidden) return landTurns();
+      while (turns.length) {
+        const next = turns[0];
+        const start = Math.max(next.arrived, turnStart);
+        if (now < start + next.duration) {
+          setTurn(next.rotation, smooth(0, next.duration, now - start), false);
+          return;
+        }
+        shown.facelets = next.after;
+        shown.turn = null;
+        turnStart = start + next.duration;
+        turns.shift();
+      }
+    }
+
     // State changes paint at once, so the canvas never lags a frame behind the scene state.
-    // requestAnimationFrame only drives the inertia glide, the view settle and hint fades.
+    // Camera, queued turns and hint fades share a single animation frame.
     function paint() {
       dirty = false;
       draw(win.performance.now());
@@ -9635,6 +10084,11 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
           camera.pitch = HOME.pitch;
           pitchRaw = HOME.pitch;
         } else active = true;
+        dirty = true;
+      }
+      if (turns.length) {
+        advanceTurns(now);
+        active = active || turns.length > 0;
         dirty = true;
       }
       // A hint fades in briefly; nothing keeps animating once the cube rests.
@@ -9731,6 +10185,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     const scene = {
       show(facelets, colorAttr) {
+        turns.length = 0;
         if (typeof facelets === 'string' && facelets.length === Moves.stickers.length) shown.facelets = facelets;
         if (STICKER_VARS[colorAttr]) shown.colorAttr = colorAttr;
         shown.turn = null;
@@ -9738,9 +10193,46 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         paint();
       },
       rotate(rotation, progress) {
+        turns.length = 0;
         const guided = shown.turn ? shown.turn.guided : !!shown.hint;
-        shown.turn = { axis: rotation.axis, layers: rotation.layers, degrees: rotation.degrees, angle: rotation.degrees * progress, progress, guided };
+        setTurn(rotation, progress, guided);
         paint();
+      },
+      // One notation token per packet. Invalid input leaves the stream untouched.
+      // show() and rotate() take over from the last landed state, discarding pending
+      // animation. flushTurns() commits every accepted token, including the active one.
+      enqueueTurn(token, duration = 100) {
+        if (!Number.isFinite(duration) || duration < 0) return false;
+        let parsed;
+        try { parsed = Moves.parseAlgorithm(token); } catch (err) { return false; }
+        if (parsed.length !== 1) return false;
+        const arrived = win.performance.now();
+        const before = turns.length ? turns[turns.length - 1].after : shown.facelets;
+        const after = Moves.apply(before, parsed[0]);
+        if (!turns.length) {
+          shown.hint = shown.turn = null;
+          hintKey = '';
+          turnStart = arrived;
+        }
+        // Fast-forward excess backlog without losing a permutation or growing the
+        // queue when frames are suspended. Each packet already knows its final state.
+        if (turns.length === MAX_PENDING_TURNS) {
+          shown.facelets = turns.shift().after;
+          shown.turn = null;
+          turnStart = arrived;
+        }
+        turns.push({ after, arrived, duration, rotation: Moves.describe(parsed[0]) });
+        if (!duration || media.matches || doc.hidden || !context || typeof win.requestAnimationFrame !== 'function') {
+          scene.flushTurns();
+        } else requestFrame();
+        return true;
+      },
+      flushTurns() {
+        if (turns.length) {
+          landTurns();
+          paint();
+        }
+        return shown.facelets;
       },
       guide(rotation) {
         const hint = rotation ? { axis: rotation.axis, layers: rotation.layers, degrees: rotation.degrees } : null;
@@ -9777,6 +10269,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
           camera: [round(camera.pitch), round(camera.yaw)],
           facelets: shown.facelets,
           colorAttr: shown.colorAttr,
+          pendingTurns: turns.length,
           motion,
           turn: turn ? { axis: turn.axis, layers: turn.layers.slice(), angle: round(turn.angle), pieces: piecesIn(turn), guided: turn.guided } : null,
           hint: shown.hint ? { axis: shown.hint.axis, layers: shown.hint.layers.slice(), degrees: shown.hint.degrees } : null,
@@ -9787,11 +10280,23 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         };
       }
     };
+    const onMotionChange = () => {
+      if (!media.matches) return;
+      landTurns();
+      if (shown.turn) setTurn(shown.turn, shown.turn.progress, shown.turn.guided);
+      if (motion === 'settle') scene.resetCamera();
+      else {
+        motion = null;
+        paint();
+      }
+    };
+    if (typeof media.addEventListener === 'function') media.addEventListener('change', onMotionChange);
+    else if (typeof media.addListener === 'function') media.addListener(onMotionChange);
     host.starCubeScene = scene;
     return scene;
   }
 
-  const api = { HOME, STAGE_Y, AXIS_INDEX, STICKER_VARS, viewMatrix, turnMatrix, multiply, apply, createModel, buildFrame, buildGuide, overlapSample, parseColor, parseRing, parseBorder, createScene };
+  const api = { HOME, STAGE_Y, AXIS_INDEX, STICKER_VARS, magneticSnap, viewMatrix, turnMatrix, multiply, apply, createModel, buildFrame, buildGuide, overlapSample, parseColor, parseRing, parseBorder, createScene };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.StarCubeCube3D = api;
@@ -10769,6 +11274,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     let blindQuestion = null;
     let blindRevealed = false;
     let blindSelectedSolution = 0;
+    let coachRun = null;
     const blindStats = { total: 0, byMoves: { 3: 0, 4: 0, 5: 0, 6: 0 } };
     const BLIND_MOVE_OPTIONS = [
       { value: '3', label: '3 步', moves: 3 },
@@ -11429,6 +11935,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         if (crossAllResult && crossAllResult.ok) {
           renderCrossSolutionsBar();
           applyCrossSelection();
+        } else if (CrossSolver) {
+          solveCrossScramble((hooks.getCurrentScramble && hooks.getCurrentScramble()) || CrossSolver.randomScramble(20), true);
         }
         return;
       }
@@ -11460,8 +11968,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       applyCrossSelection();
     }
 
-    function openCross(scrambleText, triggerButton) {
+    function openCross(scrambleText, triggerButton, blindMoves) {
       if (!CrossSolver) return;
+      coachRun = null;
+      trainerRunBack.textContent = '← 返回';
       trainerDemoReturn = false;
       trainerSavedCollection = null;
       isCrossMode = true;
@@ -11475,6 +11985,15 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       scene.resetCamera();
       byId('Back').textContent = '← 返回公式系列';
       mode = 'demo';
+      if (blindMoves) {
+        coachRun = { mode: 'cross', moves: blindMoves };
+        byId('Back').textContent = '← 返回今日训练';
+        blindMovesSpec = String(blindMoves);
+        blindQuestion = null;
+        setCrossPanelMode('blind');
+        showPage(detail, title);
+        return;
+      }
       let initialScramble = typeof scrambleText === 'string' ? scrambleText.trim() : '';
       if (!initialScramble && crossScrambleInput && crossScrambleInput.value.trim()) {
         initialScramble = crossScrambleInput.value.trim();
@@ -11655,9 +12174,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (crossModeBlindBtn) crossModeBlindBtn.addEventListener('click', () => { triggerHaptic('tap'); setCrossPanelMode('blind'); });
     if (crossBlindGenerate) crossBlindGenerate.addEventListener('click', () => { triggerHaptic('tap'); generateBlindQuestion(); });
     if (crossBlindReveal) crossBlindReveal.addEventListener('click', () => {
-      if (!blindQuestion) return;
+      if (!blindQuestion || blindRevealed) return;
       triggerHaptic('tap');
       blindRevealed = true;
+      if (coachRun?.mode === 'cross' && blindQuestion.targetMoves === coachRun.moves && hooks.onCoachCrossReveal) {
+        const count = hooks.onCoachCrossReveal();
+        if (count) setBlindStatus(count === 5 ? '今日 5 题已完成，可返回复盘。' : '今日盲拧已练 ' + count + ' / 5 题', false);
+      }
       renderBlindPanel();
       applyBlindSelection();
     });
@@ -11755,6 +12278,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
       if (isCrossMode) {
         isCrossMode = false;
+        if (coachRun) return finishCoachRun();
         showPage(seriesIndex, selectedSeriesButton || crossSeriesButton);
       } else {
         if (listStudy !== studyEntries) filterCases(visible);
@@ -12047,7 +12571,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       const question = trainerQuestion;
       if (!question) return;
       trainerRunTitle.textContent = trainerCaseTitle(question);
-      trainerMeta.textContent = question.series + ' · ' + subsetLabel(question.subset) +
+      const progress = coachRun ? coachRun.label + ' ' + (coachRun.total - coachRun.ids.length + 1) + '/' + coachRun.total + ' · ' : '';
+      trainerMeta.textContent = progress + question.series + ' · ' + subsetLabel(question.subset) +
         (question.auf ? ' · 顶层预转 ' + question.auf : '');
       trainerPatternHost.replaceChildren(pattern(doc, facelets(question.setupMoves), question.series === 'F2L'));
       trainerScramble.textContent = question.setupMoves.join(' ');
@@ -12068,7 +12593,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       let question = null;
       try {
         question = trainerSession.draw({
-          filters: trainerFilters(),
+          filters: coachRun ? { series: coachRun.series, ids: coachRun.ids } : trainerFilters(),
           study: hooks.study.load(),
           stats: hooks.trainer.load(),
           randomAuf: trainerConfig.randomAuf
@@ -12122,6 +12647,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (typeof hooks.onTrainerChange === 'function') {
         try { hooks.onTrainerChange(); } catch (err) {}
       }
+      if (coachRun) {
+        coachRun.ids = coachRun.ids.filter(id => id !== question.id);
+        if (!coachRun.ids.length) return finishCoachRun('本轮 ' + coachRun.total + ' 题已完成');
+      }
       // The next draw clears the previous feedback, so the receipt is shown once the new question is up.
       nextTrainerQuestion('已记录：' + (trainerRatingLabels[rating] || rating) + (timed ? ' ' + formatTrainerMs(ms) : '（未计时）'));
     }
@@ -12149,9 +12678,44 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       restoreTrainerCollection();
       trainerQuestion = null;
       trainerDemoReturn = false;
+      if (coachRun) return finishCoachRun();
       const target = trainerOrigin.page === library ? library : seriesIndex;
       if (target === library && listStudy !== studyEntries) filterCases(visible);
       showPage(target, trainerOrigin.focus || (target === library ? libraryTitle : seriesTitle));
+    }
+
+    // A prescription is a finite set of cases. Keep the user's regular quiz filters intact.
+    function startCoachRun(action) {
+      pause();
+      finishTurn();
+      restoreTrainerCollection();
+      trainerDemoReturn = false;
+      trainerQuestion = null;
+      if (action.type === 'cross' && CrossSolver && [3, 4, 5, 6].includes(action.moves)) {
+        openCross('', crossSeriesButton, action.moves);
+        return true;
+      }
+      if (!trainerReady || action.type !== 'formula' || !Array.isArray(action.filters?.ids)) return false;
+      const ids = Trainer.filterPool(action.filters, hooks.study.load()).map(item => item.id);
+      if (!ids.length) return false;
+      isCrossMode = false;
+      const labels = { due: '待复习', weak: '薄弱项', practicing: '练习中' };
+      coachRun = { ids, total: ids.length, series: action.filters.series, label: labels[action.mode] || '今日训练' };
+      if (!drawTrainerQuestion()) {
+        coachRun = null;
+        return false;
+      }
+      trainerRunBack.textContent = '← 返回今日训练';
+      showPage(trainerRun, trainerRunTitle);
+      return true;
+    }
+
+    function finishCoachRun(message) {
+      coachRun = null;
+      trainerQuestion = null;
+      trainerRunBack.textContent = '← 返回';
+      showPage(seriesIndex, seriesTitle);
+      if (hooks.onCoachReturn) hooks.onCoachReturn(message);
     }
 
     function openTrainerDemo() {
@@ -12287,6 +12851,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     return {
       pause() { pause(); finishTurn(); },
+      startCoachRun,
       openCross(scrambleText) { openCross(scrambleText, crossSeriesButton); },
       back() {
         if (!trainerRun.hidden || !trainerSetup.hidden) {
@@ -12449,6 +13014,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     importFile: $('importFile'),
     feedback: $('dataFeedback'),
     soundToggle: $('soundToggle'), soundPreview: $('soundPreview'), soundFeedback: $('soundFeedback'),
+    soundCompetition: $('soundCompetition'), soundWood: $('soundWood'),
+    pbSoundToggle: $('pbSoundToggle'), pbPreview: $('pbPreview'), pacePreview: $('pacePreview'),
+    paceToggle: $('paceToggle'), paceTargetInput: $('paceTargetInput'), paceHint: $('paceHint'),
     backupReminder: $('backupReminder'), backupMessage: $('backupMessage'), backupLater: $('backupLater'), backupExport: $('backupExport'), backupStatus: $('backupStatus'),
     aboutVersion: $('aboutVersion'), aboutActions: $('aboutActions'), checkUpdateBtn: $('checkUpdateBtn'), downloadUpdateBtn: $('downloadUpdateBtn'), openReleaseBtn: $('openReleaseBtn'), updateProgressWrap: $('updateProgressWrap'), updateProgressFill: $('updateProgressFill'), updateStatus: $('updateStatus'), updateNotes: $('updateNotes'),
     coreAo5Detail: $('coreAo5Detail'), coreAo12Detail: $('coreAo12Detail'), ao5Detail: $('ao5Detail'), ao12Detail: $('ao12Detail'),
@@ -12505,6 +13073,11 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     historyTitle: $('historyTitle'), historyScope: $('historyScope'), historyScopeBar: $('historyScopeBar'),
     historyAll: $('historyAll'), exportHistoryCsv: $('exportHistoryCsv'), reviewHistory: $('reviewHistory'),
     reviewToggle: $('reviewToggle'), reviewBody: $('reviewBody'), reviewRange: $('reviewRange'),
+    coachHeading: $('coachHeading'), coachProgress: $('coachProgress'), coachList: $('coachList'),
+    coachEdit: $('coachEdit'), coachEditor: $('coachEditor'), coachCancel: $('coachCancel'),
+    dailyGoalInput: $('dailyGoalInput'), coachTargetInput: $('coachTargetInput'),
+    coachDailyLabel: $('coachDailyLabel'), coachDailyCount: $('coachDailyCount'), coachDailyFill: $('coachDailyFill'),
+    coachTargetLabel: $('coachTargetLabel'), coachTargetCount: $('coachTargetCount'), coachTargetFill: $('coachTargetFill'),
     reviewChart: $('reviewChart'), reviewSummary: $('reviewSummary'), reviewEmpty: $('reviewEmpty'),
     reviewContent: $('reviewContent'), reviewAverage: $('reviewAverage'), reviewBest: $('reviewBest'),
     reviewMetrics: $('reviewMetrics'), reviewComparison: $('reviewComparison'), reviewPeriod: $('reviewPeriod'),
@@ -12574,6 +13147,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     scrambleSubset: 'full',
     inspection: true,
     inspectionSound: false,
+    soundStyle: 'competition',
+    pbSound: false,
+    paceCue: false,
+    dailyGoal: 20,
     reviewRange: '50',
     theme: 'light',
     cubeSkin: 'classic',
@@ -12600,8 +13177,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   var toastHideTimer = 0;
   var backup = null;
   function showAudioStatus(status) {
-    el.soundFeedback.textContent = status.message || '8 秒一声，12 秒两声';
-    el.soundPreview.setAttribute('aria-busy', String(status.state === 'loading'));
+    el.soundFeedback.textContent = status.message || '试听不影响开关状态';
+    [el.soundPreview, el.pacePreview, el.pbPreview].forEach(function (button) {
+      button.setAttribute('aria-busy', String(status.state === 'loading'));
+    });
   }
   var audio = window.StarCubeAudio.create({ AudioContext: window.AudioContext || window.webkitAudioContext, onStatus: showAudioStatus });
   var nextId = 1;
@@ -12629,6 +13208,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   var reviewVersion = -1;
   var reviewTimeKey = null;
   var reviewRefreshTimer = 0;
+  var coachCacheKey = null;
+  var coachTimerOrigin = null;
+  var coachFormulaOrigin = null;
+  var coachCrossGroup = null;
   var reviewData = null;
   var reviewSelectedUid = null;
   var selectedRecordUid = null;
@@ -12776,6 +13359,20 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       }
       if (parsedSettings && typeof parsedSettings.inspection === 'boolean') settings.inspection = parsedSettings.inspection;
       if (parsedSettings && typeof parsedSettings.inspectionSound === 'boolean') settings.inspectionSound = parsedSettings.inspectionSound;
+      if (parsedSettings && parsedSettings.soundStyle === 'wood') settings.soundStyle = 'wood';
+      if (parsedSettings && typeof parsedSettings.pbSound === 'boolean') settings.pbSound = parsedSettings.pbSound;
+      if (parsedSettings && typeof parsedSettings.paceCue === 'boolean') settings.paceCue = parsedSettings.paceCue;
+      if (parsedSettings && Number.isInteger(parsedSettings.dailyGoal) && parsedSettings.dailyGoal >= 1 && parsedSettings.dailyGoal <= 999) {
+        settings.dailyGoal = parsedSettings.dailyGoal;
+      }
+      var blind = parsedSettings && parsedSettings.coachCross;
+      if (blind && blind.day === localDayKey(Date.now()) && blind.counts && typeof blind.counts === 'object') {
+        settings.coachCross = { day: blind.day, counts: Object.create(null) };
+        Object.keys(blind.counts).forEach(function (id) {
+          var n = blind.counts[id];
+          if (Number.isInteger(n) && n > 0 && n <= 5) settings.coachCross.counts[id] = n;
+        });
+      }
       if (parsedSettings && VALID_REVIEW_RANGES.includes(parsedSettings.reviewRange)) settings.reviewRange = parsedSettings.reviewRange;
       if (parsedSettings && VALID_HOLD_MS.includes(parsedSettings.holdMs)) settings.holdMs = parsedSettings.holdMs;
       if (parsedSettings && (parsedSettings.precision === 2 || parsedSettings.precision === 3)) settings.precision = parsedSettings.precision;
@@ -12809,6 +13406,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     el.reviewRange.value = String(reviewLimit);
     backup = window.StarCubeBackup.create({ storage: storage, threshold: 100 });
     audio.setEnabled(settings.inspectionSound);
+    if (settings.soundStyle !== 'competition') audio.setStyle(settings.soundStyle);
     showAudioStatus(audio.getStatus());
     try { currentGroupId = window.sessionStorage.getItem(SELECTION_KEY) || currentGroupId; } catch (err) {}
     readStore();
@@ -12908,7 +13506,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   }
 
   function canStart() {
-    if (currentView !== 'timer' || importing || editingGroup !== null || detailsOpen() || el.scrambleSubsetDialog.open) return false;
+    if (currentView !== 'timer' || importing || editingGroup !== null || activeMobileSheet || detailsOpen() || el.scrambleSubsetDialog.open) return false;
     if (state !== 'IDLE' && state !== 'STOPPED') return false;
     if (engineDead) return true;
     if (!engineReady || generating || genFailed) return false;
@@ -12995,11 +13593,31 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     formulaPractice = window.StarCubeFormulas.create(el.formulasView, {
       study: store.formulaStudy,
       trainer: store.formulaTrainer,
+      onCoachCrossReveal: function () {
+        if (!coachCrossGroup || currentView !== 'formulas') return;
+        var today = localDayKey(Date.now());
+        if (!settings.coachCross || settings.coachCross.day !== today) {
+          settings.coachCross = { day: today, counts: Object.create(null) };
+        }
+        var counts = settings.coachCross.counts;
+        counts[coachCrossGroup] = Math.min(5, (counts[coachCrossGroup] || 0) + 1);
+        coachCacheKey = null;
+        persistSettings();
+        return counts[coachCrossGroup];
+      },
+      onCoachReturn: function (message) {
+        returnToCoach(coachFormulaOrigin);
+        coachFormulaOrigin = null;
+        coachCrossGroup = null;
+        if (message) showToast(message, 'subset');
+      },
       onTrainerChange: function () {
+        coachCacheKey = null;
         backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();
       },
       onStudyChange: function (message) {
+        coachCacheKey = null;
         backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();
         showToast(message);
@@ -13048,9 +13666,12 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     closeTimerMoreMenu();
     closeMobileSheet();
     if (currentView !== view) {
+      if (el.toast.classList.contains('is-subset')) hideToast();
       var prevIdx = VIEW_ORDER.indexOf(currentView);
       var nextIdx = VIEW_ORDER.indexOf(view);
       if (currentView === 'formulas') formulaPractice.pause();
+      if (currentView === 'review') setCoachEditor(false);
+      if (currentView === 'timer') coachTimerOrigin = null;
       currentView = view;
       if (view === 'records') recordsPageLimit = 60;
       if (!undoDeletions.length) undoMessage = '';
@@ -13076,7 +13697,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   function returnTimerFocus(event) {
     // Mouse/touch actions hand the next Space back to the timer. Keyboard and
     // assistive-technology clicks (detail = 0) retain normal control semantics.
-    if (event && event.detail > 0 && currentView === 'timer' && canChangeGroup() && editingGroup === null) {
+    if (event && event.detail > 0 && !activeMobileSheet && currentView === 'timer' && canChangeGroup() && editingGroup === null) {
       el.pad.focus({ preventScroll: true });
     }
   }
@@ -13257,6 +13878,16 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     if (el.scrambleSubsetDialog.open) el.scrambleSubsetDialog.close();
   }
 
+  function selectScrambleSubset(key) {
+    if (key === settings.scrambleSubset && !(currentScramble && currentScramble.source) && !genFailed) return;
+    settings.scrambleSubset = key;
+    persistSettings();
+    resetScrambleSequence();
+    requestScramble(true);
+    triggerNativeHaptic('tap');
+    showToast('已切换到 ' + SCRAMBLE_SUBSETS[key].label, 'subset');
+  }
+
   function bindSubsetPicker() {
     var dialog = el.scrambleSubsetDialog;
     Object.keys(SCRAMBLE_SUBSETS).forEach(function (key) {
@@ -13272,14 +13903,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       btn.addEventListener('click', function (event) {
         if (!dialog.open || !canSelectSubset()) return;
         closeSubsetDialog();
-        if (key !== settings.scrambleSubset || (currentScramble && currentScramble.source)) {
-          settings.scrambleSubset = key;
-          persistSettings();
-          resetScrambleSequence();
-          requestScramble(true);
-          triggerNativeHaptic('tap');
-          showToast('已切换到 ' + option.label, 'subset');
-        }
+        selectScrambleSubset(key);
         returnTimerFocus(event);
       });
       el.scrambleSubsetOptions.appendChild(btn);
@@ -13748,8 +14372,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     if (latest && records.length >= 2 && latest.penalty !== 'dnf' &&
         (state === 'IDLE' || state === 'STOPPED')) {
-      var pb = Stats.personalBest(records);
+      var comparable = records.filter(function (item) { return item.subset === latest.subset; });
+      var pb = comparable.length > 1 && Stats.personalBest(comparable);
       if (pb && Stats.effectiveMs(latest) === pb.value) {
+        el.pbBadge.textContent = latest.subset ? SCRAMBLE_SUBSETS[latest.subset].label + ' PB' : '本组 PB';
         el.pbBadge.hidden = false;
       }
     }
@@ -13997,6 +14623,17 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     el.soundToggle.disabled = !canToggle;
     el.soundToggle.setAttribute('aria-checked', String(settings.inspectionSound));
     el.soundPreview.disabled = !canToggle;
+    [el.soundCompetition, el.soundWood, el.pbSoundToggle, el.pbPreview, el.pacePreview, el.paceTargetInput, el.paceToggle].forEach(function (control) {
+      control.disabled = !canToggle;
+    });
+    el.soundCompetition.setAttribute('aria-pressed', String(settings.soundStyle === 'competition'));
+    el.soundWood.setAttribute('aria-pressed', String(settings.soundStyle === 'wood'));
+    el.pbSoundToggle.setAttribute('aria-checked', String(settings.pbSound));
+    el.paceToggle.setAttribute('aria-checked', String(settings.paceCue));
+    if (document.activeElement !== el.paceTargetInput) el.paceTargetInput.value = settings.reviewTargetSec === null ? '' : String(settings.reviewTargetSec);
+    el.paceHint.textContent = settings.reviewTargetSec === null ? '先填目标秒数，计时到 50% 和 80% 时各响一声' :
+      '计时到 ' + Number((settings.reviewTargetSec * 0.5).toFixed(2)) + ' 秒和 ' +
+        Number((settings.reviewTargetSec * 0.8).toFixed(2)) + ' 秒时各响一声';
     [[el.coreAo5Detail, 5], [el.ao5Detail, 5], [el.coreAo12Detail, 12], [el.ao12Detail, 12]].forEach(function (pair) {
       pair[0].disabled = !canToggle || records.length < pair[1];
       pair[0].title = records.length < pair[1] ? '本组满 ' + pair[1] + ' 次后可查看明细' : '查看 Ao' + pair[1] + ' 计算明细';
@@ -14779,12 +15416,118 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     renderReview();
   }
 
+  function setCoachEditor(open) {
+    el.coachEditor.hidden = !open;
+    el.coachProgress.hidden = open;
+    el.coachEdit.setAttribute('aria-expanded', String(open));
+    if (open) {
+      el.dailyGoalInput.value = String(settings.dailyGoal);
+      el.coachTargetInput.value = settings.reviewTargetSec === null ? '' : String(settings.reviewTargetSec);
+      el.dailyGoalInput.focus({ preventScroll: true });
+    }
+  }
+
+  function saveTarget(value) {
+    var seconds = Number(value);
+    settings.reviewTargetSec = isFinite(seconds) && seconds > 0 ? Math.min(600, Math.max(1, Math.round(seconds * 100) / 100)) : null;
+    persistSettings();
+    reviewVersion = -1;
+    render();
+  }
+
+  function returnToCoach(origin) {
+    switchView('review');
+    if (currentView !== 'review') return;
+    var trigger = Array.from(el.coachList.querySelectorAll('button')).find(function (button) {
+      return button.dataset.coachKey === origin;
+    });
+    (trigger || el.coachHeading).focus({ preventScroll: true });
+  }
+
+  function startPrescription(action, trigger) {
+    if (currentView !== 'review' || !canChangeGroup() || editingGroup !== null || activeMobileSheet ||
+        !el.coachEditor.hidden || !trigger.isConnected || trigger.disabled) return;
+    if (action.type === 'timer') {
+      switchView('timer');
+      if (currentView !== 'timer') return;
+      coachTimerOrigin = trigger.dataset.coachKey;
+      if (canSelectSubset()) selectScrambleSubset(action.subset);
+      return;
+    }
+    switchView('formulas');
+    if (currentView !== 'formulas') return;
+    coachFormulaOrigin = trigger.dataset.coachKey;
+    coachCrossGroup = action.type === 'cross' ? currentGroupId : null;
+    if (!formulaPractice.startCoachRun(action)) {
+      coachCacheKey = null;
+      returnToCoach(coachFormulaOrigin);
+      coachFormulaOrigin = null;
+      coachCrossGroup = null;
+      showToast('练习内容已变化，请重新选择');
+    }
+  }
+
+  // The plan follows the current group and local day, independently of chart filters.
+  function renderCoach(now) {
+    var locked = !canChangeGroup() || editingGroup !== null;
+    el.coachEdit.disabled = locked;
+    var focused = null;
+    var key = [dataVersion, currentGroupId, Math.floor(now / 60000), new Date(now).getTimezoneOffset(),
+      settings.dailyGoal, settings.reviewTargetSec, settings.cfopSplits].join('|');
+    if (key !== coachCacheKey) {
+      var blind = settings.coachCross;
+      var plan = window.StarCubeCoach.build(records, {
+        puzzle: currentPuzzleId(), now: now, dailyGoal: settings.dailyGoal, targetSec: settings.reviewTargetSec,
+        cfopSplits: settings.cfopSplits,
+        crossCount: blind && blind.day === localDayKey(now) ? blind.counts[currentGroupId] : 0,
+        study: store.formulaStudy.load(), stats: store.formulaTrainer.load()
+      });
+      coachCacheKey = key;
+      var daily = plan.daily, target = plan.target;
+      el.coachDailyLabel.textContent = daily.remaining ? '本组今日有效' : '今日目标已完成';
+      el.coachDailyCount.textContent = daily.count + ' / ' + daily.goal + ' 把';
+      el.coachDailyFill.style.width = (daily.ratio * 100) + '%';
+      el.coachTargetLabel.textContent = 'Sub-' + target.targetSec + (target.autoRecommended ? '（自动）' : '') + ' · 整拧';
+      el.coachTargetCount.textContent = target.validTotal ? target.metCount + ' / ' + target.validTotal + ' 把达标' : '待首把成绩';
+      el.coachTargetFill.style.width = ((target.metRate || 0) * 100) + '%';
+      focused = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.coachKey;
+      var rows = plan.prescriptions.map(function (item) {
+        var row = document.createElement('li');
+        row.className = 'coach-task';
+        var title = document.createElement('h4');
+        title.textContent = item.title;
+        var reason = document.createElement('p');
+        reason.textContent = item.reason;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.coachAction = item.action.type;
+        button.dataset.coachKey = item.action.type + ':' + (item.action.subset || item.action.moves || item.action.filters.series);
+        button.textContent = item.label;
+        button.setAttribute('aria-label', item.label + '，' + item.title);
+        button.addEventListener('click', function () { startPrescription(item.action, button); });
+        row.append(title, button, reason);
+        return row;
+      });
+      el.coachList.replaceChildren.apply(el.coachList, rows);
+    }
+    var focusTarget = null;
+    el.coachList.querySelectorAll('button').forEach(function (button) {
+      var timer = button.dataset.coachAction === 'timer';
+      button.disabled = locked || !el.coachEditor.hidden || (timer
+        ? supportsSubsets(currentPuzzleId()) && (!engineReady || engineDead)
+        : el.navFormulas.hidden);
+      if (button.dataset.coachKey === focused && !button.disabled) focusTarget = button;
+    });
+    if (focused) (focusTarget || el.coachHeading).focus({ preventScroll: true });
+  }
+
   function renderReview() {
     el.reviewPosterBtn.hidden = currentView !== 'review' || !reviewOpen || !records.length;
     el.reviewInspect.disabled = !canChangeGroup() || editingGroup !== null || !reviewSelectedUid;
     var now = Date.now();
-    // History remains date-aware even when the trend panel is collapsed.
-    var refreshDates = currentView === 'review' && dateReview() && (reviewOpen || historyOpen) && !document.hidden;
+    // Today's goals and spaced reviews still advance when the chart is collapsed.
+    var refreshDates = currentView === 'review' && !document.hidden;
+    if (refreshDates) renderCoach(now);
     if (refreshDates && !reviewRefreshTimer) {
       reviewRefreshTimer = setTimeout(function () { reviewRefreshTimer = 0; refreshReviewPanels(); }, 60000 - now % 60000);
     } else if (!refreshDates && reviewRefreshTimer) {
@@ -14919,7 +15662,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       el.reviewTargetInput.value = settings.reviewTargetSec !== null ? String(settings.reviewTargetSec) : '';
     }
     if (el.reviewTargetLabel) {
-      el.reviewTargetLabel.textContent = '目标 Sub-' + tgt.targetSec + 's' + (tgt.autoRecommended ? '（自动）' : '');
+      el.reviewTargetLabel.textContent = '整拧 Sub-' + tgt.targetSec + 's' + (tgt.autoRecommended ? '（自动）' : '');
     }
     if (el.reviewTargetRate) {
       el.reviewTargetRate.textContent = tgt.metRate === null ? '—' :
@@ -15189,7 +15932,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     var group = groups.find(function (item) { return item.id === record.groupId; });
     el.recordClose.textContent = detailCloseLabel();
     el.recordTitle.textContent = '第 ' + (index + 1) + ' 次成绩';
-    el.recordGroup.textContent = group ? group.name : '';
+    el.recordGroup.textContent = (group ? group.name : '') + (record.subset ? ' · ' + SCRAMBLE_SUBSETS[record.subset].label : '');
     el.recordResult.textContent = Stats.formatResult(record);
     el.recordResult.classList.toggle('is-dnf', record.penalty === 'dnf');
     el.recordRaw.textContent = Stats.formatMs(record.ms);
@@ -15315,13 +16058,14 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   function pushScrambleHistory(entry) {
     if (!entry || !entry.algorithm || entry.algorithm === '—') return;
     var top = scrambleHistory[scrambleHistoryIdx];
-    if (top && top.algorithm === entry.algorithm && top.puzzle === entry.puzzle && top.source === entry.source) return;
+    if (top && top.algorithm === entry.algorithm && top.puzzle === entry.puzzle && top.source === entry.source && top.subset === entry.subset) return;
     if (scrambleHistoryIdx < scrambleHistory.length - 1) {
       scrambleHistory = scrambleHistory.slice(0, scrambleHistoryIdx + 1);
     }
     scrambleHistory.push({
       algorithm: entry.algorithm,
       source: entry.source,
+      subset: entry.subset,
       facelets: entry.facelets || null,
       puzzle: entry.puzzle || currentPuzzleId()
     });
@@ -15493,6 +16237,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       scramble: currentCopyableScramble() || '—',
       at: new Date().toISOString()
     };
+    if (record.scramble !== '—' && currentScramble && currentScramble.subset) record.subset = currentScramble.subset;
     saveRecord(record);
     if (state === 'BOOT' || state === 'IDLE') state = 'STOPPED';
     closeManualRecordDialog();
@@ -15521,6 +16266,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       requestId: ++requestSerial,
       source: '重测历史打乱'
     };
+    if (record.subset) currentScramble.subset = record.subset;
     pushScrambleHistory(currentScramble);
     scrambleUsed = false;
     if (state === 'BOOT' || state === 'STOPPED') state = 'IDLE';
@@ -15566,6 +16312,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     activeScramble = currentScramble ? { algorithm: currentScramble.algorithm, facelets: currentScramble.facelets,
       puzzle: currentScramble.puzzle || currentPuzzleId(), requestId: currentScramble.requestId } : { algorithm: '—', facelets: null, puzzle: currentPuzzleId(), requestId: null };
     activeScramble.groupId = currentGroupId;
+    if (currentScramble && currentScramble.subset) activeScramble.subset = currentScramble.subset;
   }
 
   function armHold() {
@@ -15600,7 +16347,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
   // CFOP 四段分段计时：仅在开关打开且当前项目为三阶（333 / 333oh）时生效。
   function splitsEligible() {
-    if (settings.cfopSplits !== true) return false;
+    if (settings.cfopSplits !== true || (activeScramble && activeScramble.subset)) return false;
     var puzzle = currentPuzzleId();
     return puzzle === '333' || puzzle === '333oh';
   }
@@ -15711,7 +16458,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (!canStart()) return;
       hidePbCelebration();
       audio.stop();
-      if (settings.inspectionSound && settings.inspection) audio.unlock();
+      if ((settings.inspectionSound && settings.inspection) || settings.pbSound || (settings.paceCue && settings.reviewTargetSec)) audio.unlock();
       freezeScramble();
       if (settings.inspection) {
         press = { source: source, suppressed: true, ready: false };
@@ -15803,6 +16550,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }
     state = 'RUNNING';
     runStart = now;
+    if (settings.paceCue && settings.reviewTargetSec) audio.startPace(settings.reviewTargetSec);
     runPenalty = penalty;
     scrambleUsed = true;
     usedScramble = activeScramble.algorithm;
@@ -15824,7 +16572,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       runRaf = 0;
       return;
     }
-    el.timer.textContent = settings.hideTimer ? '计时中' : formatDisplayMs(performance.now() - runStart);
+    var elapsed = performance.now() - runStart;
+    if (settings.paceCue && settings.reviewTargetSec) audio.updatePace(elapsed);
+    el.timer.textContent = settings.hideTimer ? '计时中' : formatDisplayMs(elapsed);
     el.timer.style.color = C.white;
     runRaf = requestAnimationFrame(runFrame);
   }
@@ -15832,9 +16582,13 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
   function stopRun() {
     if (state !== 'RUNNING') return;
     var ms = Math.max(0, Math.round(performance.now() - runStart));
+    audio.stop();
     cancelAnimationFrame(runRaf);
     runRaf = 0;
-    var prevGroupRecords = groupRecords(activeScramble.groupId);
+    // Short drills and full solves have different PBs, even in a shared group.
+    var prevGroupRecords = groupRecords(activeScramble.groupId).filter(function (item) {
+      return item.subset === activeScramble.subset;
+    });
     var prevPb = Stats.personalBest(prevGroupRecords);
     var prevBestAo5 = Stats.bestAo5(prevGroupRecords);
     var record = {
@@ -15845,6 +16599,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       scramble: usedScramble || '—',
       at: new Date().toISOString()
     };
+    if (activeScramble.subset) record.subset = activeScramble.subset;
     // 累计边界取整后单调不减，四段之和严格等于 record.ms。
     if (runSplitsActive && runSplitMarks && runSplitMarks.length === 3) {
       var c1 = runSplitMarks[0], c2 = runSplitMarks[1], c3 = runSplitMarks[2];
@@ -15862,18 +16617,17 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     activeScramble = null;
     if (engineDead) currentScramble = null;
 
-    var celebrated = false;
+    var discipline = record.subset ? SCRAMBLE_SUBSETS[record.subset].label : '整拧';
     if (record.penalty !== 'dnf' && prevGroupRecords.length >= 1) {
       var newEff = Stats.effectiveMs(record);
       if (prevPb && newEff < prevPb.value) {
+        if (settings.pbSound) audio.playPB();
         var diffSec = ((prevPb.value - newEff) / 1000).toFixed(2);
-        celebrateMilestone('🎉 NEW PB · 快 ' + diffSec + 's');
-        celebrated = true;
+        celebrateMilestone('🎉 ' + discipline + ' NEW PB · 快 ' + diffSec + 's');
       } else {
-        var currAo5 = Stats.aoN(records, 5);
-        if (typeof currAo5 === 'number' && records.length >= 6 && (prevBestAo5 === null || currAo5 < prevBestAo5)) {
-          celebrateMilestone('🏆 NEW BEST Ao5 · ' + formatDisplayMs(currAo5));
-          celebrated = true;
+        var currAo5 = Stats.aoN(prevGroupRecords.slice(-4).concat(record), 5);
+        if (typeof currAo5 === 'number' && prevGroupRecords.length >= 5 && (prevBestAo5 === null || currAo5 < prevBestAo5)) {
+          celebrateMilestone('🏆 ' + discipline + ' NEW BEST Ao5 · ' + formatDisplayMs(currAo5));
         }
       }
     }
@@ -15916,6 +16670,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     generating = false;
     genFailed = false;
     currentScramble = { algorithm: algorithm, facelets: facelets, puzzle: currentPuzzleId(), requestId: pendingRequestId };
+    if (data.subset && data.subset !== 'full') currentScramble.subset = data.subset;
     pushScrambleHistory(currentScramble);
     pendingRequestId = null;
     scrambleUsed = false;
@@ -16978,6 +17733,11 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     }
     window.addEventListener('keydown', function (event) {
       if (detailsOpen() || el.scrambleSubsetDialog.open || netPreviewOpen || activeMobileSheet) return;
+      if (currentView === 'review' && !el.coachEditor.hidden && event.key === 'Escape') {
+        event.preventDefault();
+        el.coachCancel.click();
+        return;
+      }
       // A timer stop must still work when a control retained focus after a touch start.
       if (state === 'RUNNING' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey && (event.code === 'Space' || event.key === ' ')) {
         event.preventDefault();
@@ -17209,6 +17969,36 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     el.soundPreview.addEventListener('click', function (event) {
       if (canChangeGroup() && editingGroup === null) { audio.preview(); returnTimerFocus(event); }
     });
+    [[el.soundCompetition, 'competition'], [el.soundWood, 'wood']].forEach(function (pair) {
+      pair[0].addEventListener('click', function () {
+        if (!canChangeGroup() || editingGroup !== null) return;
+        settings.soundStyle = pair[1];
+        audio.setStyle(pair[1]);
+        persistSettings();
+        render();
+      });
+    });
+    [[el.pbSoundToggle, 'pbSound'], [el.paceToggle, 'paceCue']].forEach(function (pair) {
+      pair[0].addEventListener('click', function () {
+        if (!canChangeGroup() || editingGroup !== null) return;
+        settings[pair[1]] = !settings[pair[1]];
+        persistSettings();
+        render();
+        if (settings.paceCue && !settings.reviewTargetSec && pair[1] === 'paceCue') el.paceTargetInput.focus();
+      });
+    });
+    [[el.pbPreview, 'pb'], [el.pacePreview, 'pace']].forEach(function (pair) {
+      pair[0].addEventListener('click', function (event) {
+        if (!canChangeGroup() || editingGroup !== null) return;
+        audio.preview(pair[1]);
+        returnTimerFocus(event);
+      });
+    });
+    el.paceTargetInput.addEventListener('change', function () {
+      if (!canChangeGroup() || editingGroup !== null) return;
+      saveTarget(el.paceTargetInput.value);
+      el.paceTargetInput.value = settings.reviewTargetSec === null ? '' : String(settings.reviewTargetSec);
+    });
     [[el.coreAo5Detail, 5], [el.ao5Detail, 5], [el.coreAo12Detail, 12], [el.ao12Detail, 12]].forEach(function (pair) {
       pair[0].addEventListener('click', function () { openAverage(pair[1], pair[0]); });
     });
@@ -17335,24 +18125,39 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       persistSettings();
       drawReviewChart();
     });
+    el.coachEdit.addEventListener('click', function () {
+      if (currentView !== 'review' || !canChangeGroup() || editingGroup !== null || activeMobileSheet) return;
+      if (!el.coachEditor.hidden) return el.coachCancel.click();
+      setCoachEditor(true);
+      renderCoach(Date.now());
+    });
+    el.coachCancel.addEventListener('click', function () {
+      setCoachEditor(false);
+      renderCoach(Date.now());
+      el.coachEdit.focus({ preventScroll: true });
+    });
+    el.coachEditor.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (currentView !== 'review' || el.coachEditor.hidden || !canChangeGroup() || editingGroup !== null || activeMobileSheet) return;
+      var goal = Number(el.dailyGoalInput.value);
+      if (!Number.isInteger(goal) || goal < 1 || goal > 999) return;
+      settings.dailyGoal = goal;
+      setCoachEditor(false);
+      saveTarget(el.coachTargetInput.value);
+      el.coachEdit.focus({ preventScroll: true });
+    });
     if (el.reviewTargetBar && el.reviewTargetBar.querySelectorAll) {
       el.reviewTargetBar.querySelectorAll('button').forEach(function (btn) {
         btn.addEventListener('click', function () {
+          if (currentView !== 'review' || !canChangeGroup()) return;
           var val = btn.getAttribute('data-target-sec');
-          settings.reviewTargetSec = val === 'auto' ? null : Number(val);
-          persistSettings();
-          reviewVersion = -1;
-          renderReview();
+          saveTarget(val);
         });
       });
     }
     if (el.reviewTargetInput) {
       el.reviewTargetInput.addEventListener('change', function () {
-        var val = Number(el.reviewTargetInput.value);
-        settings.reviewTargetSec = isFinite(val) && val > 0 ? Math.min(600, Math.round(val)) : null;
-        persistSettings();
-        reviewVersion = -1;
-        renderReview();
+        if (currentView === 'review' && canChangeGroup()) saveTarget(el.reviewTargetInput.value);
       });
     }
     el.reviewRange.addEventListener('change', function () {
@@ -17627,6 +18432,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (key === 'starcube.backup.v1') { backup.refresh(); renderBackup(); return; }
       var studyChanged = !key || key === window.StarCubeStore.keys.formulaStudy;
       if (studyChanged || key === window.StarCubeStore.keys.formulaTrainer) {
+        coachCacheKey = null;
+        if (currentView === 'review') renderReview();
         if (studyChanged && formulaPractice) formulaPractice.refreshStudy();
         backup.observe(allRecords, groups, store.formulaStudy.load(), store.formulaTrainer.load());
         renderBackup();
@@ -17690,6 +18497,14 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (state === 'RUNNING') showToast('计时中，请先停表');
       return true;
     }
+    if (currentView === 'review' && !el.coachEditor.hidden) {
+      el.coachCancel.click();
+      return true;
+    }
+    if (currentView === 'timer' && coachTimerOrigin) {
+      if (!press && !activeScramble) returnToCoach(coachTimerOrigin);
+      return true;
+    }
     if (currentView !== 'timer') {
       if (currentView === 'formulas' && formulaPractice.back()) return true;
       switchView('timer');
@@ -17700,6 +18515,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
   loadData();
   initAboutSection();
+  setCoachEditor(false);
   el.historyBody.hidden = !historyOpen;
   el.historyToggle.setAttribute('aria-expanded', String(historyOpen));
   el.reviewBody.hidden = !reviewOpen;

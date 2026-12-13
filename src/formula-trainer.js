@@ -23,7 +23,7 @@
   function filterPool(filters = {}, study = {}) {
     return cases.filter(item => {
       const entry = Object.hasOwn(study, item.id) ? study[item.id] : undefined;
-      return matches(filters.series, item.series) && matches(filters.subgroup, item.subgroup, item.subset) &&
+      return matches(filters.ids, item.id) && matches(filters.series, item.series) && matches(filters.subgroup, item.subgroup, item.subset) &&
         (!filters.favoritesOnly || entry?.favorite === true) && matches(filters.status, entry?.status ?? 'unlearned');
     });
   }
@@ -110,6 +110,17 @@
       recentAttempts: Object.freeze(recentAttempts) });
   }
 
+  function reviewInterval(entry) {
+    const last = entry.recentAttempts.at(-1);
+    // A forgotten case is due in six hours. A good streak lengthens the interval up to 30 days.
+    const days = last.rating === 'forgot' ? 0.25 : last.rating === 'hard' ? 1 : Math.min(30, 2 ** entry.consecutiveGood);
+    return dayMs * days;
+  }
+
+  function dueAt(entry) {
+    return entry ? entry.recentAttempts.at(-1).at + reviewInterval(entry) : null;
+  }
+
   function summarize(entry, now = Date.now()) {
     if (!entry) return { count: 0, recentAverageMs: null, bestMs: null, consecutiveGood: 0, reviewWeight: 5 };
     const { count, bestMs, consecutiveGood, recentAttempts } = entry;
@@ -118,9 +129,7 @@
     const ratingWeight = recentAttempts.reduce((sum, attempt, index) => sum + ratingPenalty[attempt.rating] * (index + 1), 0) /
       (length * (length + 1) / 2);
     const last = recentAttempts[length - 1];
-    // A forgotten case is due in six hours. A good streak lengthens the interval up to 30 days.
-    const interval = last.rating === 'forgot' ? 0.25 : last.rating === 'hard' ? 1 : Math.min(30, 2 ** consecutiveGood);
-    const overdue = Math.min(10, Math.max(0, now - last.at) / (dayMs * interval));
+    const overdue = Math.min(10, Math.max(0, now - last.at) / reviewInterval(entry));
     const reviewWeight = 1 + 4 / (1 + Math.sqrt(count)) + Math.min(3, recentAverageMs / 10000) + ratingWeight + overdue;
     return { count, recentAverageMs, bestMs, consecutiveGood, reviewWeight };
   }
@@ -163,7 +172,7 @@
     return { draw };
   }
 
-  const api = { filterPool, createSession, recordAttempt, summarize, validateStats, emptyStats, recentLimit };
+  const api = { filterPool, createSession, recordAttempt, summarize, dueAt, validateStats, emptyStats, recentLimit };
   root.StarCubeFormulaTrainer = api;
   if (commonJS) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -34,6 +34,7 @@
   const INERTIA = 5;            // exponential drag on the glide, per second
   const CAMERA_DISTANCE = 11.7; // in cube units
   const STAGE_Y = 0.51;         // cube centre as a fraction of the stage height
+  const MAX_PENDING_TURNS = 8; // bound visual lag when a suspended WebView receives a burst
 
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -42,6 +43,20 @@
     return x * x * (3 - 2 * x);
   };
   const length = vector => Math.hypot(vector[0], vector[1], vector[2]);
+
+  // The formula player supplies signed, already eased progress. Leave the first half
+  // untouched, then catch the magnet and settle with zero velocity at both extrema.
+  // Cap the overtravel in degrees so a half-turn has the same small click as a quarter.
+  function magneticSnap(progress, degrees = 90) {
+    const p = clamp(Math.abs(progress), 0, 1);
+    if (p <= 0.5 || p === 1) return Math.sign(progress) * p;
+    const extra = 2.7 / Math.max(90, Math.abs(degrees));
+    const peak = 0.89;
+    const snapped = p < peak
+      ? p + (1 + extra - p) * smooth(0.5, peak, p)
+      : 1 + extra * (1 - smooth(peak, 1, p));
+    return Math.sign(progress) * snapped;
+  }
 
   function unit(vector) {
     const size = length(vector) || 1;
@@ -54,6 +69,7 @@
 
   // Key light from the upper left front, in camera space.
   const LIGHT = unit([-0.3, -0.8, 0.52]);
+  const HALF_VECTOR = unit([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
 
   // Row-major 3x3 matrices.
   function multiply(a, b) {
@@ -256,7 +272,7 @@
           maxX: Math.max(corners[0][0], corners[1][0], corners[2][0], corners[3][0]),
           minY: Math.min(corners[0][1], corners[1][1], corners[2][1], corners[3][1]),
           maxY: Math.max(corners[0][1], corners[1][1], corners[2][1], corners[3][1]),
-          shade: 0.86 + 0.14 * light, bodyShade: 0.72 + 0.28 * light
+          shade: Math.min(1, 0.83 + 0.18 * light), bodyShade: 0.68 + 0.32 * light
         });
         if (slot >= 0) stickers[slot] = project(centre);
       }
@@ -437,6 +453,8 @@
     const camera = { yaw: HOME.yaw, pitch: HOME.pitch };
     const velocity = { yaw: 0, pitch: 0 };
     const colourCache = new Map();
+    const turns = [];
+    let turnStart = 0;
     let pitchRaw = HOME.pitch, drag = null, motion = null, settle = null, observing = false;
     let frame = 0, lastTime = 0, dirty = true, width = 0, height = 0, ratio = 1, size = 40;
     let palette = null, hintStarted = 0, hintKey = '', stickerScreen = [];
@@ -459,6 +477,7 @@
       const variable = name => computed.getPropertyValue(name).trim();
       const color = (name, fallback) => parseColor(variable(name)) || fallback;
       const theme = doc.documentElement.getAttribute('data-theme');
+      const skin = doc.documentElement.getAttribute('data-cube-skin');
       palette = {
         stickers: {
           w: color('--cube-w', [244, 243, 237]), y: color('--cube-y', [248, 215, 70]),
@@ -473,7 +492,9 @@
         stage: color('--panel', [255, 255, 255]),
         ink: color('--accent-fill', [17, 24, 39]),
         accent: color('--accent', [29, 78, 216]),
-        shadow: theme === 'dark' ? 'rgba(0,0,0,0.75)' : theme === 'warm' ? 'rgba(44,36,27,0.3)' : 'rgba(15,23,42,0.26)'
+        shadow: theme === 'dark' ? [0, 0, 0, 0.66] : theme === 'warm' ? [44, 36, 27, 0.27] : [15, 23, 42, 0.23],
+        light: theme === 'warm' ? [255, 247, 224] : theme === 'dark' ? [224, 236, 255] : [255, 255, 255],
+        gloss: ({ stickerless: 0.24, white: 0.18, carbon: 0.1, pastel: 0.14, contrast: 0.12 })[skin] || 0.2
       };
       colourCache.clear();
     }
@@ -483,7 +504,9 @@
       const key = ((rgb[0] * 256 + rgb[1]) * 256 + rgb[2]) * 4096 + Math.round(factor * 63) * 64 + Math.round(fade * 63);
       let value = colourCache.get(key);
       if (!value) {
-        value = 'rgb(' + rgb.map((channel, index) =>
+        // parseColor returns RGBA, whereas fallback colours can be plain RGB. Only
+        // blend the three colour channels so a missing alpha never becomes NaN.
+        value = 'rgb(' + rgb.slice(0, 3).map((channel, index) =>
           clamp(Math.round((channel + (palette.stage[index] - channel) * fade) * factor), 0, 255)).join(',') + ')';
         if (colourCache.size > 4096) colourCache.clear();
         colourCache.set(key, value);
@@ -497,17 +520,32 @@
       context.closePath();
     }
 
-    function drawShadow() {
-      const radius = size * 1.5;
-      const gradient = context.createRadialGradient(0, 0, 0, 0, 0, radius);
-      gradient.addColorStop(0, palette.shadow);
-      gradient.addColorStop(1, palette.shadow.replace(/[\d.]+\)$/, '0)'));
+    function drawShadow(groups) {
+      if (typeof context.createRadialGradient !== 'function') return;
+      // Track the projected footprint including the moving slab. The shadow follows the
+      // lowest edge while its width responds to the silhouette as the camera orbits.
+      let left = width, right = 0, bottom = 0;
+      for (const group of groups) {
+        for (const face of group.faces) {
+          left = Math.min(left, face.minX);
+          right = Math.max(right, face.maxX);
+          bottom = Math.max(bottom, face.maxY);
+        }
+      }
+      const rx = (right - left) * 0.51;
+      const ry = size * (0.36 + 0.17 * Math.abs(Math.sin(camera.pitch * DEG)));
+      const shadow = palette.shadow;
+      const gradient = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+      gradient.addColorStop(0, rgba(shadow, shadow[3]));
+      gradient.addColorStop(0.32, rgba(shadow, shadow[3] * 0.63));
+      gradient.addColorStop(0.72, rgba(shadow, shadow[3] * 0.14));
+      gradient.addColorStop(1, rgba(shadow, 0));
       context.save();
-      context.translate(width / 2, height * STAGE_Y + size * 2.3);
-      context.scale(1, 0.24);
+      context.translate((left + right) / 2 + size * 0.12, Math.min(bottom - size * 0.06, height - ry));
+      context.scale(rx, ry);
       context.fillStyle = gradient;
       context.beginPath();
-      context.arc(0, 0, radius, 0, Math.PI * 2);
+      context.arc(0, 0, 1, 0, Math.PI * 2);
       context.fill();
       context.restore();
     }
@@ -548,7 +586,7 @@
       context.stroke();
       if (palette.border) {
         context.lineWidth = palette.border.width;
-        context.strokeStyle = styled(palette.border.color, 1, fade);
+        context.strokeStyle = rgba(palette.border.color, palette.border.color[3] * (1 - fade));
         context.stroke();
       }
       if (face.sticker) {
@@ -556,6 +594,22 @@
         context.fillStyle = styled(palette.stickers[key] || [0, 0, 0], face.shade, fade);
         trace(face.sticker.outline);
         context.fill();
+        // Reuse the sticker path. The key light glances across the bevel and brightens
+        // when the face normal bisects the light and view directions.
+        if (typeof context.createLinearGradient === 'function') {
+          const glint = Math.pow(Math.max(0, dot(face.normal, HALF_VECTOR)), 12);
+          const strength = palette.gloss * (0.52 + glint) * (1 - fade);
+          const dx = (face.maxX - face.minX) * 0.33;
+          const sheen = context.createLinearGradient(face.minX + dx, face.minY, face.maxX - dx, face.maxY);
+          sheen.addColorStop(0, rgba(palette.light, strength));
+          // Keep the middle clear so the skin's own colour remains easy to read.
+          sheen.addColorStop(0.2, rgba(palette.light, strength * 0.52));
+          sheen.addColorStop(0.38, rgba(palette.light, 0));
+          sheen.addColorStop(0.66, rgba(palette.shadow, 0));
+          sheen.addColorStop(1, rgba(palette.shadow, 0.08 * (1 - fade)));
+          context.fillStyle = sheen;
+          context.fill();
+        }
         // Clipping keeps the skin's inset ring on the inside of the sticker.
         context.save();
         context.clip();
@@ -650,7 +704,7 @@
       const result = buildFrame(model, focus ? Object.assign({}, setup, { turn: focus }) : setup);
       const fade = guide ? 0.36 * guide.focus : 0;
       const nearest = result.groups.length - 1;
-      drawShadow();
+      drawShadow(result.groups);
       result.groups.forEach((group, index) => {
         if (group.moving && guide && guide.glow > 0) drawGlow(group.hull, guide.glow);
         group.faces.forEach(face => drawFace(face, group.moving ? 0 : fade));
@@ -666,8 +720,42 @@
       if (!frame) frame = win.requestAnimationFrame(tick);
     }
 
+    function setTurn(rotation, progress, guided) {
+      const { axis, layers, degrees } = rotation;
+      // A system setting change can arrive during an externally driven formula step.
+      // Land immediately and leave the logical permutation to the caller's show().
+      if (media.matches) progress = Math.sign(progress);
+      const angle = degrees * magneticSnap(progress, degrees);
+      shown.turn = { axis, layers, degrees, angle, progress, guided };
+    }
+
+    function landTurns() {
+      if (!turns.length) return;
+      shown.facelets = turns[turns.length - 1].after;
+      shown.turn = null;
+      turns.length = 0;
+    }
+
+    // Use absolute packet times, carrying spare frame time into the next turn. This
+    // avoids adding a frame of latency to every packet on a 10 turns/sec stream.
+    function advanceTurns(now) {
+      if (media.matches || doc.hidden) return landTurns();
+      while (turns.length) {
+        const next = turns[0];
+        const start = Math.max(next.arrived, turnStart);
+        if (now < start + next.duration) {
+          setTurn(next.rotation, smooth(0, next.duration, now - start), false);
+          return;
+        }
+        shown.facelets = next.after;
+        shown.turn = null;
+        turnStart = start + next.duration;
+        turns.shift();
+      }
+    }
+
     // State changes paint at once, so the canvas never lags a frame behind the scene state.
-    // requestAnimationFrame only drives the inertia glide, the view settle and hint fades.
+    // Camera, queued turns and hint fades share a single animation frame.
     function paint() {
       dirty = false;
       draw(win.performance.now());
@@ -706,6 +794,11 @@
           camera.pitch = HOME.pitch;
           pitchRaw = HOME.pitch;
         } else active = true;
+        dirty = true;
+      }
+      if (turns.length) {
+        advanceTurns(now);
+        active = active || turns.length > 0;
         dirty = true;
       }
       // A hint fades in briefly; nothing keeps animating once the cube rests.
@@ -802,6 +895,7 @@
 
     const scene = {
       show(facelets, colorAttr) {
+        turns.length = 0;
         if (typeof facelets === 'string' && facelets.length === Moves.stickers.length) shown.facelets = facelets;
         if (STICKER_VARS[colorAttr]) shown.colorAttr = colorAttr;
         shown.turn = null;
@@ -809,9 +903,46 @@
         paint();
       },
       rotate(rotation, progress) {
+        turns.length = 0;
         const guided = shown.turn ? shown.turn.guided : !!shown.hint;
-        shown.turn = { axis: rotation.axis, layers: rotation.layers, degrees: rotation.degrees, angle: rotation.degrees * progress, progress, guided };
+        setTurn(rotation, progress, guided);
         paint();
+      },
+      // One notation token per packet. Invalid input leaves the stream untouched.
+      // show() and rotate() take over from the last landed state, discarding pending
+      // animation. flushTurns() commits every accepted token, including the active one.
+      enqueueTurn(token, duration = 100) {
+        if (!Number.isFinite(duration) || duration < 0) return false;
+        let parsed;
+        try { parsed = Moves.parseAlgorithm(token); } catch (err) { return false; }
+        if (parsed.length !== 1) return false;
+        const arrived = win.performance.now();
+        const before = turns.length ? turns[turns.length - 1].after : shown.facelets;
+        const after = Moves.apply(before, parsed[0]);
+        if (!turns.length) {
+          shown.hint = shown.turn = null;
+          hintKey = '';
+          turnStart = arrived;
+        }
+        // Fast-forward excess backlog without losing a permutation or growing the
+        // queue when frames are suspended. Each packet already knows its final state.
+        if (turns.length === MAX_PENDING_TURNS) {
+          shown.facelets = turns.shift().after;
+          shown.turn = null;
+          turnStart = arrived;
+        }
+        turns.push({ after, arrived, duration, rotation: Moves.describe(parsed[0]) });
+        if (!duration || media.matches || doc.hidden || !context || typeof win.requestAnimationFrame !== 'function') {
+          scene.flushTurns();
+        } else requestFrame();
+        return true;
+      },
+      flushTurns() {
+        if (turns.length) {
+          landTurns();
+          paint();
+        }
+        return shown.facelets;
       },
       guide(rotation) {
         const hint = rotation ? { axis: rotation.axis, layers: rotation.layers, degrees: rotation.degrees } : null;
@@ -848,6 +979,7 @@
           camera: [round(camera.pitch), round(camera.yaw)],
           facelets: shown.facelets,
           colorAttr: shown.colorAttr,
+          pendingTurns: turns.length,
           motion,
           turn: turn ? { axis: turn.axis, layers: turn.layers.slice(), angle: round(turn.angle), pieces: piecesIn(turn), guided: turn.guided } : null,
           hint: shown.hint ? { axis: shown.hint.axis, layers: shown.hint.layers.slice(), degrees: shown.hint.degrees } : null,
@@ -858,11 +990,23 @@
         };
       }
     };
+    const onMotionChange = () => {
+      if (!media.matches) return;
+      landTurns();
+      if (shown.turn) setTurn(shown.turn, shown.turn.progress, shown.turn.guided);
+      if (motion === 'settle') scene.resetCamera();
+      else {
+        motion = null;
+        paint();
+      }
+    };
+    if (typeof media.addEventListener === 'function') media.addEventListener('change', onMotionChange);
+    else if (typeof media.addListener === 'function') media.addListener(onMotionChange);
     host.starCubeScene = scene;
     return scene;
   }
 
-  const api = { HOME, STAGE_Y, AXIS_INDEX, STICKER_VARS, viewMatrix, turnMatrix, multiply, apply, createModel, buildFrame, buildGuide, overlapSample, parseColor, parseRing, parseBorder, createScene };
+  const api = { HOME, STAGE_Y, AXIS_INDEX, STICKER_VARS, magneticSnap, viewMatrix, turnMatrix, multiply, apply, createModel, buildFrame, buildGuide, overlapSample, parseColor, parseRing, parseBorder, createScene };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.StarCubeCube3D = api;

@@ -758,8 +758,59 @@ test('CFOP splits validate strictly, round-trip in v3 backup and keep legacy fin
   assert.strictEqual(result.added, 2);
 });
 
-test('legacy migration identities stay byte-identical for records without splits', () => {
-  // 独立复刻改动前的 content() 与 hash()，钉死不含 splits 的旧成绩指纹
+test('only the five named subsets persist, and plain v2 and v3 scores remain unmarked', () => {
+  const api = Store.create({ storage: storage() });
+  const v2 = { format: 'starcube', version: 2, records: [record(1, { uid: 'legacy-plain' })] };
+  const v3 = { format: 'starcube', version: 3, groups: [Store.defaultGroup()],
+    records: [record(2, { uid: 'old-split', splits: [1000, 5000, 2000, 2002], tags: ['练习'], note: '旧记录' })] };
+  assert.strictEqual(api.importRecords(v2).added, 1);
+  assert.strictEqual(api.importRecords(v3).added, 1);
+  for (const subset of [undefined, null, '', 'full', 'unknown', 'PLL', ['pll'], 1]) {
+    assert.strictEqual(Object.hasOwn(Store.validateRecord(record(1, { subset })), 'subset'), false);
+  }
+  const subsets = ['f2l', 'lsll', 'll', 'zbll', 'pll'];
+  subsets.forEach((subset, index) => {
+    const saved = api.put(record(index + 3, { subset }));
+    assert.strictEqual(api.put({ ...saved, penalty: '+2' }).subset, subset);
+  });
+  const exported = api.exportData();
+  assert.strictEqual(exported.version, 3);
+  assert.deepStrictEqual(exported.records.slice(0, 2), [v2.records[0], v3.records[0]].map(row => ({ ...row, groupId: 'default' })));
+  assert.deepStrictEqual(exported.records.slice(2).map(row => row.subset), subsets);
+  const st = storage();
+  const target = Store.create({ storage: st });
+  assert.strictEqual(target.importRecords(JSON.stringify(exported)).added, 7);
+  assert.deepStrictEqual(Store.create({ storage: st }).exportData().records, exported.records);
+  assert.strictEqual(target.importRecords(v2).skipped, 1);
+  assert.strictEqual(target.importRecords(v3).skipped, 1);
+});
+
+test('import deduplication distinguishes each subset and preserves ordinary records sharing the same UID', () => {
+  const api = Store.create({ storage: storage() });
+  const plain = record(1, { uid: 'same-uid' });
+  const rows = [plain, ...['f2l', 'lsll', 'll', 'zbll', 'pll'].map(subset => ({ ...plain, subset }))];
+  const first = api.importRecords(rows);
+  assert.strictEqual(first.added, 6);
+  assert.strictEqual(first.conflicts, 5);
+  assert.strictEqual(first.records.find(row => row.uid === 'same-uid').subset, undefined);
+  assert.strictEqual(new Set(first.records.map(row => row.uid)).size, 6);
+  assert.strictEqual(api.importRecords(rows).skipped, 6);
+  assert.strictEqual(api.importRecords(rows.map(({ uid, ...row }) => row)).skipped, 6);
+  assert.deepStrictEqual(api.load().records, first.records);
+});
+
+test('a subset name matching an old group ID cannot merge distinct performances during import', () => {
+  const api = Store.create({ storage: storage() });
+  const rows = [record(1, { groupId: 'pll' }), record(1, { subset: 'pll' })];
+  assert.strictEqual(api.importRecords(rows).added, 2);
+  const saved = api.load().records;
+  assert.ok(saved.some(row => row.groupId === 'pll' && !Object.hasOwn(row, 'subset')));
+  assert.ok(saved.some(row => row.groupId === 'default' && row.subset === 'pll'));
+  assert.strictEqual(api.importRecords(rows).skipped, 2);
+});
+
+test('legacy migration identities stay byte-identical for ordinary records with or without splits', () => {
+  // 复刻 v2.7.0 的 content() 与 hash()，保证新增 subset 不影响旧成绩指纹。
   function legacyContent(rec, includeId) {
     const fields = includeId ? [rec.id, rec.ms, rec.penalty, rec.scramble, rec.at] : [rec.ms, rec.penalty, rec.scramble, rec.at];
     if (rec.groupId && rec.groupId !== 'default') fields.push(rec.groupId);
@@ -767,6 +818,7 @@ test('legacy migration identities stay byte-identical for records without splits
       fields.push(rec.tags || []);
       fields.push(rec.note || '');
     }
+    if (Array.isArray(rec.splits)) fields.push(rec.splits);
     return JSON.stringify(fields);
   }
   function legacyHash(text) {
@@ -777,13 +829,15 @@ test('legacy migration identities stay byte-identical for records without splits
     }
     return seeds.map(v => ('00000000' + v.toString(16)).slice(-8)).join('');
   }
-  const rows = [record(1), record(2, { tags: ['Cross 卡顿'], note: '这把卡了' }), record(3, { groupId: 'practice' })];
+  const rows = [record(1), record(2, { tags: ['Cross 卡顿'], note: '这把卡了' }), record(3, { groupId: 'practice' }),
+    record(4, { splits: [1000, 5000, 2000, 2004] })];
   const api = Store.create({ storage: storage({ [K.legacy]: JSON.stringify(rows) }) });
   const migrated = api.load().records;
-  assert.strictEqual(migrated.length, 3);
+  assert.strictEqual(migrated.length, 4);
   assert.deepStrictEqual(migrated.map(r => r.uid), rows.map(row =>
     'legacy-' + legacyHash(legacyContent(Store.validateRecord(row), true)) + '-1'));
-  assert.ok(migrated.every(r => !('splits' in r)));
+  assert.ok(migrated.slice(0, 3).every(r => !('splits' in r)));
+  assert.ok(migrated.every(r => !Object.hasOwn(r, 'subset')));
 });
 
 console.log('\n' + passed + ' store regression groups passed.');

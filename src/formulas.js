@@ -291,6 +291,7 @@
     let blindQuestion = null;
     let blindRevealed = false;
     let blindSelectedSolution = 0;
+    let coachRun = null;
     const blindStats = { total: 0, byMoves: { 3: 0, 4: 0, 5: 0, 6: 0 } };
     const BLIND_MOVE_OPTIONS = [
       { value: '3', label: '3 步', moves: 3 },
@@ -951,6 +952,8 @@
         if (crossAllResult && crossAllResult.ok) {
           renderCrossSolutionsBar();
           applyCrossSelection();
+        } else if (CrossSolver) {
+          solveCrossScramble((hooks.getCurrentScramble && hooks.getCurrentScramble()) || CrossSolver.randomScramble(20), true);
         }
         return;
       }
@@ -982,8 +985,10 @@
       applyCrossSelection();
     }
 
-    function openCross(scrambleText, triggerButton) {
+    function openCross(scrambleText, triggerButton, blindMoves) {
       if (!CrossSolver) return;
+      coachRun = null;
+      trainerRunBack.textContent = '← 返回';
       trainerDemoReturn = false;
       trainerSavedCollection = null;
       isCrossMode = true;
@@ -997,6 +1002,15 @@
       scene.resetCamera();
       byId('Back').textContent = '← 返回公式系列';
       mode = 'demo';
+      if (blindMoves) {
+        coachRun = { mode: 'cross', moves: blindMoves };
+        byId('Back').textContent = '← 返回今日训练';
+        blindMovesSpec = String(blindMoves);
+        blindQuestion = null;
+        setCrossPanelMode('blind');
+        showPage(detail, title);
+        return;
+      }
       let initialScramble = typeof scrambleText === 'string' ? scrambleText.trim() : '';
       if (!initialScramble && crossScrambleInput && crossScrambleInput.value.trim()) {
         initialScramble = crossScrambleInput.value.trim();
@@ -1177,9 +1191,13 @@
     if (crossModeBlindBtn) crossModeBlindBtn.addEventListener('click', () => { triggerHaptic('tap'); setCrossPanelMode('blind'); });
     if (crossBlindGenerate) crossBlindGenerate.addEventListener('click', () => { triggerHaptic('tap'); generateBlindQuestion(); });
     if (crossBlindReveal) crossBlindReveal.addEventListener('click', () => {
-      if (!blindQuestion) return;
+      if (!blindQuestion || blindRevealed) return;
       triggerHaptic('tap');
       blindRevealed = true;
+      if (coachRun?.mode === 'cross' && blindQuestion.targetMoves === coachRun.moves && hooks.onCoachCrossReveal) {
+        const count = hooks.onCoachCrossReveal();
+        if (count) setBlindStatus(count === 5 ? '今日 5 题已完成，可返回复盘。' : '今日盲拧已练 ' + count + ' / 5 题', false);
+      }
       renderBlindPanel();
       applyBlindSelection();
     });
@@ -1277,6 +1295,7 @@
       }
       if (isCrossMode) {
         isCrossMode = false;
+        if (coachRun) return finishCoachRun();
         showPage(seriesIndex, selectedSeriesButton || crossSeriesButton);
       } else {
         if (listStudy !== studyEntries) filterCases(visible);
@@ -1569,7 +1588,8 @@
       const question = trainerQuestion;
       if (!question) return;
       trainerRunTitle.textContent = trainerCaseTitle(question);
-      trainerMeta.textContent = question.series + ' · ' + subsetLabel(question.subset) +
+      const progress = coachRun ? coachRun.label + ' ' + (coachRun.total - coachRun.ids.length + 1) + '/' + coachRun.total + ' · ' : '';
+      trainerMeta.textContent = progress + question.series + ' · ' + subsetLabel(question.subset) +
         (question.auf ? ' · 顶层预转 ' + question.auf : '');
       trainerPatternHost.replaceChildren(pattern(doc, facelets(question.setupMoves), question.series === 'F2L'));
       trainerScramble.textContent = question.setupMoves.join(' ');
@@ -1590,7 +1610,7 @@
       let question = null;
       try {
         question = trainerSession.draw({
-          filters: trainerFilters(),
+          filters: coachRun ? { series: coachRun.series, ids: coachRun.ids } : trainerFilters(),
           study: hooks.study.load(),
           stats: hooks.trainer.load(),
           randomAuf: trainerConfig.randomAuf
@@ -1644,6 +1664,10 @@
       if (typeof hooks.onTrainerChange === 'function') {
         try { hooks.onTrainerChange(); } catch (err) {}
       }
+      if (coachRun) {
+        coachRun.ids = coachRun.ids.filter(id => id !== question.id);
+        if (!coachRun.ids.length) return finishCoachRun('本轮 ' + coachRun.total + ' 题已完成');
+      }
       // The next draw clears the previous feedback, so the receipt is shown once the new question is up.
       nextTrainerQuestion('已记录：' + (trainerRatingLabels[rating] || rating) + (timed ? ' ' + formatTrainerMs(ms) : '（未计时）'));
     }
@@ -1671,9 +1695,44 @@
       restoreTrainerCollection();
       trainerQuestion = null;
       trainerDemoReturn = false;
+      if (coachRun) return finishCoachRun();
       const target = trainerOrigin.page === library ? library : seriesIndex;
       if (target === library && listStudy !== studyEntries) filterCases(visible);
       showPage(target, trainerOrigin.focus || (target === library ? libraryTitle : seriesTitle));
+    }
+
+    // A prescription is a finite set of cases. Keep the user's regular quiz filters intact.
+    function startCoachRun(action) {
+      pause();
+      finishTurn();
+      restoreTrainerCollection();
+      trainerDemoReturn = false;
+      trainerQuestion = null;
+      if (action.type === 'cross' && CrossSolver && [3, 4, 5, 6].includes(action.moves)) {
+        openCross('', crossSeriesButton, action.moves);
+        return true;
+      }
+      if (!trainerReady || action.type !== 'formula' || !Array.isArray(action.filters?.ids)) return false;
+      const ids = Trainer.filterPool(action.filters, hooks.study.load()).map(item => item.id);
+      if (!ids.length) return false;
+      isCrossMode = false;
+      const labels = { due: '待复习', weak: '薄弱项', practicing: '练习中' };
+      coachRun = { ids, total: ids.length, series: action.filters.series, label: labels[action.mode] || '今日训练' };
+      if (!drawTrainerQuestion()) {
+        coachRun = null;
+        return false;
+      }
+      trainerRunBack.textContent = '← 返回今日训练';
+      showPage(trainerRun, trainerRunTitle);
+      return true;
+    }
+
+    function finishCoachRun(message) {
+      coachRun = null;
+      trainerQuestion = null;
+      trainerRunBack.textContent = '← 返回';
+      showPage(seriesIndex, seriesTitle);
+      if (hooks.onCoachReturn) hooks.onCoachReturn(message);
     }
 
     function openTrainerDemo() {
@@ -1809,6 +1868,7 @@
 
     return {
       pause() { pause(); finishTurn(); },
+      startCoachRun,
       openCross(scrambleText) { openCross(scrambleText, crossSeriesButton); },
       back() {
         if (!trainerRun.hidden || !trainerSetup.hidden) {

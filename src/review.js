@@ -232,6 +232,22 @@
     return Math.ceil((sec + 1) / 30) * 30;
   }
 
+  // Callers choose the window. Only effective times for full solves belong here.
+  function targetProgress(values, seconds) {
+    var count = values.length;
+    var auto = !Number.isFinite(seconds) || seconds <= 0;
+    if (auto) {
+      var sorted = values.slice().sort(function (a, b) { return a - b; });
+      var middle = count >> 1;
+      seconds = recommendTargetSec(count ? (sorted[middle] + sorted[(count - 1) >> 1]) / 2 : null);
+    }
+    var targetMs = seconds * 1000;
+    var met = 0;
+    for (var i = 0; i < count; i++) if (values[i] <= targetMs) met++;
+    return { targetSec: seconds, targetMs: targetMs, autoRecommended: auto,
+      metCount: met, validTotal: count, metRate: count ? met / count : null };
+  }
+
   function buildHistogram(validValues) {
     if (!validValues.length) return [];
     var min = validValues[0];
@@ -343,6 +359,7 @@
     var count = 0;
     var totalMs = 0;
     scoped.forEach(function (record) {
+      if (record && record.subset && record.subset !== 'full') return;
       var splits = validSplits(record);
       if (!splits) return;
       count++;
@@ -414,6 +431,7 @@
     });
 
     var validValues = [];
+    var fullValues = [];
     var plus2Count = 0;
     var dnfCount = 0;
     var cleanCount = 0;
@@ -441,6 +459,7 @@
       var val = Stats.effectiveMs(rec);
       if (val !== null && isFinite(val)) {
         validValues.push(val);
+        if (!rec.subset || rec.subset === 'full') fullValues.push(val);
         if (runningBest === null) {
           runningBest = val;
         } else if (val < runningBest) {
@@ -478,22 +497,7 @@
       median = (sorted.length % 2 === 1) ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     }
 
-    var customTarget = typeof options.targetSec === 'number' && isFinite(options.targetSec) && options.targetSec > 0
-      ? options.targetSec : null;
-    var targetSec = customTarget !== null ? customTarget : recommendTargetSec(median);
-    var targetMs = targetSec * 1000;
-    var metCount = 0;
-    for (var mi = 0; mi < validValues.length; mi++) {
-      if (validValues[mi] <= targetMs) metCount++;
-    }
-    var target = {
-      targetSec: targetSec,
-      targetMs: targetMs,
-      autoRecommended: customTarget === null,
-      metCount: metCount,
-      validTotal: validValues.length,
-      metRate: validValues.length ? metCount / validValues.length : null
-    };
+    var target = targetProgress(fullValues, options.targetSec);
 
     var buckets = buildHistogram(validValues);
     var tagStats = Object.keys(tagCounts).map(function (tag) {
@@ -511,7 +515,8 @@
       var peak = buckets.find(function (b) { return b.isPeak; });
       if (peak) {
         insights.push('主力成绩落在 ' + peak.label + '（' + peak.count + ' / ' + validValues.length + ' 次，占 ' +
-          Math.round(peak.ratio * 100) + '%），Sub-' + targetSec + 's 达标率 ' + (target.metRate * 100).toFixed(1) + '%。');
+          Math.round(peak.ratio * 100) + '%）' + (target.validTotal ? '，整拧 Sub-' + target.targetSec + 's 达标率 ' +
+            (target.metRate * 100).toFixed(1) + '%' : '') + '。');
       }
       if (validValues.length >= 6) {
         var half = Math.floor(validValues.length / 2);
@@ -696,6 +701,7 @@
   global.StarCubeReview = {
     build: build,
     analyze: analyze,
+    targetProgress: targetProgress,
     cfopPhases: cfopPhases,
     CFOP_PHASES: CFOP_PHASES,
     activityStats: activityStats,

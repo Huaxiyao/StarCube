@@ -288,8 +288,8 @@ test('公式学习会标记备份有变化，延迟完成的导出按当时的�
   assert.equal(model.observe(rows, groups, { [id]: { custom: learned[id].custom, favorite: true, status: 'mastered' } }).changed, false);
 });
 
-test('splits 只在存在时参与指纹：旧成绩指纹逐字节不变，带分段成绩可被检测为变化', () => {
-  // 独立复刻改动前的指纹算法
+test('无专项标记的旧成绩保持原有备份指纹，新增分段仍能识别变化', () => {
+  // 独立复刻 v2.7.0 的指纹算法，覆盖普通成绩与带分段的成绩。
   function legacyFingerprint(records, groups) {
     function row(record) {
       record = record || {};
@@ -298,6 +298,7 @@ test('splits 只在存在时参与指纹：旧成绩指纹逐字节不变，带�
         base.push(record.tags || []);
         base.push(record.note || '');
       }
+      if (Array.isArray(record.splits)) base.push(record.splits);
       return JSON.stringify(base);
     }
     function groupRow(group) { group = group || {}; return JSON.stringify([group.id, group.origin, group.name]); }
@@ -323,5 +324,26 @@ test('splits 只在存在时参与指纹：旧成绩指纹逐字节不变，带�
   model.markExportRequested(1700000001000);
   const next = JSON.parse(store.values.get(KEY));
   assert.notEqual(next.exportedFingerprint, saved.exportedFingerprint);
+  assert.equal(next.exportedFingerprint, legacyFingerprint(withSplits, groups));
   assert.equal(model.observe(withSplits, groups).changed, false);
+});
+
+test('专项标记的增加、切换与移除均参与备份指纹，重新打开后保持已导出状态', () => {
+  const store = storage();
+  const model = Backup.create({ storage: store });
+  const [plain] = records(1);
+  model.observe([plain], groups);
+  model.markExportRequested(1000);
+  const fingerprints = new Set([JSON.parse(store.values.get(KEY)).exportedFingerprint]);
+  for (const subset of ['f2l', 'lsll', 'll', 'zbll', 'pll']) {
+    const rows = [{ ...plain, subset }];
+    const status = model.observe(rows, groups);
+    assert.equal(status.changed, true);
+    assert.equal(status.pendingCount, 0);
+    model.markExportRequested(1000 + fingerprints.size);
+    fingerprints.add(JSON.parse(store.values.get(KEY)).exportedFingerprint);
+    assert.equal(Backup.create({ storage: store }).observe(rows, groups).changed, false);
+  }
+  assert.equal(fingerprints.size, 6);
+  assert.equal(model.observe([plain], groups).changed, true);
 });

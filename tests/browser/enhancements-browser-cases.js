@@ -46,6 +46,8 @@ async function addRows(from,to){
     assert.equal(await ev('averageRows.children.length'),12);const layouts=[];
     for(const [width,height]of [[1280,800],[375,812],[320,568]]){
       await viewport(width,height);
+      // Measure the final touch targets after the pop-in / bottom-sheet transition.
+      await ev('Promise.all(averageDialog.getAnimations().map(a=>a.finished)).then(()=>true)');
       const layout=await ev(`(()=>{const d=averageDialog,r=d.getBoundingClientRect();return{width:innerWidth,doc:document.documentElement.scrollWidth,left:r.left,right:r.right,top:r.top,bottom:r.bottom,client:d.clientWidth,scroll:d.scrollWidth,closeHeight:averageClose.getBoundingClientRect().height}})()`);
       assert.ok(layout.doc<=width&&layout.left>=0&&layout.right<=width&&layout.top>=0&&layout.bottom<=height);assert.ok(layout.scroll<=layout.client&&layout.closeHeight>=44);layouts.push(layout);
       await shot('average-twelve-'+width);
@@ -95,9 +97,16 @@ async function addRows(from,to){
   await check('utilities-responsive-and-reminder-does-not-interrupt',async()=>{
     await reset(Array.from({length:100},(_,i)=>record(i+1)),true);const layouts=[];
     for(const [width,height]of [[1280,800],[375,812],[320,568]]){
-      await viewport(width,height);await point('#backupStatus');
-      const layout=await ev(`({width:innerWidth,doc:document.documentElement.scrollWidth,buttons:['soundToggle','soundPreview','backupExport','backupLater'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{id,w:r.width,h:r.height}})})`);
+      await viewport(width,height);
+      if(width<721){
+        await touchTap('#mobileSettingsBtn');
+        await until('settingsPanel.classList.contains("is-sheet-open")');
+        await ev('Promise.all(settingsPanel.getAnimations().map(a=>a.finished)).then(()=>true)');
+      }
+      await point('#backupStatus');
+      const layout=await ev(`({width:innerWidth,doc:document.documentElement.scrollWidth,buttons:['soundToggle','soundPreview','pacePreview','pbPreview','paceToggle','pbSoundToggle','backupExport','backupLater'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{id,w:r.width,h:r.height}})})`);
       assert.ok(layout.doc<=width);assert.ok(layout.buttons.every(b=>b.w>=44&&b.h>=44));layouts.push(layout);await shot('utilities-'+width);
+      if(width<721)await ev('StarCubeApp.handleBack()');
     }
     await viewport(1280,800);await point('#pad');await ev('pad.focus()');await tap();assert.equal((await state()).status,'观察中');
     assert.equal(await ev('backupExport.disabled && backupLater.disabled && soundToggle.disabled && soundPreview.disabled'),true);

@@ -162,12 +162,14 @@ async function exportReview(){
 
   await check('desktop-mobile-layout-chart-and-dialog',async()=>{
     await seedReview();await openReview();const layouts=[];
+    await ev('Promise.all(reviewView.getAnimations().map(a=>a.finished)).then(()=>true)');
     for(const [width,height]of [[1280,800],[390,844],[320,568],[844,390]]){
       await viewport(width,height);await point('#reviewChart');
       const layout=await ev(`(()=>{const m=document.querySelector('main'),c=document.querySelector('#reviewChart').getBoundingClientRect();return {width:innerWidth,doc:document.documentElement.scrollWidth,main:m.clientWidth,scroll:m.scrollWidth,chart:{width:c.width,height:c.height},controls:[...document.querySelectorAll('#reviewRange,#reviewRecord,#reviewInspect')].filter(e=>e.getBoundingClientRect().height>0).map(e=>({id:e.id,height:e.getBoundingClientRect().height}))}})()`);
-      assert.ok(layout.doc<=width&&layout.scroll<=layout.main);assert.ok(layout.chart.width>0&&layout.chart.height>0);assert.ok(layout.controls.every(c=>c.height>=44));
+      assert.ok(layout.doc<=width&&layout.scroll<=layout.main,JSON.stringify(layout));assert.ok(layout.chart.width>0&&layout.chart.height>0);assert.ok(layout.controls.every(c=>c.height>=44),JSON.stringify(layout));
       if(width===1280||width===390||width===320)await shot(width===1280?'desktop-review':width===390?'mobile-review':'mobile-320-review');
       await openRecord('review-3');
+      await ev('Promise.all(recordDialog.getAnimations().map(a=>a.finished)).then(()=>true)');
       const dialog=await ev(`(()=>{const d=document.querySelector('#recordDialog'),r=d.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,client:d.clientWidth,scroll:d.scrollWidth}})()`);
       assert.ok(dialog.left>=0&&dialog.right<=width&&dialog.top>=0&&dialog.bottom<=height);assert.ok(dialog.scroll<=dialog.client);
       if(width===390||width===320)await shot(width===390?'mobile-record-detail':'mobile-320-record-detail');await closeRecord();layouts.push({layout,dialog});

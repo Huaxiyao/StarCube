@@ -24,6 +24,7 @@ const scripts = [
   'test-formula-catalog.cjs',
   'test-formula-moves.cjs',
   'test-formula-trainer.cjs',
+  'test-coach.cjs',
   'test-cube3d.cjs',
   'test-cross-solver.cjs',
   'test-domain-regression.cjs',
