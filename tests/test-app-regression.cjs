@@ -480,7 +480,10 @@ test('malformed, empty, oversized and unreadable imports preserve every existing
 });
 
 test('legacy JSON arrays still use the original strict import path through the file picker',async()=>{
-  const h=harness();await importFile(h,'legacy.json',JSON.stringify([record(0)]));
+  const h=harness(),pending=importFile(h,'legacy.json',JSON.stringify([record(0)]));
+  assert.equal(h.window.StarCubeApp.handleBack(),true,'校验备份时阻止退出');
+  await pending;
+  assert.equal(h.window.StarCubeApp.handleBack(),false,'导入后恢复返回键');
   assert.match(h.text('dataFeedback'),/已导入 1 条/);assert.equal(h.readRecords().length,1);
 });
 
@@ -4124,6 +4127,116 @@ test('交错的六种练习各自计算 Ao5、Ao12、Ao50 和 Ao100，明细保�
     assert.deepEqual(averageUIDs(h),records.filter(row=>(row.subset||'full')===type).slice(-12).map(r=>r.uid));
     h.click('averageClose');
   }
+});
+
+test('停表同拍的触点全部离屏前，不能误划、再次起表或把点击传给按钮',()=>{
+  const h=harness({width:390}),pad=h.nodes.get('pad');
+  assert.ok(!pad.dispatch('touchstart').defaultPrevented);
+  hold(h);h.advance(1670);
+  padTouch(h,'down',1);h.respond(h.requests().at(-1));
+  assert.equal(pad.dataset.stopContact,'true');
+  assert.ok(pad.dispatch('touchstart').defaultPrevented);
+  padTouch(h,'down',2,290);padTouch(h,'up',1);padTouch(h,'move',2,100);
+  h.advance(450);
+  assert.equal(pad.dataset.stopContact,'true');
+  padTouch(h,'cancel',2);
+  assert.equal(pad.dataset.stopContact,undefined);
+  assert.ok(!pad.dispatch('touchstart').defaultPrevented);
+  assert.deepEqual(Array.from(h.readRecords(),r=>r.ms),[1670]);
+  padTouch(h,'down',3);h.advance(350);padTouch(h,'up',3);
+  assert.equal(status(h),'计时中');
+});
+
+test('切换应用时解除停表触点，段中失焦后继续计时且只记一把',()=>{
+  const h=harness({width:390}),pad=h.nodes.get('pad');
+  h.click('cfopSplitsToggle');hold(h);h.advance(1300);
+  padTouch(h,'down',1);
+  h.window.dispatch('blur');
+  assert.equal(pad.dataset.stopContact,undefined);
+  assert.equal(status(h),'计时中');
+  for(const id of [2,3]){h.advance(500);padTouch(h,'down',id);padTouch(h,'up',id);}
+  h.advance(700);padTouch(h,'down',4);
+  assert.equal(pad.dataset.stopContact,'true');
+  h.document.hidden=true;h.document.dispatch('visibilitychange');
+  assert.equal(pad.dataset.stopContact,undefined);
+  h.document.hidden=false;h.document.dispatch('visibilitychange');
+  padTouch(h,'up',4);
+  assert.equal(h.readRecords().length,1);
+  assert.deepEqual(Array.from(h.readRecords()[0].splits),[1300,500,500,700]);
+});
+
+test('蓄力、等待另一只手、快划及停表未抬手时，安卓返回键不会触发退出',()=>{
+  const h=harness({width:390,records:[record(0)]}),back=h.window.StarCubeApp.handleBack;
+  assert.equal(back(),false);
+  padTouch(h,'down',1);h.advance(100);
+  assert.equal(back(),true,'按住蓄力');
+  padTouch(h,'cancel',1);
+  assert.equal(back(),false);
+  padTouch(h,'down',2,200);padTouch(h,'move',2,100);
+  assert.equal(back(),true,'快划尚未松手');
+  padTouch(h,'cancel',2);assert.equal(h.readRecords().length,1);
+  assert.equal(back(),false);
+  h.click('twoHandToggle');padTouch(h,'down',3);
+  assert.equal(back(),true,'双手模式下只有一只手');
+  padTouch(h,'down',4,600);h.advance(350);padTouch(h,'up',3);padTouch(h,'up',4);
+  assert.equal(status(h),'计时中');
+  h.advance(700);padTouch(h,'down',5);padTouch(h,'down',6);padTouch(h,'up',5);
+  assert.equal(back(),true,'停表后仍有一指未抬');
+  padTouch(h,'up',6);assert.equal(back(),false);assert.equal(h.readRecords().length,2);
+});
+
+test('改判、修正训练类型、中文选词和导出均不会提交或丢弃未保存的笔记',()=>{
+  const h=harness({importedRecords:scopedFixture()});select(h,'a');h.click('corePbDetail');
+  const field=h.nodes.get('recordNoteInput'),hint=h.nodes.get('recordNoteHint');
+  const recordNow=()=>h.readRecords().find(r=>r.uid==='full-5');
+  field.value='先看十字';field.dispatch('input');
+  assert.ok(!hint.hidden);
+  field.dispatch('keydown',{key:'Enter',isComposing:true});
+  field.dispatch('keydown',{key:'Enter',keyCode:229});
+  assert.equal(recordNow().note,undefined);
+  h.click('recordPlus');changePracticeType(h,'record','pll');
+  assert.equal(field.value,'先看十字');assert.ok(!hint.hidden);
+  assert.equal(recordNow().penalty,'+2');assert.equal(recordNow().note,undefined);
+  changePracticeType(h,'record','full');h.click('recordOk');
+  h.click('recordClose');h.click('exportData');
+  assert.equal(h.exportedPayloads().at(-1).records.find(r=>r.uid==='full-5').note,undefined);
+  h.click('corePbDetail');assert.equal(field.value,'先看十字');
+  field.dispatch('keydown',{key:'Enter'});
+  assert.equal(recordNow().note,'先看十字');assert.ok(hint.hidden);
+  field.value='';field.dispatch('input');h.click('recordPlus');
+  assert.equal(field.value,'');assert.ok(!hint.hidden);
+  h.click('recordNoteSave');assert.ok(hint.hidden);assert.equal(recordNow().note,undefined);
+});
+
+test('异步修改笔记时先提示内容冲突，再由用户决定是否覆盖',()=>{
+  const h=harness({importedRecords:scopedFixture()});select(h,'a');h.click('corePbDetail');
+  const api=h.window.StarCubeStore,peer=api.create({storage:h.storage});
+  const field=h.nodes.get('recordNoteInput'),hint=h.nodes.get('recordNoteHint');
+  const recordNow=()=>h.readRecords().find(r=>r.uid==='full-5');
+  field.value='本页文字';field.dispatch('input');
+  peer.put({...recordNow(),note:'另一页的笔记',penalty:'+2'});
+  h.click('recordNoteSave');
+  assert.equal(recordNow().note,'另一页的笔记');assert.equal(field.value,'本页文字');
+  assert.ok(!hint.hidden);assert.match(hint.textContent,/别处更新.*覆盖/);
+  h.click('recordNoteSave');
+  assert.equal(recordNow().note,'本页文字');assert.equal(recordNow().penalty,'+2');assert.ok(hint.hidden);
+  field.value='新的草稿';field.dispatch('input');
+  peer.put({...recordNow(),note:'另一页再次更新'});
+  h.window.dispatch('storage',{key:api.keys.itemPrefix+'full-5'});h.advance(40);
+  assert.equal(field.value,'新的草稿');assert.ok(!hint.hidden);assert.match(hint.textContent,/别处更新/);
+  field.value='另一页再次更新';field.dispatch('input');assert.ok(hint.hidden);
+});
+
+test('存储空间不足时笔记仅保留在本页，明确提醒导出，备份包含笔记',()=>{
+  const h=harness({importedRecords:scopedFixture()});select(h,'a');h.click('corePbDetail');
+  const field=h.nodes.get('recordNoteInput');
+  field.value='写入失败仍可导出';field.dispatch('input');
+  h.failWrites(key=>key.startsWith(h.window.StarCubeStore.keys.itemPrefix));
+  h.click('recordNoteSave');
+  assert.match(h.text('recordFeedback'),/仅在本页.*导出备份/);
+  assert.equal(h.readRecords().find(r=>r.uid==='full-5').note,undefined);
+  h.click('recordClose');h.click('exportData');
+  assert.equal(h.exportedPayloads().at(-1).records.find(r=>r.uid==='full-5').note,'写入失败仍可导出');
 });
 
 Promise.all(pendingTests).then(()=>{

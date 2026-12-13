@@ -2575,9 +2575,10 @@ html[data-theme="dark"] { --phase-cross:#60a5fa; --phase-f2l:#34d399; --phase-ol
       <button class="record-tag-btn" type="button" data-review-tag="跳步幸运" aria-pressed="false">跳步幸运</button>
     </div>
     <div class="record-note-row">
-      <input id="recordNoteInput" type="text" maxlength="200" aria-label="复盘笔记" placeholder="记录这把的思路或卡点（最多 200 字）" autocomplete="off">
+      <input id="recordNoteInput" type="text" maxlength="200" aria-label="复盘笔记" aria-describedby="recordNoteHint" placeholder="记录这把的思路或卡点（最多 200 字）" autocomplete="off">
       <button id="recordNoteSave" class="small-btn" type="button">保存笔记</button>
     </div>
+    <p id="recordNoteHint" class="label" role="status" hidden></p>
   </section>
   <div class="label" id="penaltyLabel">罚时 · 点选后立即保存</div>
   <div class="record-penalties" role="group" aria-labelledby="penaltyLabel"><button id="recordOk" class="action-btn" type="button" aria-pressed="false">正常</button><button id="recordPlus" class="action-btn" type="button" aria-pressed="false">+2</button><button id="recordDnf" class="action-btn dnf" type="button" aria-pressed="false">DNF</button></div>
@@ -16336,6 +16337,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     var detailRootScroll = null;
 
     var recordSplitsRenderedUid = null;
+    // 只有“保存笔记”才写入成绩。改判、重绘或在明细间往返时，按成绩身份取回未保存的文字。
+    const noteDrafts = new Map();
+    let savedNote = '';
 
     // 重测与进入 Cross 会离开整个弹窗栈，不应逐层恢复旧页面焦点。
     function leave() {
@@ -16654,9 +16658,12 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
           btn.disabled = !canEditRecords();
         });
       }
-      if (el.recordNoteInput && document.activeElement !== el.recordNoteInput) {
-        el.recordNoteInput.value = record.note || '';
-      }
+      savedNote = record.note || '';
+      const draft = noteDrafts.get(record.uid);
+      if (draft?.text === savedNote) noteDrafts.delete(record.uid);
+      const note = draft?.text ?? savedNote;
+      if (el.recordNoteInput.value !== note) el.recordNoteInput.value = note;
+      renderNoteHint();
       if (el.recordNoteSave) el.recordNoteSave.disabled = !canEditRecords();
     }
 
@@ -16696,12 +16703,33 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (currentTags.length) next.tags = currentTags; else delete next.tags;
       try {
         window.StarCubeStore.validateRecord(next);
-        saveRecord(next);
+        const saved = saveRecord(next);
         render();
-        if (selectedRecordUid) el.recordFeedback.textContent = '已更新复盘标签。';
+        if (saved && selectedRecordUid) el.recordFeedback.textContent = session.memoryMode ?
+          '标签仅在本页生效，请导出备份。' : '已更新复盘标签。';
       } catch (err) {
         if (el.recordFeedback) el.recordFeedback.textContent = err.message;
       }
+    }
+
+    function renderNoteHint() {
+      const draft = noteDrafts.get(selectedRecordUid);
+      el.recordNoteHint.hidden = !draft;
+      if (!draft) return;
+      const hint = draft.original !== savedNote ? '这把的笔记已在别处更新，点保存会用当前文字覆盖。' :
+        '笔记尚未保存。退出应用前请点「保存笔记」。';
+      if (el.recordNoteHint.textContent !== hint) el.recordNoteHint.textContent = hint;
+    }
+
+    function editRecordNote() {
+      if (!selectedRecordUid) return;
+      const text = el.recordNoteInput.value;
+      if (text === savedNote) noteDrafts.delete(selectedRecordUid);
+      else {
+        const original = noteDrafts.get(selectedRecordUid)?.original ?? savedNote;
+        noteDrafts.set(selectedRecordUid, { text, original });
+      }
+      renderNoteHint();
     }
 
     function saveRecordReviewNote() {
@@ -16711,14 +16739,22 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       var record = session.allRecords.find(function (item) { return item.uid === uid; });
       if (!record) { render(); return; }
       var text = el.recordNoteInput.value.trim();
+      if ((record.note || '') !== savedNote && text !== (record.note || '')) {
+        editRecordNote();
+        render();
+        return;
+      }
       var next = Object.assign({}, record);
       if (text) next.note = text; else delete next.note;
       try {
         window.StarCubeStore.validateRecord(next);
-        saveRecord(next);
+        const saved = saveRecord(next);
+        if (saved) noteDrafts.delete(uid);
         render();
-        if (selectedRecordUid) el.recordFeedback.textContent = text ? '已保存复盘笔记。' : '已清除复盘笔记。';
-        showToast(text ? '已保存复盘笔记' : '已清除复盘笔记');
+        if (!saved || !selectedRecordUid) return;
+        const message = session.memoryMode ? '笔记仅在本页生效，请导出备份' : text ? '已保存复盘笔记' : '已清除复盘笔记';
+        el.recordFeedback.textContent = message + '。';
+        showToast(message);
       } catch (err) {
         if (el.recordFeedback) el.recordFeedback.textContent = err.message;
       }
@@ -16755,7 +16791,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (!record) { render(); return; }
       saveRecord(Object.assign({}, record, { penalty: penalty }));
       render();
-      if (selectedRecordUid) el.recordFeedback.textContent = session.memoryMode ? '已在本页修改；请导出备份保存。' : '已保存，统计与曲线已更新。';
+      if (selectedRecordUid) el.recordFeedback.textContent = session.memoryMode ? '已在本页修改，请导出备份保存。' : '罚时已保存，统计与曲线已更新。';
     }
 
     function renderRecordSplits(record) {
@@ -16862,8 +16898,9 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         });
       }
       if (el.recordNoteSave) el.recordNoteSave.addEventListener('click', saveRecordReviewNote);
+      el.recordNoteInput.addEventListener('input', editRecordNote);
       if (el.recordNoteInput) el.recordNoteInput.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
           event.preventDefault();
           saveRecordReviewNote();
         }
@@ -17584,7 +17621,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     function releaseTouchContact(event) {
       if (event.pointerType !== 'touch') return;
       touchContacts.delete(event.pointerId);
-      if (!touchContacts.size) touchGestureBlocked = false;
+      if (!touchContacts.size) {
+        touchGestureBlocked = false;
+        delete el.pad.dataset.stopContact;
+      }
     }
 
     function abandonPointerGesture() {
@@ -17599,6 +17639,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     function abortInput() {
       touchContacts.clear();
+      delete el.pad.dataset.stopContact;
       touchGestureBlocked = false;
       swipe = null;
       hideSwipeHint();
@@ -17615,6 +17656,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       // 手机计时中任意手指拍屏都能立刻停表，避免双手拍表漏停
       if (touchMode && timer.state === 'RUNNING') {
         if (session.currentView !== 'timer' || detailsOpen() || session.importing || session.editingGroup !== null) return;
+        if (event.pointerType === 'touch') el.pad.dataset.stopContact = 'true';
         // 被防抖忽略的触点不能接管上一段的抬手事件。
         if (timer.press) return;
         beginPress('pointer');
@@ -17623,6 +17665,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
         pointerGesture = { x: event.clientX || 0, y: event.clientY || 0, type: event.pointerType };
         return;
       }
+      if (el.pad.dataset.stopContact) return;
       if (twoHandDown(event)) return;
       if (!touchMode && event.pointerType === 'touch' && (touchGestureBlocked || touchContacts.size > 1)) return;
       if (session.currentView !== 'timer' || detailsOpen() || session.importing || session.editingGroup !== null) return;
@@ -17679,6 +17722,10 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     function bind() {
       window.addEventListener('pointerdown', trackTouchStart, true);
       el.pad.addEventListener('pointerdown', getPointerPress);
+      // 停表会在落指时恢复原来的界面。阻止 WebView 在抬手后再向原位置补发一次点击。
+      el.pad.addEventListener('touchstart', function (event) {
+        if (el.pad.dataset.stopContact && event.cancelable) event.preventDefault();
+      }, { passive: false });
       el.pad.addEventListener('pointermove', movePointer);
       el.pad.addEventListener('pointermove', trackSwipe);
       el.pad.addEventListener('pointerup', releasePointer);
@@ -17699,6 +17746,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
 
     return {
       bind, abortInput, releaseCapture, resetGestures, resetTwoHand, renderTwoHand, twoHandEnabled,
+      get hasContact() { return pointerId !== null || !!swipe || this.hasThumb || !!el.pad.dataset.stopContact; },
       get hasThumb() { return twoHand.left !== null || twoHand.right !== null; }
     };
   }
@@ -17891,6 +17939,7 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
     recordCrossSection: $('recordCrossSection'), recordSolveCross: $('recordSolveCross'),
     recordOpenCross3D: $('recordOpenCross3D'), recordCrossResult: $('recordCrossResult'),
     recordReviewTags: $('recordReviewTags'), recordNoteInput: $('recordNoteInput'), recordNoteSave: $('recordNoteSave'),
+    recordNoteHint: $('recordNoteHint'),
     recordGroup: $('recordGroup'), recordAo5: $('recordAo5'),
     recordTypeBar: $('recordTypeBar'), recordType: $('recordType'), recordTypeHint: $('recordTypeHint'),
     recordAo5Detail: $('recordAo5Detail'), recordDelete: $('recordDelete'),
@@ -19623,6 +19672,8 @@ var StarCubeBundledMin2Phase = module.exports && module.exports.solve ? module.e
       if (state === 'RUNNING') showToast('计时中，请先停表');
       return true;
     }
+    // 蓄力和停表抬手之间也可能处于空闲状态，不能把这时的返回计入双击退出。
+    if (press || gestures.hasContact || session.importing) return true;
     if (session.currentView === 'review' && !el.coachEditor.hidden) {
       el.coachCancel.click();
       return true;

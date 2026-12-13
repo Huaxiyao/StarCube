@@ -378,6 +378,142 @@ async function exerciseCelebration() {
   }
 }
 
+async function exerciseFullScreenStop() {
+  await ev('localStorage.clear();sessionStorage.clear()');
+  await start(390,844,'light',false);
+  const begin = async () => {
+    await ready();
+    const p = await hit('#pad');
+    await touch('touchStart',p);
+    await until('pad.dataset.state==="ready"');
+    await touch('touchEnd',p);
+    await until('pad.dataset.state==="running"');
+    await wait(110);
+  };
+  const expectedControls = await ev('(' + (() => {
+    return ['#mobileGroupBtn','#timerMoreBtn','#navFormulas','#navReview','#net'].map(selector => {
+      const bounds = document.querySelector(selector).getBoundingClientRect();
+      return {x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2};
+    });
+  }) + ')()');
+  let completed = 0;
+  const finish = async (p, second) => {
+    assert.equal(await ev('document.elementFromPoint(' + p.x + ',' + p.y + ').closest("#pad")===pad'),true);
+    await touch('touchStart',p);
+    assert.equal(await ev('pad.dataset.state'),'stopped','Stop immediately at touch down');
+    if (second) {
+      await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...p,id:1},{...second,id:2}]});
+    }
+    await touch('touchEnd',p);
+    await wait(180);
+    completed++;
+    const result = await ev('(' + (() => {
+      const rows = StarCubeStore.create({storage:localStorage}).load().records;
+      return [app.dataset.view,pad.dataset.state,rows.length,rows.at(-1)?.penalty,
+        Boolean(document.querySelector('dialog[open],.is-sheet-open')),timerMoreMenu.hidden,pad.hasAttribute('data-stop-contact')];
+    }) + ')()');
+    assert.deepEqual(result,['timer','stopped',completed,'ok',false,true,false],JSON.stringify(p));
+  };
+  for (const p of expectedControls) {
+    await begin();
+    await finish(p);
+  }
+  const danger = await hit('#deleteLatest');
+  const plus = await hit('#penaltyPlus');
+  await begin();
+  await finish(danger,plus);
+  await begin();
+  await finish(plus);
+  await press('#penaltyPlus');
+  assert.equal(await ev('penaltyPlus.getAttribute("aria-pressed")'),'true');
+  await press('#penaltyPlus');
+  assert.equal(await ev('penaltyPlus.getAttribute("aria-pressed")'),'false');
+  await press('#mobileSettingsBtn');
+  await press('#cfopSplitsToggle');
+  await back();
+  await begin();
+  for (const p of expectedControls.slice(0,3)) {
+    await wait(200);
+    await touch('touchStart',p);
+    await touch('touchEnd',p);
+    assert.equal(await ev('pad.dataset.state'),'running');
+  }
+  await wait(220);
+  await finish(expectedControls[3]);
+  const row = (await state()).records.at(-1);
+  assert.equal(row.splits.length,4);
+  assert.equal(row.splits.reduce((a,b)=>a+b,0),row.ms);
+  await press('#navReview');
+  assert.equal(await ev('app.dataset.view'),'review');
+}
+
+async function exerciseTouchInterruptions() {
+  await ev('localStorage.clear();sessionStorage.clear()');
+  await start(320,568,'warm',false);
+  await ev('window.exitCount=0;window.StarCubeAndroid.exitApp=()=>{window.exitCount++}');
+  const twice = () => ev('window.__starCubeOnBackPressed();window.__starCubeOnBackPressed();window.exitCount');
+  const p = await hit('#pad');
+  await touch('touchStart',p);
+  assert.equal(await ev('pad.dataset.state'),'holding');
+  assert.equal(await twice(),0);
+  await touch('touchCancel',p);
+  await ready();
+  await touch('touchStart',p);
+  await until('pad.dataset.state==="ready"');
+  await ev('window.dispatchEvent(new Event("blur"))');
+  await touch('touchEnd',p);
+  await ready();
+  assert.equal((await state()).records.length,0);
+  await touch('touchStart',p);
+  await until('pad.dataset.state==="ready"');
+  await touch('touchEnd',p);
+  await until('pad.dataset.state==="running"');
+  for (const [x,y] of [[2,2],[318,2],[2,566],[318,566]]) {
+    assert.equal(await ev('document.elementFromPoint('+x+','+y+').closest("#pad")===pad'),true);
+  }
+  await touch('touchStart',{x:318,y:566});
+  assert.equal(await twice(),0);
+  await touch('touchCancel',p);
+  await ready();
+  assert.equal((await state()).records.length,1);
+  assert.equal(await ev('pad.hasAttribute("data-stop-contact")'),false);
+  assert.equal(await twice(),1,'Double back still exits when idle');
+}
+
+async function exerciseNoteDrafts() {
+  await ev('localStorage.clear();sessionStorage.clear()');
+  await start(360,640,'dark');
+  await press('#navRecords');
+  await press('#recordsGrid button');
+  const title = await ev('recordTitle.textContent');
+  await press('#recordNoteInput');
+  await cdp('Input.insertText',{text:'十字转体后先看右槽'});
+  await press('#recordPlus');
+  await press('#recordReviewTags button');
+  assert.equal(await ev('recordNoteInput.value'),'十字转体后先看右槽');
+  assert.equal(await ev('recordNoteHint.hidden'),false);
+  await measure('note-pending-after-penalty',true);
+  await press('#recordAo5Detail');
+  await back();
+  assert.deepEqual(await ev('[recordTitle.textContent,recordNoteInput.value]'),[title,'十字转体后先看右槽']);
+  await back();
+  await press('#recordsGrid li:nth-child(2) button');
+  assert.equal(await ev('recordNoteInput.value'),'');
+  await back();
+  await press('#recordsGrid button');
+  assert.equal(await ev('recordNoteInput.value'),'十字转体后先看右槽');
+  await press('#recordNoteSave');
+  assert.equal(await ev('recordNoteHint.hidden'),true);
+  await back();
+  await cdp('Page.reload');
+  await wait(200);
+  await ready();
+  const row=(await state()).records.at(-1);
+  assert.equal(row.note,'十字转体后先看右槽');
+  assert.equal(row.penalty,'+2');
+  assert.equal(row.tags.length,1);
+}
+
 // The WebView delegates native select popups to Android. Check the real hit area, then
 // simulate the change event the host sends after a choice. Other actions use touch.
 async function exercisePracticeTypes() {
@@ -517,7 +653,8 @@ async function exercisePracticeTypes() {
     targetId = (await cdp('Target.createTarget',{url:'about:blank',browserContextId},null)).targetId;
     active = (await cdp('Target.attachToTarget',{targetId,flatten:true},null)).sessionId;
     for (const domain of ['Page','Runtime','Network']) await cdp(domain+'.enable');
-    await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"window.StarCubeAndroid={getAppVersion:()=>'2.7.0'}"});
+    const version = require(path.join(projectRoot,'mobile/package.json')).version;
+    await cdp('Page.addScriptToEvaluateOnNewDocument',{source:'window.StarCubeAndroid={getAppVersion:()=>'+JSON.stringify(version)+'}'});
     await viewport(360,640);
     await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});
     await cdp('Page.navigate',{url:require('node:url').pathToFileURL(androidPage).href});
@@ -535,6 +672,9 @@ async function exercisePracticeTypes() {
     await check('dialogs-and-long-group-name',exerciseSheets);
     await check('drag-after-scroll-two-hand-long-scramble-and-large-type',exerciseTightLayout);
     await check('new-pb-and-live-reduced-motion',exerciseCelebration);
+    await check('full-screen-stop-no-click-through-and-four-splits',exerciseFullScreenStop);
+    await check('android-back-cancel-blur-and-small-screen-stop',exerciseTouchInterruptions);
+    await check('note-draft-survives-penalty-tag-navigation-and-save',exerciseNoteDrafts);
     await check('practice-types-average-edit-records-history-and-poster',exercisePracticeTypes);
     const externalRequests = networkRequests.filter(url => /^https?:/.test(url));
     await check('offline-android-no-runtime-errors',async () => {

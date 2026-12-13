@@ -176,7 +176,10 @@
     function releaseTouchContact(event) {
       if (event.pointerType !== 'touch') return;
       touchContacts.delete(event.pointerId);
-      if (!touchContacts.size) touchGestureBlocked = false;
+      if (!touchContacts.size) {
+        touchGestureBlocked = false;
+        delete el.pad.dataset.stopContact;
+      }
     }
 
     function abandonPointerGesture() {
@@ -191,6 +194,7 @@
 
     function abortInput() {
       touchContacts.clear();
+      delete el.pad.dataset.stopContact;
       touchGestureBlocked = false;
       swipe = null;
       hideSwipeHint();
@@ -207,6 +211,7 @@
       // 手机计时中任意手指拍屏都能立刻停表，避免双手拍表漏停
       if (touchMode && timer.state === 'RUNNING') {
         if (session.currentView !== 'timer' || detailsOpen() || session.importing || session.editingGroup !== null) return;
+        if (event.pointerType === 'touch') el.pad.dataset.stopContact = 'true';
         // 被防抖忽略的触点不能接管上一段的抬手事件。
         if (timer.press) return;
         beginPress('pointer');
@@ -215,6 +220,7 @@
         pointerGesture = { x: event.clientX || 0, y: event.clientY || 0, type: event.pointerType };
         return;
       }
+      if (el.pad.dataset.stopContact) return;
       if (twoHandDown(event)) return;
       if (!touchMode && event.pointerType === 'touch' && (touchGestureBlocked || touchContacts.size > 1)) return;
       if (session.currentView !== 'timer' || detailsOpen() || session.importing || session.editingGroup !== null) return;
@@ -271,6 +277,10 @@
     function bind() {
       window.addEventListener('pointerdown', trackTouchStart, true);
       el.pad.addEventListener('pointerdown', getPointerPress);
+      // 停表会在落指时恢复原来的界面。阻止 WebView 在抬手后再向原位置补发一次点击。
+      el.pad.addEventListener('touchstart', function (event) {
+        if (el.pad.dataset.stopContact && event.cancelable) event.preventDefault();
+      }, { passive: false });
       el.pad.addEventListener('pointermove', movePointer);
       el.pad.addEventListener('pointermove', trackSwipe);
       el.pad.addEventListener('pointerup', releasePointer);
@@ -291,6 +301,7 @@
 
     return {
       bind, abortInput, releaseCapture, resetGestures, resetTwoHand, renderTwoHand, twoHandEnabled,
+      get hasContact() { return pointerId !== null || !!swipe || this.hasThumb || !!el.pad.dataset.stopContact; },
       get hasThumb() { return twoHand.left !== null || twoHand.right !== null; }
     };
   }

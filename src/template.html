@@ -1044,9 +1044,10 @@ html[data-cube-skin="contrast"] {
       <button class="record-tag-btn" type="button" data-review-tag="跳步幸运" aria-pressed="false">跳步幸运</button>
     </div>
     <div class="record-note-row">
-      <input id="recordNoteInput" type="text" maxlength="200" aria-label="复盘笔记" placeholder="记录这把的思路或卡点（最多 200 字）" autocomplete="off">
+      <input id="recordNoteInput" type="text" maxlength="200" aria-label="复盘笔记" aria-describedby="recordNoteHint" placeholder="记录这把的思路或卡点（最多 200 字）" autocomplete="off">
       <button id="recordNoteSave" class="small-btn" type="button">保存笔记</button>
     </div>
+    <p id="recordNoteHint" class="label" role="status" hidden></p>
   </section>
   <div class="label" id="penaltyLabel">罚时 · 点选后立即保存</div>
   <div class="record-penalties" role="group" aria-labelledby="penaltyLabel"><button id="recordOk" class="action-btn" type="button" aria-pressed="false">正常</button><button id="recordPlus" class="action-btn" type="button" aria-pressed="false">+2</button><button id="recordDnf" class="action-btn dnf" type="button" aria-pressed="false">DNF</button></div>

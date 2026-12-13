@@ -183,6 +183,7 @@
     recordCrossSection: $('recordCrossSection'), recordSolveCross: $('recordSolveCross'),
     recordOpenCross3D: $('recordOpenCross3D'), recordCrossResult: $('recordCrossResult'),
     recordReviewTags: $('recordReviewTags'), recordNoteInput: $('recordNoteInput'), recordNoteSave: $('recordNoteSave'),
+    recordNoteHint: $('recordNoteHint'),
     recordGroup: $('recordGroup'), recordAo5: $('recordAo5'),
     recordTypeBar: $('recordTypeBar'), recordType: $('recordType'), recordTypeHint: $('recordTypeHint'),
     recordAo5Detail: $('recordAo5Detail'), recordDelete: $('recordDelete'),
@@ -1915,6 +1916,8 @@
       if (state === 'RUNNING') showToast('计时中，请先停表');
       return true;
     }
+    // 蓄力和停表抬手之间也可能处于空闲状态，不能把这时的返回计入双击退出。
+    if (press || gestures.hasContact || session.importing) return true;
     if (session.currentView === 'review' && !el.coachEditor.hidden) {
       el.coachCancel.click();
       return true;

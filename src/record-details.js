@@ -29,6 +29,9 @@
     var detailRootScroll = null;
 
     var recordSplitsRenderedUid = null;
+    // 只有“保存笔记”才写入成绩。改判、重绘或在明细间往返时，按成绩身份取回未保存的文字。
+    const noteDrafts = new Map();
+    let savedNote = '';
 
     // 重测与进入 Cross 会离开整个弹窗栈，不应逐层恢复旧页面焦点。
     function leave() {
@@ -347,9 +350,12 @@
           btn.disabled = !canEditRecords();
         });
       }
-      if (el.recordNoteInput && document.activeElement !== el.recordNoteInput) {
-        el.recordNoteInput.value = record.note || '';
-      }
+      savedNote = record.note || '';
+      const draft = noteDrafts.get(record.uid);
+      if (draft?.text === savedNote) noteDrafts.delete(record.uid);
+      const note = draft?.text ?? savedNote;
+      if (el.recordNoteInput.value !== note) el.recordNoteInput.value = note;
+      renderNoteHint();
       if (el.recordNoteSave) el.recordNoteSave.disabled = !canEditRecords();
     }
 
@@ -389,12 +395,33 @@
       if (currentTags.length) next.tags = currentTags; else delete next.tags;
       try {
         window.StarCubeStore.validateRecord(next);
-        saveRecord(next);
+        const saved = saveRecord(next);
         render();
-        if (selectedRecordUid) el.recordFeedback.textContent = '已更新复盘标签。';
+        if (saved && selectedRecordUid) el.recordFeedback.textContent = session.memoryMode ?
+          '标签仅在本页生效，请导出备份。' : '已更新复盘标签。';
       } catch (err) {
         if (el.recordFeedback) el.recordFeedback.textContent = err.message;
       }
+    }
+
+    function renderNoteHint() {
+      const draft = noteDrafts.get(selectedRecordUid);
+      el.recordNoteHint.hidden = !draft;
+      if (!draft) return;
+      const hint = draft.original !== savedNote ? '这把的笔记已在别处更新，点保存会用当前文字覆盖。' :
+        '笔记尚未保存。退出应用前请点「保存笔记」。';
+      if (el.recordNoteHint.textContent !== hint) el.recordNoteHint.textContent = hint;
+    }
+
+    function editRecordNote() {
+      if (!selectedRecordUid) return;
+      const text = el.recordNoteInput.value;
+      if (text === savedNote) noteDrafts.delete(selectedRecordUid);
+      else {
+        const original = noteDrafts.get(selectedRecordUid)?.original ?? savedNote;
+        noteDrafts.set(selectedRecordUid, { text, original });
+      }
+      renderNoteHint();
     }
 
     function saveRecordReviewNote() {
@@ -404,14 +431,22 @@
       var record = session.allRecords.find(function (item) { return item.uid === uid; });
       if (!record) { render(); return; }
       var text = el.recordNoteInput.value.trim();
+      if ((record.note || '') !== savedNote && text !== (record.note || '')) {
+        editRecordNote();
+        render();
+        return;
+      }
       var next = Object.assign({}, record);
       if (text) next.note = text; else delete next.note;
       try {
         window.StarCubeStore.validateRecord(next);
-        saveRecord(next);
+        const saved = saveRecord(next);
+        if (saved) noteDrafts.delete(uid);
         render();
-        if (selectedRecordUid) el.recordFeedback.textContent = text ? '已保存复盘笔记。' : '已清除复盘笔记。';
-        showToast(text ? '已保存复盘笔记' : '已清除复盘笔记');
+        if (!saved || !selectedRecordUid) return;
+        const message = session.memoryMode ? '笔记仅在本页生效，请导出备份' : text ? '已保存复盘笔记' : '已清除复盘笔记';
+        el.recordFeedback.textContent = message + '。';
+        showToast(message);
       } catch (err) {
         if (el.recordFeedback) el.recordFeedback.textContent = err.message;
       }
@@ -448,7 +483,7 @@
       if (!record) { render(); return; }
       saveRecord(Object.assign({}, record, { penalty: penalty }));
       render();
-      if (selectedRecordUid) el.recordFeedback.textContent = session.memoryMode ? '已在本页修改；请导出备份保存。' : '已保存，统计与曲线已更新。';
+      if (selectedRecordUid) el.recordFeedback.textContent = session.memoryMode ? '已在本页修改，请导出备份保存。' : '罚时已保存，统计与曲线已更新。';
     }
 
     function renderRecordSplits(record) {
@@ -555,8 +590,9 @@
         });
       }
       if (el.recordNoteSave) el.recordNoteSave.addEventListener('click', saveRecordReviewNote);
+      el.recordNoteInput.addEventListener('input', editRecordNote);
       if (el.recordNoteInput) el.recordNoteInput.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter') {
+        if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
           event.preventDefault();
           saveRecordReviewNote();
         }

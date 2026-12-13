@@ -6,6 +6,11 @@ html[data-theme="dark"] {
 
 /* WebView 不抢占计时区的快划、长按和双手放屏。 */
 .pad { touch-action:none; }
+/* 计时中整屏可拍，停表时等同一拍的手指全部离屏再交还给导航和改判按钮。 */
+.pad:is([data-state="running"],[data-stop-contact])::before {
+  position:fixed; inset:0; z-index:30; pointer-events:auto; touch-action:none;
+  border-radius:0; background:none;
+}
 .pad,.pad-swipe-hint,.two-hand-zones,.formula-cube-canvas {
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
 }
