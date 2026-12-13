@@ -11,6 +11,11 @@ async function rawKey(name,code,vk){for(const type of ['keyDown','keyUp'])await 
 async function focusInfo(){return ev(`({id:document.activeElement.id,locked:document.querySelector('#navReview').disabled,scrollY,status:document.querySelector('#status').textContent})`);}
 async function toView(view){if(await ev(`document.querySelector('#${view}View').hidden`))await click(view==='timer'?'#navTimer':'#navReview');}
 async function topUsability(){await ev('scrollTo(0,0);document.querySelector("main").scrollTop=0');}
+// 大屏触控的兼容分支：移动 10px 或第二指取消准备。手机端允许手指微移，单独校验。
+async function largeTouchViewport(){
+  await viewport(844,390);
+  await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+}
 async function solveWithoutBlur(){await hold();assert.equal((await state()).status,'计时中');await wait(120);await tap();await ready();}
 async function movingTouch(p,dx,dy,steps=8){await touch('touchStart',p);for(let i=1;i<=steps;i++){await touch('touchMove',{...p,x:p.x+dx*i/steps,y:p.y+dy*i/steps});await wait(20);}await touch('touchEnd',p);await wait(180);}
 async function dragMouse(p,dx,dy,holdMs=60){await cdp('Input.dispatchMouseEvent',{type:'mousePressed',x:p.x,y:p.y,button:'left',clickCount:1});await wait(holdMs);await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:p.x+dx,y:p.y+dy,button:'left',buttons:1});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',x:p.x+dx,y:p.y+dy,button:'left',clickCount:1});}
@@ -68,14 +73,14 @@ async function measuredLayout(){return ev(`(()=>{const m=document.querySelector(
     return{timerReturn:'pad',reviewReturn:'reviewInspect',count:before};
   });
   await check('native-vertical-touch-scrolls-page-without-starting',async()=>{
-    await viewport(390,600);await seedUsability();await topUsability();const before=(await state()).count;const p=await point('#pad');
+    await largeTouchViewport();await seedUsability();await topUsability();const before=(await state()).count;const p=await point('#pad');
     await ev(`window.__scrollGestureEvents=[];for(const type of ['pointerdown','pointermove','pointercancel'])document.querySelector('#pad').addEventListener(type,e=>window.__scrollGestureEvents.push({type,x:e.clientX,y:e.clientY}),{passive:true})`);
     const scrollBefore=await ev('scrollY');await movingTouch(p,0,-180,10);const actual=await focusInfo();
     assert.ok(actual.scrollY>scrollBefore+20,'Native touch move actually scrolls page');assert.equal((await state()).count,before);assert.notEqual(actual.status,'计时中');assert.equal(actual.locked,false);await shot('phone-after-native-scroll');
     return{scrollBefore,after:actual,events:await ev('window.__scrollGestureEvents'),touchAction:await ev('getComputedStyle(document.querySelector("#pad")).touchAction')};
   });
   await check('touch-drag-cancels-hold-and-mouse-or-small-move-still-work',async()=>{
-    await viewport(390,844);await seedUsability();await topUsability();const before=(await state()).count;let p=await point('#pad');
+    await largeTouchViewport();await seedUsability();await topUsability();const before=(await state()).count;let p=await point('#pad');
     await movingTouch(p,32,0,3);assert.equal((await state()).count,before);assert.equal((await focusInfo()).locked,false);assert.notEqual((await state()).status,'计时中');
     p=await point('#pad');await touch('touchStart',p);await wait(420);assert.equal((await state()).status,'按住');await touch('touchMove',{...p,x:p.x+32});await touch('touchEnd',p);assert.equal((await state()).count,before);assert.equal((await focusInfo()).locked,false);
     await viewport(1280,800);p=await point('#pad');await dragMouse(p,32,0,420);assert.equal((await state()).count,before);assert.equal((await state()).status,'计时中');await tap();await ready();assert.equal((await state()).count,before+1);
@@ -84,12 +89,41 @@ async function measuredLayout(){return ev(`(()=>{const m=document.querySelector(
     return{cancelledTouchPreparation:true,cancelledTouchReady:true,mouseDragKeepsOriginalStart:true,smallMoveStarted:true,stopSavedOnPointerDown:true};
   });
   await check('inspection-drag-and-second-finger-cancel-safely',async()=>{
-    await viewport(390,844);await seedUsability(usabilityRows(),true);await topUsability();const before=(await state()).count;const p=await point('#pad');
+    await largeTouchViewport();await seedUsability(usabilityRows(),true);await topUsability();const before=(await state()).count;const p=await point('#pad');
     await movingTouch(p,32,0,3);assert.equal((await state()).status,'就绪');assert.equal((await focusInfo()).locked,false);
     await touchTap('#pad');assert.equal((await state()).status,'观察中');await movingTouch(p,32,0,3);assert.equal((await state()).status,'观察中');assert.equal((await focusInfo()).locked,true);await click('#cancelInspection');
     await touch('touchStart',p);assert.equal((await state()).status,'观察中');
     await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:p.x,y:p.y,id:1},{x:12,y:24,id:2}]});await wait(350);assert.equal((await state()).status,'就绪');assert.equal((await state()).count,before);await touch('touchEnd',p);
     await touchTap('#pad');assert.equal((await state()).status,'观察中');await click('#cancelInspection');assert.equal((await state()).count,before);return{initialDragCancelsInspection:true,existingInspectionPreserved:true,secondFingerOutsidePadCancels:true};
+  });
+  await check('phone-quick-swipe-jitter-and-second-finger-keep-timer-contract',async()=>{
+    await viewport(390,600);await seedUsability();await topUsability();
+    const before=await state(),pointOnPad=await point('#pad');
+    await movingTouch(pointOnPad,0,-150,5);
+    await ready();
+    await until(`document.querySelector('#scrambleText').textContent!==${JSON.stringify(before.scramble)}`);
+    assert.equal((await state()).count,before.count);
+    assert.equal((await focusInfo()).locked,false);
+    await viewport(390,844);
+    const p=await point('#pad');
+    await touch('touchStart',p);
+    await touch('touchMove',{...p,x:p.x+32});
+    await wait(420);
+    assert.equal((await state()).status,'按住');
+    await touch('touchMove',{...p,x:p.x+36});
+    await touch('touchEnd',p);
+    assert.equal((await state()).status,'计时中');
+    await touchTap('#pad');await ready();
+    assert.equal((await state()).count,before.count+1);
+    await seedUsability(usabilityRows(),true);
+    const start=await point('#pad');
+    await touch('touchStart',start);
+    await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:start.x,y:start.y,id:1},{x:12,y:24,id:2}]});
+    await wait(350);
+    assert.equal((await state()).status,'观察中');
+    await touch('touchEnd',start);
+    await click('#cancelInspection');
+    assert.equal((await state()).count,before.count);
   });
   await check('timer-region-keeps-vertical-position-across-hold-run-stop',async()=>{
     const evidence=[];

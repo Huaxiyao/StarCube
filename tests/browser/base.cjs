@@ -65,6 +65,13 @@ async function click(selector,session=active){
 }
 async function touch(type,p,session=active){await cdp('Input.dispatchTouchEvent',{type,touchPoints:['touchEnd','touchCancel'].includes(type)?[]:[{x:p.x,y:p.y,id:p.id||1}]},session);}
 async function touchTap(selector){const p=await point(selector);await touch('touchStart',p);await touch('touchEnd',p);}
+async function openToolsOnPhone(kind){
+  if(!await ev('innerWidth <= 720'))return;
+  const [opener,panel]=kind==='groups'?['#mobileGroupBtn','#trainingPanel']:['#mobileSettingsBtn','#settingsPanel'];
+  await click(opener);
+  await until(`document.querySelector('${panel}').classList.contains('is-sheet-open')`);
+  await ev(`Promise.all(document.querySelector('${panel}').getAnimations().map(a=>a.finished))`);
+}
 async function viewport(width,height){
   await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<721});
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:width<721,maxTouchPoints:5});
@@ -169,7 +176,8 @@ async function importFile(raw){
     await viewport(390,844);await reset();const before=await state();await touchTap('#newScramble');await ready();await until(`document.querySelector('#scrambleText').textContent!==${JSON.stringify(before.scramble)}`);const after=await state();assert.equal(after.count,0);assert.notEqual(after.scramble,before.scramble);return {before,after};
   });
   await check('import-validation-dedup-and-export-download',async()=>{
-    await reset([record(1)]);const initial=await state();const newRecord=record(2,15555);const payload={format:'starcube',version:2,records:[record(1),newRecord]};
+    await viewport(390,844);await reset([record(1)]);const initial=await state();const newRecord=record(2,15555);const payload={format:'starcube',version:2,records:[record(1),newRecord]};
+    await openToolsOnPhone('settings');
     await importFile(JSON.stringify(payload));assert.equal((await state()).count,2);await importFile(JSON.stringify(payload));assert.equal((await state()).count,2);
     await importFile(JSON.stringify({format:'starcube',version:2,records:[record(3,20000),{id:4,ms:'bad'}]}));const invalid=await state();assert.equal(invalid.count,2);assert.match(invalid.feedback,/失败/);
     await cdp('Browser.setDownloadBehavior',{behavior:'allowAndName',downloadPath:downloadDir,eventsEnabled:true},null);const index=downloads.length;await click('#exportData');

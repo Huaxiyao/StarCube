@@ -1,6 +1,6 @@
 # StarCube 安卓离线 App 打包与安装指南
 
-StarCube 通过 `mobile/` 目录中的独立 Capacitor 7 工程封装为离线安卓 App（`.apk`），**根目录的单文件 `starcube.html` 与零依赖构建流程不受影响**。
+StarCube 是离线 Android 应用，包名为 `com.starcube.timer`。Capacitor 7 将本地页面、求解器和安卓原生桥接打入同一 APK。安装后计时、公式、复盘和导出备份都可断网使用。
 
 ## 安卓版包含的原生增强
 
@@ -10,63 +10,30 @@ StarCube 通过 `mobile/` 目录中的独立 Capacitor 7 工程封装为离线�
 - **系统状态栏与安全区适配**：切换纯净纸白 / 复古暖纸 / 极简曜黑三套主题时，自动同步系统状态栏与导航栏底色及深浅图标，并兼容 Android 15+ Edge-to-Edge 挖孔屏与底部手势条安全区。
 - **手势返回键防误退**：按返回键逐层关闭弹窗、取消观察或从复盘切回计时；**计时进行中自动拦截返回键防止误触退出**；计时页首页 2 秒内连按两次退出。
 - **独立数据与高清图标**：成绩独立保存在 App 内部，清理系统浏览器缓存不会丢失记录；内置 StarCube 3D 魔方矢量自适应图标。
-- **安卓专属移动端视觉优化**：通过 `mobile/src/android-styles.css` 外置隔离并由 `mobile/scripts/prepare-web.cjs` 内联注入，提供暗黑低饱和蓝灰底栏、复盘无框呼吸感排版、设置抽屉开关对齐与记录页工具栏收拢，不侵入网页端核心源码。
+- **手机布局与触控**由 `src/template.html` 和 `src/styles/` 统一管理。打包时，`mobile/scripts/prepare-web.cjs` 将 `mobile/src/android-styles.css` 内联到安卓页面，补充 WebView 的计时触控行为与曜黑主题选中色。
 
----
+## 安装与升级
 
-## 第一步：在 GitHub 上自动打包下载 APK（推荐，本机免装 Android Studio）
+1. 日常使用从 [GitHub Releases](https://github.com/Huaxiyao/StarCube/releases/latest) 下载正式版 `StarCube-<版本>-release.apk`。试用候选版时，从 [Build Android APK](https://github.com/Huaxiyao/StarCube/actions/workflows/android-apk.yml) 选中对应提交，下载 `StarCube-android-<版本>-release` 并解压。
+2. 在原 App「设置 → 本机数据」导出 JSON。记下训练组、成绩数、代表性的 PB、笔记、公式收藏和当前设置。打开文件管理器，确认备份找得到。
+3. 保留原 App 和数据，点开新 APK 覆盖安装。若系统提示签名不一致或版本过低，请先核对安装包与旧版本，不要卸载旧版或清除数据。JSON 包含训练数据及公式进度，设备偏好单独留在本机。
+4. 覆盖后核对原数据。2.7.0 和更早版本没有保存练习类型，升级时统一按整拧显示。若确认某条是专项，打开三阶或单手的成绩详情，选择正确的练习类型。可随时改回，原始用时、罚时和打乱保持不变。
 
-1. 将当前代码提交并推送到你的 GitHub 仓库 `main` 分支：
-   ```sh
-   git push origin main
-   ```
-2. 打开 GitHub 仓库页面，点击顶部的 **Actions** → 左侧选择 **Build Android APK**。
-3. 等待构建完成（也可以随时点击右侧 **Run workflow** 手动触发）。
-4. 点进本次运行记录，在底部的 **Artifacts** 区域下载 `StarCube-android-...` 压缩包，解压得到 `.apk` 文件。
-5. 将 `.apk` 传到安卓手机点击安装（如系统提示「未知来源应用」，允许安装即可）。
+## 真机验收清单
 
-### 发布到 GitHub Releases（方便手机浏览器直接下载）
+- [ ] 用上一正式版留下一组已备份的数据，覆盖安装候选包。重启后核对各组成绩、分段、笔记、公式抽测、主题和设置。
+- [ ] 开启飞行模式，冷启动、换打乱、按住准备和轻拍停表。检查观察倒计时、8 秒与 12 秒提示、双手起表、系统返回键与切换后台。
+- [ ] 同组交替完成整拧和纯 PLL。切换打乱时检查计时页的次数、PB、Ao5、Ao12，核对今日练习量。检查二阶和单手不会刷新三阶纪录。
+- [ ] 在记录和复盘切换类型，检查原序号与平均明细。重测一条专项，待新打乱生成后右滑改判、左滑删除并撤销，确认只影响屏幕上的那把。
+- [ ] 用系统大字号检查计时页、记录详情、公式和底部导航。用输入法写笔记，检查震动、亮屏、音效与屏幕安全区。
+- [ ] 用系统文件选择器分别保存 JSON、记录页本组 CSV、复盘筛选后的 CSV 和海报。另用测试数据验证导入合并，不清空日常数据。
 
-打一个 `v` 开头的版本标签并推送，工作流会自动创建一个 GitHub Release 并将 `.apk` 挂在附件里：
+## 候选包与正式发布
 
-```sh
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-手机浏览器打开仓库的 **Releases** 页面即可直接下载安装，无需解压。
-
----
-
-## 第二步（可选）：配置固定签名，实现未来无损覆盖更新
-
-不配置任何 Secrets 时，工作流默认构建 `debug` 安装包，可以直接装到手机使用。
-
-但因为每次 GitHub Actions 虚拟机生成的临时调试签名不同，**未来更新新版 `debug` 包时系统会提示签名不一致**（需要先在 App 里点「导出备份」，卸载旧版再装新版并导入备份）。
-
-如果你希望以后直接下载新版 APK **无损覆盖安装、自动保留全部历史成绩**，只需配置一次自己的固定签名：
-
-1. 在任意有 JDK 的环境（或 Git Bash / Linux / WSL）生成一次签名证书：
-   ```sh
-   keytool -genkeypair -v -keystore starcube-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias starcube
-   ```
-2. 将 `starcube-release.jks` 转为 Base64 字符串（妥善保存证书文件，**切勿提交到 Git**）：
-   - PowerShell：
-     ```powershell
-     [Convert]::ToBase64String([IO.File]::ReadAllBytes("starcube-release.jks")) | Set-Clipboard
-     ```
-   - macOS / Linux：
-     ```sh
-     base64 -w 0 starcube-release.jks
-     ```
-3. 在 GitHub 仓库中打开 **Settings → Secrets and variables → Actions → New repository secret**，添加以下 4 个 Secrets：
-   - `ANDROID_KEYSTORE_BASE64`：上一步生成的 Base64 字符串
-   - `ANDROID_KEYSTORE_PASSWORD`：生成证书时设置的 keystore 密码
-   - `ANDROID_KEY_ALIAS`：`starcube`
-   - `ANDROID_KEY_PASSWORD`：key 密码（通常与 keystore 密码相同）
-4. 重新运行 **Build Android APK**，工作流会自动切换为正式签名构建，产出 `StarCube-<版本>-release.apk`。
-
----
+- 推送 `main` 上的应用代码会触发构建。默认版本名取自 `mobile/package.json`，例如 `3.0.0-rc.1`。版本号 `versionCode` 取该工作流的运行序号。主线构建仅提供 Actions 产物。
+- 同一包名的覆盖升级需要沿用原正式签名。工作流从仓库 Secrets 读取现有签名材料。签名材料缺失时普通构建可能生成 debug 包，这类包不能拿来做正式版覆盖升级。
+- 验收通过后，在 `mobile/package.json` 写入正式版本，执行根目录的构建和全量测试。发布时使用与正式版本一致的 `v<版本>` 标签。推送标签会触发签名检查、APK 校验和 GitHub Release 发布。
+- 证书、密码、令牌、应用数据和构建缓存不得进入 Git。可用 Android SDK 中的 `apksigner verify --verbose --print-certs <APK>` 校验签名并比对已发布版本的证书 SHA-256。
 
 ## 本地构建（仅当本机已安装 Android Studio / JDK 21 时）
 
@@ -81,4 +48,4 @@ cd android
 ./gradlew assembleDebug
 ```
 
-生成的 APK 位于 `mobile/android/app/build/outputs/apk/debug/app-debug.apk`。
+仅在首次生成安卓工程时运行 `npx cap add android`。已有工程修改页面后用 `npm run sync:android` 同步。调试包位于 `mobile/android/app/build/outputs/apk/debug/app-debug.apk`，仅供独立测试设备使用。

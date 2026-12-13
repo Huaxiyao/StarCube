@@ -5,6 +5,7 @@
   const Stats = node ? require('./stats.js') : root.StarCubeStats;
   const Review = node ? require('./review.js') : root.StarCubeReview;
   const Puzzles = node ? require('./puzzles.js') : root.StarCubePuzzles;
+  const Scopes = node ? require('./stat-scopes.js') : root.StarCubeStatScopes;
   const WIDTH = 1080, HEIGHT = 1440;
   const palettes = {
     light: { paper: '#f9fafc', ink: '#141e31', muted: '#505f75', rule: '#cbd3df', accent: '#2055bb', tint: '#d5e4fc', alert: '#b33736' },
@@ -25,17 +26,19 @@
     if (index < 0) return null;
     const r = records[index];
     const puzzle = Puzzles.get(group.puzzle);
-    const best = Stats.personalBest(records.slice(0, index + 1));
+    const type = Scopes.typeOf(r);
+    const comparable = Scopes.ofType(records.slice(0, index + 1), type);
+    const best = Stats.personalBest(comparable);
     const scramble = (r.scramble || '').trim().replace(/\s+/g, ' ');
     const facelets = Puzzles.replayScramble(puzzle.id, scramble);
     const splits = Array.isArray(r.splits) && r.splits.length === 4 &&
       r.splits.every(v => Number.isInteger(v) && v >= 0) &&
       r.splits.reduce((a, b) => a + b, 0) === r.ms ? r.splits : null;
     return {
-      kind: 'single', puzzle: puzzle.name, group: group.name, date: dateLabel(r.at), number: index + 1,
+      kind: 'single', puzzle: puzzle.name + (type === 'full' ? '' : ' · ' + Scopes.label(type)), group: group.name, date: dateLabel(r.at), number: index + 1,
       result: time(r.penalty === 'dnf' ? 'DNF' : Stats.effectiveMs(r)), penalty: r.penalty,
       pb: !!best && best.record === r, raw: time(r.ms),
-      ao5: time(Stats.aoN(records.slice(Math.max(0, index - 4), index + 1), 5)),
+      ao5: time(Stats.aoN(comparable, 5)),
       scramble: scramble === '—' ? '' : scramble, net: facelets ? Puzzles.netLayout(facelets, puzzle.id) : null,
       phases: splits && splits.map((ms, i) => ({
         label: Review.CFOP_PHASES[i].label, share: r.ms ? ms / r.ms : 0, value: time(ms)
@@ -43,12 +46,18 @@
     };
   }
 
-  function review(records, limit, now, group) {
-    const data = Review.build(records, limit, now);
+  function review(records, limit, now, group, type = 'full') {
+    const selected = Scopes.ofType(records, type);
+    const data = Review.build(selected, limit, now);
     if (!data.shown) return null;
-    const cfop = Review.cfopPhases(records, limit, now);
+    if (selected.length !== records.length) {
+      const numbers = new Map(records.map((r, i) => [r.uid, i + 1]));
+      for (const point of data.points) point.number = numbers.get(point.uid);
+    }
+    const cfop = Review.cfopPhases(selected, limit, now);
+    const name = Puzzles.get(group.puzzle).name;
     return {
-      kind: 'review', puzzle: Puzzles.get(group.puzzle).name, group: group.name, date: dateLabel(now),
+      kind: 'review', puzzle: name + (type === 'full' && records.length === selected.length ? '' : ' · ' + Scopes.label(type)), group: group.name, date: dateLabel(now),
       scope: data.dateRange ? data.dateRange.currentLabel : limit === 'all' ? '全部成绩' : '最近 ' + limit + ' 次',
       result: time(data.average), best: time(data.best), count: data.shown, valid: data.validCount,
       dnf: data.dnfCount, plus: data.plus2Count, points: data.points, sample: cfop.count,

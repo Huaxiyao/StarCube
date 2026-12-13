@@ -4,9 +4,10 @@ ws.addEventListener('message',event=>{const msg=JSON.parse(event.data);if(msg.me
 async function groupState(session=active){return ev(`(()=>({selected:document.querySelector('#groupSelect').value,options:[...document.querySelector('#groupSelect').options].map(o=>({id:o.value,name:o.textContent})),pb:document.querySelector('#pb').textContent,globalPb:document.querySelector('#globalPb').textContent,avg:document.querySelector('#avg').textContent,locked:document.querySelector('#groupSelect').disabled,groups:window.StarCubeStore.create({storage:localStorage}).load().groups}))()`,session);}
 async function selectGroup(id,session=active){await ev(`(()=>{const s=document.querySelector('#groupSelect');s.value=${JSON.stringify(id)};s.dispatchEvent(new Event('change',{bubbles:true}))})()`,session);}
 async function blur(session=active){await ev('document.activeElement?.blur()',session);}
-async function newGroup(name){await click('#groupNew');await cdp('Input.insertText',{text:name});await click('#groupSave');assert.equal(await ev('document.querySelector("#groupForm").hidden'),true);return(await groupState()).selected;}
+async function newGroup(name){await openToolsOnPhone('groups');await click('#groupNew');await cdp('Input.insertText',{text:name});await click('#groupSave');assert.equal(await ev('document.querySelector("#groupForm").hidden'),true);return(await groupState()).selected;}
 async function solve(ms=800,session=active){await blur(session);await hold(session);assert.equal((await state(session)).status,'计时中');await wait(ms);await tap(' ',session);await ready(session);}
 async function exportDownload(){
+  await openToolsOnPhone('settings');
   await cdp('Browser.setDownloadBehavior',{behavior:'allowAndName',downloadPath:downloadDir,eventsEnabled:true},null);
   const offset=downloads.length;await click('#exportData');let begin;
   for(let i=0;i<200;i++){begin=downloads.slice(offset).find(d=>d.method==='Browser.downloadWillBegin');if(begin&&downloads.some(d=>d.guid===begin.guid&&d.state==='completed'))break;await wait(50);}
@@ -46,7 +47,7 @@ async function exportDownload(){
   });
 
   await check('native-form-keys-and-keyboard-submit',async()=>{
-    await viewport(390,844);await click('#groupNew');const before=await state();
+    await viewport(390,844);await openToolsOnPhone('groups');await click('#groupNew');const before=await state();
     for(const name of ['N',' ','1',' ','2']){
       await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:name,code:name===' '?'Space':name==='N'?'KeyN':'Digit'+name,text:name});
       await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:name,code:name===' '?'Space':name==='N'?'KeyN':'Digit'+name});
@@ -121,7 +122,7 @@ async function exportDownload(){
     await touchTap('#pad'); // inspection disabled: short tap must not start.
     const p=await point('#pad');await touch('touchStart',p);await wait(420);await touch('touchEnd',p);assert.equal((await state()).status,'计时中');
     await wait(300);await touchTap('#pad');await ready();assert.equal((await state()).records.find(r=>r.groupId===a).groupId,a);
-    await selectGroup(b);assert.equal((await state()).count,0);await selectGroup(a);await click('#groupRename');
+    await selectGroup(b);assert.equal((await state()).count,0);await selectGroup(a);await openToolsOnPhone('groups');await click('#groupRename');
     const evidence=[];
     for(const [width,height]of [[320,568],[390,844],[844,390],[1440,900]]){
       await viewport(width,height);await point('#groupName');

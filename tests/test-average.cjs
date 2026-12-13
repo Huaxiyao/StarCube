@@ -191,6 +191,23 @@ test('不可用记录作为 DNF 参与排序和明细', () => {
   assert.equal(details.sum, null);
 });
 
+test('最佳 Ao5 与逐窗计算一致，同分保留最早窗口，罚时和多次 DNF 不改变规则', () => {
+  for (let seed=0;seed<100;seed++) {
+    const rows=Array.from({length:60},(_,i)=>record(
+      ((seed*29+i*13)%11)*500,
+      ((i+seed)%9)<2?'dnf':(i+seed)%5?'ok':'+2',
+      'r'+i
+    ));
+    let expected=null;
+    for(let end=4;end<rows.length;end++) {
+      const value=S.aoN(rows.slice(end-4,end+1),5);
+      if(typeof value==='number'&&(!expected||value<expected.value)) expected=S.averageDetails(rows,5,rows[end].uid);
+    }
+    assert.deepEqual(S.bestAo5Details(rows),expected);
+  }
+  assert.equal(S.bestAo5Details(series(7).map(r=>({...r,penalty:'dnf'}))),null);
+});
+
 test('冻结的输入和记录不变，重复调用不会共享行状态', () => {
   const records = Object.freeze(series(12).map((item, index) => Object.freeze({
     ...item, ms: 17000 - index * 1000, penalty: index === 8 ? '+2' : 'ok'

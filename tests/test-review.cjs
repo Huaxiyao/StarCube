@@ -30,6 +30,15 @@ test('专项保留在成绩分布，整拧目标、自动推荐和分段统计�
   assert.equal(Review.analyze([drill], 'all').target.metRate, null);
 });
 
+test('全部类型的 PB 突破按同类历史比较，排除首次专项、追平与其他类型的纪录', () => {
+  const rows=[rec(1,20000),{...rec(2,3500),subset:'pll'},rec(3,19000),{...rec(4,3500),subset:'pll'},
+    {...rec(5,3000),subset:'pll'},{...rec(6,1000),subset:'ll'},rec(7,18500,'+2')];
+  assert.deepEqual(Review.analyze(rows,'all').summary.pbUids,['solve-3','solve-5']);
+  const tail=Array.from({length:48},(_,i)=>rec(8+i,30000));
+  assert.deepEqual(Review.analyze([...rows,...tail,rec(56,18000),{...rec(57,2900),subset:'pll'}],50).summary.pbUids,
+    ['solve-56','solve-57']);
+});
+
 test('单次成绩保持 UID 与序号，不足五次没有 Ao5', () => {
   const result = Review.build([rec(17, 0)]);
   assert.equal(result.average, 0);
@@ -531,6 +540,19 @@ test('Review.analyze 计算中位数、极差、干净连击、PB 突破、分�
   assert.ok(analysis.buckets.some(b => b.isPeak));
   assert.equal(analysis.tagStats.length, 2);
   assert.ok(analysis.insights.length >= 2);
+});
+
+test('大跨度成绩与分桶右边界进入复盘时不会循环，所有有效成绩恰好落入一个桶', () => {
+  const now = new Date(2026, 10, 21, 18);
+  for (const largest of [449999, 450000, 3600123, 86400000, Number.MAX_SAFE_INTEGER - 2000]) {
+    const rows = [dated(1, 12500, now), dated(2, largest, now, '+2'), dated(3, 13420, now), dated(4, 0, now, 'dnf')];
+    const { buckets } = Review.analyze(rows, 50, now);
+    assert.ok(buckets.length >= 2 && buckets.length <= 5);
+    assert.equal(buckets.reduce((total,b) => total + b.count, 0), 3);
+    for (const value of [12500, largest + 2000, 13420]) {
+      assert.equal(buckets.filter(b => b.minMs <= value && value < b.maxMs).length, 1);
+    }
+  }
 });
 
 test('Review.activityStats 准确生成 7 行方格热力日历、连续天数与总时长', () => {

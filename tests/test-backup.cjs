@@ -34,6 +34,28 @@ test('首次已有成绩在第 100 条触发提醒', () => {
   assert.equal(model.status().lastExportRequestedAt, null);
 });
 
+test('延迟计算指纹仍按导出瞬间标记，异步保存、同条数改判和其他页面备份能正确识别', () => {
+  const store=storage(), model=Backup.create({storage:store,deferFingerprint:true});
+  const rows=records(100);
+  assert.equal(model.observe(rows,groups).due,true);
+  const saved=model.captureExport();
+  rows.push(...records(1,100));
+  model.observe(rows,groups);
+  saved();
+  assert.equal(model.status().pendingCount,1);
+  assert.equal(model.status().changed,true);
+  assert.equal(model.observe(rows.slice(0,100),groups).changed,false);
+  rows[0]={...rows[0],penalty:'+2',subset:'pll'};
+  assert.equal(model.observe(rows.slice(0,100),groups).changed,true);
+  model.observe(rows,groups);
+  const other=Backup.create({storage:store});
+  other.observe(rows,groups);other.markExportRequested(Date.now()+1000);
+  assert.equal(model.status().changed,false);
+  const changed=[...rows];changed[1]={...rows[1],note:'练习'};
+  assert.equal(model.observe(changed,groups).changed,true);
+  assert.equal(model.observe(rows,groups).changed,false);
+});
+
 test('重复渲染和排序不重复计数且观察操作不写存储', () => {
   const store = storage();
   const model = Backup.create({ storage: store });

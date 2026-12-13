@@ -30,6 +30,25 @@ assert.equal(dnf.pb,false);
 assert.equal(dnf.ao5,'DNF');
 console.log('PASS historical PB and Ao5 end at the selected result, +2 applied once, ties and DNF');
 
+const interleaved = rows.flatMap((r,i)=>[r,{...row('p'+i,4000-100*i),subset:'pll'}]);
+const pll = Poster.single(interleaved,'p4',group);
+assert.equal(pll.number,10);
+assert.match(pll.puzzle,/PLL/);
+assert.equal(pll.ao5,'3.800');
+assert.ok(pll.pb);
+assert.ok(Poster.single(interleaved,'4',group).pb);
+assert.equal(Poster.single(interleaved,'4',group).ao5,'16.000');
+const pllSummary=Poster.review(interleaved,50,now,group,'pll');
+assert.equal(pllSummary.count,6);
+assert.equal(pllSummary.result,'3.750');
+assert.equal(pllSummary.sample,0);
+assert.match(pllSummary.puzzle,/PLL/);
+assert.deepEqual(pllSummary.points.map(p=>p.number),[2,4,6,8,10,12]);
+assert.equal(Poster.review(interleaved,50,now,group,'full').result,'15.000');
+assert.equal(Poster.review(interleaved,50,now,group,'all').count,12);
+assert.equal(Poster.review(interleaved,50,now,group,'lsll'),null);
+console.log('PASS single and review posters separate practice types and retain original group numbers');
+
 const summary = Poster.review(rows,50,now,group);
 assert.equal(summary.result,'15.000');
 assert.equal(summary.valid,6);

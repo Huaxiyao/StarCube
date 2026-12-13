@@ -112,9 +112,14 @@
     if (!Array.isArray(records) || records.length < 5) return null;
     var best = null;
     var bestEnd = -1;
+    // 每个 Ao5 固定去掉首尾各一个。复用五个数的缓冲，只为最终命中的窗口构建明细。
+    var windowValues = new Float64Array(5);
     for (var end = 5; end <= records.length; end++) {
-      var average = aoN(records.slice(end - 5, end), 5);
-      if (average !== null && average !== 'DNF' && (best === null || average < best)) {
+      for (var i = 0; i < 5; i++) windowValues[i] = effectiveMs(records[end - 5 + i]) ?? Infinity;
+      windowValues.sort();
+      if (!isFinite(windowValues[3])) continue;
+      var average = (windowValues[1] + windowValues[2] + windowValues[3]) / 3;
+      if (best === null || average < best) {
         best = average;
         bestEnd = end - 1;
       }

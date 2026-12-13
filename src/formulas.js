@@ -423,6 +423,12 @@
       showStep(to);
     }
 
+    reducedMotion.addEventListener?.('change', event => {
+      if (!event.matches || !turn) return;
+      finishTurn();
+      if (playing) scheduleNext();
+    });
+
     function pause() {
       clearTimeout(delay);
       playing = false;
@@ -530,6 +536,8 @@
         page.classList.add(nextIdx > prevIdx ? 'formula-page-push' : 'formula-page-pop');
       }
       root.scrollTo(0, 0);
+      const scroller = page.querySelector('.formula-scroll');
+      if (scroller) scroller.scrollTop = 0;
       if (focus && typeof focus.focus === 'function') focus.focus();
     }
 
@@ -1080,6 +1088,20 @@
       return Array.from(caseList.children).find(button => button.dataset.formulaId === id) || libraryTitle;
     }
 
+    function clearFilters() {
+      search.value = '';
+      group.value = '';
+      statusFilter.value = '';
+      onlyFavorites = false;
+      favoritesFilter.setAttribute('aria-pressed', 'false');
+      filterCases();
+    }
+
+    byId('ClearFilters').addEventListener('click', () => {
+      clearFilters();
+      libraryTitle.focus({ preventScroll: true });
+    });
+
     function openSeries(chosen, button) {
       isCrossMode = false;
       trainerDemoReturn = false;
@@ -1088,7 +1110,6 @@
       selectedSeriesButton = button;
       libraryTitle.textContent = collection.name + ' · ' + collection.title;
       byId('LibraryDescription').textContent = collection.description;
-      search.value = '';
       const all = element(doc, 'option', '', '全部分组');
       all.value = '';
       group.replaceChildren(all);
@@ -1098,11 +1119,7 @@
         option.value = key;
         group.append(option);
       }
-      group.value = '';
-      statusFilter.value = '';
-      onlyFavorites = false;
-      favoritesFilter.setAttribute('aria-pressed', 'false');
-      filterCases();
+      clearFilters();
       showPage(library, libraryTitle);
     }
 
@@ -1625,6 +1642,8 @@
       resetTrainerTimer();
       showTrainerFeedback('');
       renderTrainerQuestion();
+      const scroller = trainerRun.querySelector('.formula-scroll');
+      if (scroller) scroller.scrollTop = 0;
       if (trainerCard.classList) {
         trainerCard.classList.remove('is-entering');
         void trainerCard.offsetWidth;

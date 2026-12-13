@@ -1,0 +1,349 @@
+/* 系列、公式、训练器。列表共用卡片比例，学习和抽测共用分段选择。 */
+
+#formulasView { max-width:1080px; margin:0 auto; }
+
+#formulasView h2 { margin:0; font-size:clamp(1.45rem,4.5vw,2.075rem); line-height:1.2; letter-spacing:-.025em; }
+.formula-heading { margin:8px 0 20px; }
+.formula-heading p,.formula-case-description { margin:8px 0 0; color:var(--muted); line-height:1.55; }
+#formulaSeriesIndex { max-width:760px; margin:0 auto; }
+.formula-series-list { display:grid; gap:8px; }
+
+.formula-series-card,.formula-case {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:var(--space-4);
+  min-height:78px; padding:12px 16px; border:1px solid var(--line-soft); border-radius:var(--radius);
+  color:var(--text); background:var(--panel); text-align:left;
+}
+@media (hover:hover) {
+  .formula-series-card:hover,.formula-case:hover { border-color:var(--accent-border); background:var(--panel-subtle); }
+  .formula-move:hover,.formula-modes button:hover { background:var(--control-hover); }
+}
+
+.formula-series-code {
+  padding:10px 6px; min-width:58px; border-radius:var(--radius-control); text-align:center;
+  background:var(--accent-soft); color:var(--accent); font:700 var(--type-title) var(--mono);
+}
+.formula-series-name,.formula-series-description { display:block; }
+.formula-series-name { font-size:var(--type-title); line-height:1.3; }
+.formula-series-description { margin-top:4px; font-size:var(--type-ui); line-height:1.45; color:var(--muted); }
+.formula-series-meta { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:var(--type-ui); white-space:nowrap; }
+.formula-series-progress { display:grid; justify-items:end; gap:3px; font-variant-numeric:tabular-nums; }
+.formula-series-progress progress { width:100%; height:5px; accent-color:var(--accent); }
+.formula-series-arrow { font-size:1.3rem; line-height:1; }
+.formula-filters { display:grid; grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) auto; gap:8px; }
+.formula-filters input,.formula-filters select,.formula-study select,.formula-study textarea {
+  min-width:0; min-height:var(--tap); padding:8px 10px; font:inherit; color:var(--text);
+  border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel);
+}
+.formula-filters .small-btn,.formula-study button { min-height:var(--tap); padding-inline:10px; }
+.formula-filters button[aria-pressed="true"],.formula-study button[aria-pressed="true"] {
+  border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent);
+}
+.formula-filters input::placeholder { color:var(--muted); }
+.formula-count,.formula-empty { margin:10px 0; font-size:var(--type-ui); color:var(--muted); }
+.formula-more { display:block; margin:16px auto 0; }
+.formula-cases { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+
+.formula-case > span:last-child { color:var(--muted); font-size:1.4rem; }
+.formula-case-pattern {
+  display:grid; grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(5,1fr);
+  width:74px; aspect-ratio:1; padding:7px; gap:2px; border-radius:var(--radius-control); background:var(--control);
+}
+.formula-slot-pattern { grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr); }
+.formula-case-pattern i { border-radius:2px; background:var(--sticker); }
+
+[data-formula-color="U"] { --sticker:var(--cube-y); }
+[data-formula-color="R"] { --sticker:var(--cube-o); }
+[data-formula-color="F"] { --sticker:var(--cube-g); }
+[data-formula-color="D"] { --sticker:var(--cube-w); }
+[data-formula-color="L"] { --sticker:var(--cube-r); }
+[data-formula-color="B"] { --sticker:var(--cube-b); }
+[data-cube-color="W"] { --sticker:var(--cube-w); }
+[data-cube-color="Y"] { --sticker:var(--cube-y); }
+[data-cube-color="G"] { --sticker:var(--cube-g); }
+[data-cube-color="B"] { --sticker:var(--cube-b); }
+[data-cube-color="R"] { --sticker:var(--cube-r); }
+[data-cube-color="O"] { --sticker:var(--cube-o); }
+.formula-case-name,.formula-case-meta { display:block; }
+.formula-case-name { font-weight:750; font-size:var(--type-section); margin-bottom:4px; }
+.formula-case-meta { color:var(--muted); font-size:var(--type-ui); line-height:1.45; }
+.formula-case-favorite { color:var(--accent); }
+.formula-back-button { margin-bottom:8px; }
+.formula-study { display:grid; gap:8px; margin:0 0 16px; }
+.formula-study-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.formula-study .formula-edit-button { margin-left:auto; }
+.formula-study-form {
+  display:grid; gap:8px; padding:12px; border:1px solid var(--line);
+  border-radius:var(--radius); background:var(--panel-subtle);
+}
+.formula-study textarea { width:100%; min-height:64px; resize:vertical; font-family:var(--mono); }
+.formula-study-help,.formula-study-feedback { margin:0; color:var(--muted); font-size:var(--type-ui); line-height:1.45; }
+.formula-study-feedback:empty { display:none; }
+.formula-study-feedback.is-error { color:var(--red-text); }
+.formula-variant-bar { margin:0 0 16px; padding:10px 12px; border:1px solid var(--line-soft); border-radius:var(--radius); background:var(--panel); display:grid; gap:7px; }
+.formula-variant-row { display:flex; align-items:center; gap:8px; }
+
+.formula-variant,.formula-modes,.trainer-view-switch {
+  min-width:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:var(--space-1); padding:var(--space-1); border-radius:var(--radius-tile); background:var(--control);
+}
+.formula-variant { flex:1; }
+.trainer-view-switch { grid-template-columns:repeat(2,minmax(0,1fr)); }
+:is(.formula-variant,.formula-modes,.trainer-view-switch) button {
+  padding:0 4px; border-radius:var(--radius-sm); color:var(--muted); font-size:var(--type-ui); font-weight:600;
+}
+:is(.formula-variant,.formula-modes,.trainer-view-switch) button[aria-pressed="true"] {
+  background:var(--panel); color:var(--text); box-shadow:var(--shadow-sm);
+}
+
+.formula-copy-btn { flex:none; padding-inline:12px; }
+.formula-variant-text { margin:0; font-family:var(--mono); font-size:var(--type-ui); line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
+.formula-variant-text:empty { display:none; }
+.formula-cross-bar { margin:0 0 16px; padding:14px 16px; border:1px solid var(--line-soft); border-radius:var(--radius); background:var(--panel); display:flex; flex-direction:column; gap:10px; }
+.cross-input-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.cross-input-row input { flex:1 1 240px; min-width:0; padding:8px 12px; border:1px solid var(--control-border); border-radius:var(--radius-control); background:var(--panel-subtle); color:var(--text); font:500 var(--type-body) var(--mono); }
+.cross-input-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-input-actions .small-btn { padding:0 12px; }
+.cross-solve-btn { background:var(--accent-fill) !important; color:var(--on-accent) !important; border-color:transparent !important; }
+.cross-status { margin:0; font-size:var(--type-ui); color:var(--muted); }
+.cross-status.is-error { color:var(--red-text); font-weight:600; }
+.cross-color-bar { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-color-btn { padding:0 10px; border-radius:var(--radius-pill); border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--text); font-size:var(--type-caption); font-weight:600; display:inline-flex; align-items:center; gap:6px; }
+.cross-color-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+.cross-color-dot { width:11px; height:11px; border-radius:var(--radius-pill); border:1px solid rgb(15 23 42 / .24); flex:none; }
+.cross-solutions-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.cross-solution-btn { padding:5px 10px; border-radius:var(--radius-control); border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--text); font:500 var(--type-ui) var(--mono); display:inline-flex; align-items:center; gap:6px; text-align:left; }
+.cross-solution-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700; }
+.cross-solution-len { font:600 var(--type-tiny) var(--ui); padding:1px 6px; border-radius:var(--radius-pill); background:var(--control); color:var(--muted); }
+.cross-mode-row { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-mode-btn { padding:0 12px; border-radius:var(--radius-pill); border:1px solid var(--control-border); background:var(--panel-subtle); color:var(--muted); font-size:var(--type-caption); font-weight:600; }
+.cross-mode-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+.cross-blind { display:flex; flex-direction:column; gap:8px; }
+.cross-blind-row { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-blind-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.cross-blind-scramble { margin:0; padding:10px 12px; border-radius:var(--radius-control); background:var(--control); font:500 var(--type-body)/1.6 var(--mono); color:var(--text); text-align:center; overflow-wrap:anywhere; user-select:text; }
+.cross-blind-stats { margin:0; font-size:var(--type-caption); color:var(--muted); }
+
+.formula-workspace { display:grid; grid-template-columns:minmax(0,1.16fr) minmax(0,1fr); gap:16px; align-items:start; }
+.formula-stage { position:relative; overflow:hidden; border:1px solid var(--line-soft); border-radius:var(--radius); background:var(--panel-subtle); }
+
+/* 操作 3D 魔方时把拖动交给画布，周边可正常滚动。 */
+
+.formula-orbit {
+  position:relative; isolation:isolate; height:clamp(312px,31vw,438px); overflow:clip;
+  touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  background:radial-gradient(ellipse at 50% 38%,var(--panel),transparent 72%);
+}
+.formula-orbit:active { cursor:grabbing; }
+.formula-orbit:focus-visible { outline-offset:-4px; }
+.formula-cube-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; }
+.formula-turn-badge {
+  position:absolute; left:10px; top:10px; display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:0 10px 0 11px;
+  border:1px solid var(--line); border-radius:var(--radius-pill); background:var(--panel); color:var(--text);
+  box-shadow:var(--shadow-sm); font:750 .95rem/1 var(--mono); pointer-events:none; opacity:0; transform:translateY(-4px);
+  transition:opacity 160ms ease,transform 160ms ease;
+}
+.formula-turn-badge.is-visible { opacity:1; transform:none; }
+.formula-turn-badge svg { width:16px; height:16px; flex:none; color:var(--accent); }
+.formula-stage-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:5px 12px; border-top:1px solid var(--line-soft); color:var(--muted); font-size:var(--type-ui); }
+.formula-stage-tools { display:inline-flex; align-items:center; gap:6px; margin-left:auto; }
+.formula-skin-select { padding:0 8px; border:1px solid var(--control-border); border-radius:var(--radius-sm); background:var(--panel); color:var(--text); font-size:var(--type-caption); }
+.formula-stage-caption button { padding:0 8px; white-space:nowrap; }
+.formula-panel { padding:16px; border:1px solid var(--line-soft); border-radius:var(--radius); background:var(--panel); }
+
+.formula-step-status { margin:16px 0 3px; color:var(--text); font-weight:700; font-variant-numeric:tabular-nums; }
+.formula-mode-help { margin:10px 0 0; color:var(--muted); font-size:var(--type-ui); line-height:1.45; }
+.formula-step-detail { min-height:2.9em; margin:0 0 9px; line-height:1.45; color:var(--muted); font-size:var(--type-body); }
+.formula-moves { display:flex; flex-wrap:wrap; gap:4px; margin-top:12px; }
+
+.formula-move { padding:0 8px; border-radius:var(--radius-sm); color:var(--muted); background:var(--control); font:600 var(--type-body) var(--mono); white-space:nowrap; }
+
+.formula-move[aria-current="step"] { background:var(--accent-soft); color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent-border); font-weight:750; }
+.formula-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:8px; }
+.formula-controls .small-btn { padding:0 6px; white-space:nowrap; }
+.formula-controls button[hidden] ~ button:last-child { grid-column:2/-1; }
+.formula-controls .formula-primary { color:var(--on-accent); background:var(--accent-fill); border-color:transparent; }
+.formula-secondary { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; }
+.formula-speed { display:flex; align-items:center; gap:8px; font-size:var(--type-body); color:var(--muted); }
+.formula-speed select { min-height:var(--tap); padding:0 8px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--panel-subtle); color:var(--text); font:inherit; }
+.formula-hint { margin:8px 0 0; }
+
+/* 公式抽测 */
+
+.formula-trainer-entry {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; width:100%;
+  margin:0 0 12px; padding:14px 16px; border:1px solid var(--accent-border); border-radius:var(--radius);
+  background:var(--accent-soft); color:var(--text); text-align:left;
+}
+.formula-trainer-entry strong { display:block; font-size:var(--type-title); color:var(--accent); }
+.formula-trainer-entry-text span { display:block; margin-top:3px; font-size:var(--type-ui); line-height:1.45; color:var(--muted); }
+.formula-trainer-inline { margin:0 0 10px; }
+.trainer-config { display:grid; gap:14px; max-width:760px; margin:0 auto; }
+.trainer-field { display:grid; gap:7px; }
+.trainer-label { font-size:var(--type-ui); font-weight:700; color:var(--muted); }
+.trainer-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.trainer-chip {
+  padding:0 14px; border:1px solid var(--line); border-radius:var(--radius-pill);
+  background:var(--panel); color:var(--text); font-size:var(--type-body); font-weight:600;
+}
+.trainer-chip[aria-pressed="true"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-switches { display:flex; flex-wrap:wrap; gap:8px; }
+.trainer-switches .small-btn[aria-pressed="true"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-pool { margin:0; font-size:var(--type-body); line-height:1.5; color:var(--muted); }
+.trainer-pool.is-empty { color:var(--red-text); }
+.trainer-start {
+  min-height:52px; border-color:transparent; background:var(--accent-fill); color:var(--on-accent);
+  font-size:var(--type-title); font-weight:750;
+}
+.trainer-start:disabled { border-color:var(--line); background:var(--control); color:var(--muted); }
+.trainer-card {
+  display:grid; gap:10px; max-width:760px; margin:0 auto; padding:14px;
+  border:1px solid var(--line-soft); border-radius:var(--radius); background:var(--panel);
+}
+.trainer-card.is-entering { animation:trainer-card-in 220ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes trainer-card-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.trainer-stage { display:grid; justify-items:center; gap:8px; }
+.trainer-pattern { display:grid; justify-items:center; padding:4px 0; }
+.trainer-pattern .formula-case-pattern { width:132px; }
+.trainer-orbit { width:100%; height:clamp(220px,30vw,300px); }
+.trainer-stage-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; width:100%; color:var(--muted); font-size:var(--type-caption); }
+
+.trainer-scramble,.trainer-answer { display:grid; gap:6px; }
+.trainer-scramble-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.trainer-answer-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.trainer-moves { margin:0; font:var(--type-body)/1.6 var(--mono); color:var(--text); word-break:break-word; }
+.trainer-stats { max-width:760px; margin:10px auto 0; font-size:var(--type-ui); line-height:1.5; color:var(--muted); font-variant-numeric:tabular-nums; }
+.trainer-dock { display:grid; gap:8px; max-width:760px; margin:12px auto 0; }
+.trainer-rating { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.trainer-rating button {
+  min-height:54px; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel);
+  color:var(--text); font-size:var(--type-title); font-weight:750;
+}
+.trainer-rating button[data-rating="good"] { border-color:var(--accent-border); background:var(--accent-soft); color:var(--accent); }
+.trainer-pad {
+  display:grid; justify-items:center; align-content:center; gap:4px; width:100%; min-height:104px;
+  border:1px solid var(--line); border-radius:var(--radius); background:var(--panel-subtle); color:var(--text);
+  user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+.trainer-pad[data-state="running"] { border-color:var(--accent-border); background:var(--accent-soft); }
+.trainer-time { font:750 2.4rem/1.1 var(--digits); font-variant-numeric:tabular-nums; }
+.trainer-pad-hint { font-size:var(--type-ui); color:var(--muted); }
+.trainer-skip { justify-self:center; }
+
+.trainer-feedback { max-width:760px; margin:8px auto 0; min-height:1.4em; font-size:var(--type-ui); line-height:1.5; color:var(--muted); }
+.trainer-feedback.is-error { color:var(--red-text); }
+.trainer-feedback:empty { display:none; }
+
+#app[data-view="formulas"] .footer-dock:not(.is-sheet-open),
+#app[data-view="formulas"] #inspectionToggle,
+#app[data-view="formulas"] #trainingPanel,
+#app[data-view="formulas"] #mobileGroupBtn,
+#app[data-view="formulas"] #status { display:none; }
+
+@media (min-width:721px) and (max-width:1000px) {
+  #app[data-view="formulas"] .topbar { flex-wrap:wrap; }
+  #app[data-view="formulas"] .view-nav .nav-button { padding-inline:10px; }
+}
+@media (max-width:720px) {
+  #app[data-view="formulas"] { padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
+  #app[data-view="formulas"] .brand { display:flex; }
+
+  #formulasView h2 { font-size:var(--type-page); }
+  .formula-heading { margin:0 0 var(--space-4); }
+  .formula-heading p,.formula-case-description { margin-top:4px; font-size:var(--type-ui); }
+  .formula-back-button { align-self:flex-start; margin:0 0 4px; padding:0 2px; font-size:var(--type-body); }
+  .formula-series-list,.formula-cases { grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+  .formula-series-list,#formulaLibrary { container-type:inline-size; }
+  .formula-series-card,.formula-case { min-height:76px; gap:4px 12px; padding:12px; }
+  .formula-series-card > span:nth-child(2) { display:contents; }
+  .formula-series-code { grid-area:1/1/3/2; min-width:52px; padding:10px 4px; font-size:min(var(--type-body),5.2vw); }
+  .formula-series-name { grid-area:1/2; }
+  .formula-series-description { grid-area:2/2/3/-1; margin:0; }
+  .formula-series-description,.formula-case-meta { font-size:var(--type-caption); line-height:1.5; }
+  .formula-series-meta { grid-area:1/3; gap:4px; font-size:var(--type-caption); }
+  .formula-series-progress progress { width:52px; height:4px; }
+  .formula-filters { grid-template-columns:repeat(2,minmax(0,1fr)) auto; gap:8px; }
+  #formulaSearch { grid-column:1/-1; }
+  .formula-filters input,.formula-filters select,.formula-filters .small-btn { padding:6px 8px; font-size:var(--type-ui); }
+  /* 按实际能容纳的文字量换行。系统字号变大时，系列名称和进度不再挤同一行。 */
+  @container (max-width:18.5rem) {
+    .formula-series-card { grid-template-columns:auto minmax(0,1fr); gap:8px 12px; }
+    .formula-series-code { grid-row:1; }
+    .formula-series-description { grid-area:2/1/3/-1; }
+    .formula-series-meta { grid-area:3/1/4/-1; justify-content:space-between; white-space:normal; }
+    .formula-series-progress { display:flex; align-items:center; gap:8px; }
+    .formula-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .formula-filters .small-btn { grid-column:1/-1; }
+  }
+  .formula-count { margin:12px 0 8px; font-size:var(--type-ui); }
+  .formula-case-pattern { width:56px; padding:4px; gap:1.5px; border-radius:var(--radius-sm); }
+  .formula-case-name { font-size:var(--type-title); margin-bottom:0; }
+  .formula-case > span:last-child { font-size:1.2rem; }
+  .formula-study { margin-bottom:12px; }
+  .formula-study select,.formula-study button { padding:4px 8px; font-size:var(--type-ui); }
+  .formula-variant-bar { margin-bottom:12px; padding:8px; gap:8px; }
+  .formula-copy-btn { padding-inline:8px; font-size:var(--type-ui); }
+  .formula-variant-text { font-size:var(--type-ui); }
+  .formula-cross-bar { margin-bottom:12px; padding:12px; gap:8px; }
+
+  .cross-input-actions { width:100%; }
+  .cross-input-actions .small-btn { flex:1 1 auto; padding:0 8px; font-size:var(--type-caption); }
+  .cross-color-btn,.cross-solution-btn { font-size:var(--type-caption); }
+  #formulaDetail .formula-scroll { display:flex; flex-direction:column; }
+  #formulaDetail .formula-scroll > * { flex:none; }
+  .formula-workspace { display:contents; }
+  .formula-stage { flex:none; margin-bottom:var(--space-3); }
+  .formula-panel { flex:none; order:3; }
+  .formula-variant-bar { order:1; }
+  .formula-study { order:2; }
+  .formula-orbit { height:clamp(212px,56vw,276px); }
+  .formula-stage-caption { gap:4px 8px; padding:5px 10px; font-size:var(--type-caption); line-height:1.35; }
+
+  .formula-panel { display:flex; flex-direction:column; padding:var(--space-3); }
+  .formula-modes { order:1; }
+
+  .formula-mode-help { order:2; margin-top:6px; font-size:var(--type-caption); line-height:1.4; }
+  .formula-step-status { order:3; margin:8px 0 2px; font-size:var(--type-body); }
+  .formula-step-detail { order:4; min-height:2.3em; margin:0 0 6px; font-size:var(--type-ui); line-height:1.38; }
+
+  .formula-hint { order:5; margin:0 0 8px; }
+  .formula-moves { order:6; margin-top:4px; }
+  .formula-secondary { order:7; margin-top:8px; flex-wrap:wrap; }
+  .formula-speed { font-size:var(--type-ui); }
+  .formula-controls {
+    order:8; gap:8px; margin-top:12px; padding:6px;
+    border:1px solid var(--line-soft); border-radius:var(--radius); background:var(--mobile-nav-bg);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:var(--shadow-md);
+  }
+  .formula-controls .small-btn { min-height:48px; font-size:var(--type-body); font-weight:700; }
+  .formula-trainer-entry { padding:12px; }
+  .trainer-config { gap:12px; }
+  .trainer-chip { padding:0 12px; font-size:var(--type-ui); }
+  .trainer-start { min-height:48px; font-size:var(--type-title); }
+  .trainer-card { gap:8px; padding:12px; }
+
+  .trainer-pattern .formula-case-pattern { width:112px; }
+  .trainer-orbit { height:clamp(196px,52vw,250px); }
+  .trainer-moves { font-size:var(--type-body); line-height:1.55; }
+  .trainer-rating button { min-height:50px; font-size:var(--type-body); }
+  .trainer-pad { min-height:96px; }
+  .trainer-time { font-size:2.1rem; }
+}
+
+@media (max-width:720px) and (min-height:560px) {
+  /* 给播放、抽测单独留一行，内容只在上方滚动。矮屏和软键盘下回到自然文档流。 */
+  #app[data-view="formulas"]:has(:is(#formulaDetail,#formulaTrainerRun):not([hidden])) {
+    display:flex; flex-direction:column; height:100dvh; padding-bottom:var(--nav-space);
+  }
+  #app[data-view="formulas"] main,#formulasView,#formulaDetail,#formulaTrainerRun {
+    display:flex; flex-direction:column; min-height:0; flex:1; width:100%;
+  }
+  .formula-scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior-y:contain; scroll-padding:8px 0; padding-bottom:4px; }
+  .formula-controls,.trainer-dock {
+    flex:none; width:100%; margin-top:8px;
+    position:sticky; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:9;
+  }
+  .trainer-dock {
+    padding:8px; border:1px solid var(--line-soft); border-radius:var(--radius); background:var(--mobile-nav-bg);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:var(--shadow-md);
+  }
+}

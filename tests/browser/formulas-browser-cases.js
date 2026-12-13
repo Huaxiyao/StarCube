@@ -355,9 +355,9 @@
       await touchTap(caseButton(1));
       await until(`!document.querySelector('#formulaDetail').hidden`);
       // Leave room to scroll both ways, so an unhandled drag would move the page.
-      await ev('window.scrollTo(0, 160)');
+      await ev('document.querySelector("#formulaDetail .formula-scroll").scrollTo(0, 100)');
       await wait(80);
-      const scroll = () => ev('scrollY');
+      const scroll = () => ev('document.querySelector("#formulaDetail .formula-scroll").scrollTop');
       const scrolled = await scroll();
       assert.ok(scrolled > 40, 'The page is scrolled before the gesture');
       const start = await ev(`(() => {
@@ -395,6 +395,7 @@
       await until(`${scene('motion')} === null`, active, 5000);
       assert.notEqual(await camera(), tapped, 'A vertical drag orbits the cube');
       assert.equal(await scroll(), scrolled, 'even vertically the page stays put');
+      assert.equal(await ev('scrollY'), 0, 'The surrounding page stays put too');
       await click('#formulaCameraReset');
       await until(`${cameraExpression} === '-27,-34'`, active, 2000);
       await shot('phone-glide');

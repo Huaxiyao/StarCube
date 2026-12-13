@@ -86,6 +86,15 @@
     var count = 0;
     var emptyFingerprint = fingerprint([], []);
     var currentFingerprint = emptyFingerprint;
+    var pendingFingerprint = null;
+
+    function getFingerprint() {
+      if (pendingFingerprint) {
+        currentFingerprint = pendingFingerprint();
+        pendingFingerprint = null;
+      }
+      return currentFingerprint;
+    }
 
     function readLatest() {
       // Never repair or replace malformed metadata automatically. This module
@@ -115,7 +124,8 @@
     }
 
     function describe() {
-      var changed = observed && currentFingerprint !== (metadata.exportedFingerprint || emptyFingerprint);
+      var changed = observed && (count !== metadata.exportedCount ||
+        getFingerprint() !== (metadata.exportedFingerprint || emptyFingerprint));
       return {
         due: changed && count - metadata.reminderCount >= threshold,
         changed: changed,
@@ -144,7 +154,14 @@
     function observe(records, groups, formulaStudy, formulaTrainer) {
       records = Array.isArray(records) ? records : [];
       groups = Array.isArray(groups) ? groups : [];
-      currentFingerprint = fingerprint(records, groups, formulaStudy, formulaTrainer);
+      // 条数变化时可以直接确定有改动。条数相等、导出或其他端更新标记时再比较完整内容。
+      // App 通过替换对象更新单条成绩；复制数组可防止下一次增删影响待计算的快照。
+      if (options.deferFingerprint) {
+        const rows = records.slice(), training = groups.slice();
+        pendingFingerprint = () => fingerprint(rows, training, formulaStudy, formulaTrainer);
+      } else {
+        currentFingerprint = fingerprint(records, groups, formulaStudy, formulaTrainer);
+      }
       count = records.length;
       observed = true;
       return refresh();
@@ -157,13 +174,13 @@
       if (!integer(at, 8640000000000000)) return describe();
       // A delayed action from an older tab must not regress a newer marker.
       if (metadata.lastExportRequestedAt !== null && at < metadata.lastExportRequestedAt) return describe();
-      var snapshot = exported || { fingerprint: currentFingerprint, count: count };
+      var snapshot = exported || { fingerprint: getFingerprint(), count: count };
       return save({ version: 1, lastExportRequestedAt: at, exportedFingerprint: snapshot.fingerprint,
         exportedCount: snapshot.count, reminderCount: snapshot.count });
     }
 
     function captureExport() {
-      var snapshot = { fingerprint: currentFingerprint, count: count };
+      var snapshot = { fingerprint: getFingerprint(), count: count };
       var requestedAt = Date.now();
       return function () { return markExportRequested(requestedAt, snapshot); };
     }

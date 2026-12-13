@@ -266,19 +266,12 @@
         isPeak: true
       }];
     }
-    var rawStep = (max - min) / 5;
-    var steps = [500, 1000, 2000, 3000, 5000, 10000, 15000, 30000, 60000];
-    var step = steps[steps.length - 1];
-    for (var s = 0; s < steps.length; s++) {
-      if (steps[s] >= rawStep) { step = steps[s]; break; }
-    }
-    var base = Math.floor(min / step) * step;
-    while (base + step * 5 <= max) {
-      var nextIdx = steps.indexOf(step) + 1;
-      if (nextIdx >= steps.length) { step += 30000; }
-      else step = steps[nextIdx];
-      base = Math.floor(min / step) * step;
-    }
+    // 先找能覆盖最大值的常用宽度。极差很大时一次算出宽度，避免超出表后从头循环。
+    // 起点向下取整最多损失一个桶，余下四个桶须覆盖极差，右端点不计入。
+    const steps = [500, 1000, 2000, 3000, 5000, 10000, 15000, 30000, 60000, 90000];
+    const step = steps.find(width => Math.floor(min / width) * width + 5 * width > max) ||
+      Math.ceil((max - min) / (4 * 30000)) * 30000;
+    const base = Math.floor(min / step) * step;
     var buckets = [];
     for (var b = 0; b < 5; b++) {
       var lo = base + b * step;
@@ -441,14 +434,14 @@
     var sumStat = emptySummary();
     var tagCounts = Object.create(null);
 
-    // 用进入该窗口前的历史最低有效成绩作为初始 PB 基准
+    // “全部类型”也按类型分别追溯 PB。专项首次成绩不会冒充一次整拧突破。
     var firstScopedIdx = scopedEntries.length ? scopedEntries[0].index : 0;
-    var priorBest = null;
+    var bestByType = new Map();
     for (var pi = 0; pi < firstScopedIdx; pi++) {
       var pv = Stats.effectiveMs(records[pi]);
-      if (pv !== null && (priorBest === null || pv < priorBest)) priorBest = pv;
+      var priorType = records[pi].subset || 'full';
+      if (pv !== null && pv < (bestByType.get(priorType) ?? Infinity)) bestByType.set(priorType, pv);
     }
-    var runningBest = priorBest;
     var pbUids = [];
 
     for (var i = 0; i < scopedEntries.length; i++) {
@@ -460,11 +453,11 @@
       if (val !== null && isFinite(val)) {
         validValues.push(val);
         if (!rec.subset || rec.subset === 'full') fullValues.push(val);
-        if (runningBest === null) {
-          runningBest = val;
-        } else if (val < runningBest) {
-          runningBest = val;
-          if (rec.uid) pbUids.push(rec.uid);
+        var type = rec.subset || 'full';
+        var runningBest = bestByType.get(type);
+        if (runningBest === undefined || val < runningBest) {
+          bestByType.set(type, val);
+          if (runningBest !== undefined && rec.uid) pbUids.push(rec.uid);
         }
       }
       if (rec.penalty === 'ok' && val !== null) {

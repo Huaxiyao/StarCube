@@ -12,7 +12,7 @@ function sameRect(a,b){for(const key of ['x','y','width','height'])assert.equal(
   await check('actual-ui-and-numeric-fonts-avoid-serif-fallback',async()=>{
     await viewport(1280,800);await seedTheme();const evidence=[];
     for(const selector of ['#timerGroupName','#groupSelect','#status','#scrambleHint','#subStatus','#groupNew','#timer','#scrambleText'])evidence.push(await platformFonts(selector));
-    await themeView('review');for(const selector of ['.view-heading h2','#reviewSummary','#reviewSelected','#historyToggle'])evidence.push(await platformFonts(selector));
+    await themeView('review');for(const selector of ['#reviewView .view-heading h2','#reviewSummary','#reviewSelected','#historyToggle'])evidence.push(await platformFonts(selector));
     for(const item of evidence){assert.ok(item.fonts.length,'Rendered glyphs '+item.selector);assert.ok(item.fonts.every(f=>!/SimSun|MingLiU|Times New Roman|KaiTi|FangSong/i.test(f.familyName)),'No unintended serif fallback '+item.selector);}
     const digits=evidence.find(e=>e.selector==='#timer');assert.ok(digits.fonts.every(f=>/Segoe UI/.test(f.familyName)),'Timer resolves the chosen Segoe UI numeric face');
     await shot('desktop-polish-fonts');fs.writeFileSync(path.join(outDir,'platform-font-results.json'),JSON.stringify({metadata,evidence},null,2));return{evidence};

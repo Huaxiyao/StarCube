@@ -55,7 +55,7 @@ function harness(options = {}) {
       setPointerCapture(id){captured.add(id);},releasePointerCapture(id){if(captured.delete(id))this.dispatch('lostpointercapture',{pointerId:id});},hasPointerCapture(id){return captured.has(id);},
       click(){if(this.tagName==='A')downloads.push({name:this.download,blob:blobUrls.get(this.href)});this.dispatch('click',{target:this});},focus(options){this.focusCalls.push(options||null);document.activeElement=this;},scrollIntoView(options){this.scrollIntoViewCalls.push(options||null);},querySelectorAll(selector){return descendants(this).filter(child=>selector===child.tagName.toLowerCase());},
       querySelector(selector){return selector.startsWith('#') ? document.getElementById(selector.slice(1)) : null;},
-      closest(selector){const match=/^\[([^\]]+)\]$/.exec(selector);if(match&&this.getAttribute(match[1])!==null)return this;return this.parentNode?.closest(selector)||null;},
+      closest(selector){if(selector.toUpperCase()===this.tagName)return this;const match=/^\[([^\]]+)\]$/.exec(selector);if(match&&this.getAttribute(match[1])!==null)return this;return this.parentNode?.closest(selector)||null;},
       showModal(){this.open=true;},close(){if(this.open){this.open=false;this.dispatch('close',{target:this});}},
       getBoundingClientRect(){return {left:0,top:0,width:this.clientWidth||760,height:236};}});
     Object.defineProperty(node,'isConnected',{get(){return !!this.id || !!this.parentNode?.isConnected;}});
@@ -78,7 +78,13 @@ function harness(options = {}) {
   const raf=callback=>{const id=sequence++;rafs.set(id,callback);return id;};
   const caf=id=>{rafs.delete(id);};
   const window=Object.assign(eventTarget(),{innerWidth:options.width || 1440,scrollX:0,scrollY:0,scrollCalls:[],scrollTo(x,y){this.scrollX=x;this.scrollY=y;this.scrollCalls.push({x,y});},localStorage:storage,sessionStorage:{getItem:k=>sessionEntries.get(k)||null,setItem:(k,v)=>sessionEntries.set(k,v)},location:{protocol:'file:',href:'file:///test/starcube.html'},confirm:()=>true,navigator,performance:perf,requestAnimationFrame:raf,cancelAnimationFrame:caf,getComputedStyle:()=>({getPropertyValue:()=>''})});
-  window.matchMedia=()=>({matches:false});
+  const motion=Object.assign(eventTarget(),{matches:!!options.reducedMotion});
+  window.matchMedia=query=>query.includes('prefers-reduced-motion')?motion:{matches:false};
+  for(const filter of ['all','pb','+2','dnf']){
+    const button=document.createElement('button');
+    button.setAttribute('data-filter',filter);
+    document.getElementById('recordsFilters').appendChild(button);
+  }
   if(options.nativeBridge)window.StarCubeNative=options.nativeBridge;
   if(options.mainSolver)window.StarCubeSolver=options.mainSolver;
   for(const id of options.puzzles || []){
@@ -99,7 +105,7 @@ function harness(options = {}) {
     requestAnimationFrame:raf,cancelAnimationFrame:caf,
     Blob:class{constructor(parts,settings){this.parts=parts;this.type=settings&&settings.type;}},URL:{createObjectURL(blob){const url='blob:test-app-regression-'+(++urlSequence);blobUrls.set(url,blob);return url;},revokeObjectURL(url){blobUrls.delete(url);}},Date:HarnessDate,Math,JSON,String,Array,Object,Number,Map,Set,Infinity,isFinite};
   vm.createContext(context);
-  for(const name of ['stats.js','review.js','store.js','importers.js','audio.js','backup.js','puzzles.js','poster.js','formula-catalog.js','formula-moves.js','formula-trainer.js','coach.js','cube3d.js','cross-solver.js','formulas.js','app.js']) {
+  for(const name of require('../scripts/app-sources.cjs').scripts) {
     const file=path.join(__dirname,'../src',name);
     if(name==='store.js'&&!fs.existsSync(file))continue;
     if(name==='app.js'&&options.audioFactory)window.StarCubeAudio={create:options.audioFactory};
@@ -2411,11 +2417,17 @@ test('Mobile focus mode, touch copy, haptics, bottom sheets, net preview, and em
   assert.equal(h.document.getElementById('mobileSheetBackdrop').hidden,false);
   assert.deepEqual(haptics,['tap']);
   const panel=h.document.getElementById('trainingPanel');
+  assert.equal(h.nodes.get('timerView').inert,true);
+  assert.equal(h.nodes.get('mobileGroupBtn').getAttribute('aria-expanded'),'true');
+  assert.equal(panel.getAttribute('aria-modal'),'true');
   panel.dispatch('pointerdown',{pointerId:11,pointerType:'touch',isPrimary:true,clientX:180,clientY:20,timeStamp:100,target:panel});
   panel.dispatch('pointermove',{pointerId:11,pointerType:'touch',isPrimary:true,clientX:180,clientY:160,timeStamp:180,cancelable:true,preventDefault(){}});
   assert.equal(panel.classList.contains('is-sheet-dragging'),true);
   panel.dispatch('pointerup',{pointerId:11,pointerType:'touch',isPrimary:true,clientX:180,clientY:160,timeStamp:190});
   assert.equal(panel.classList.contains('is-sheet-open'),false);
+  assert.equal(h.nodes.get('timerView').inert,false);
+  assert.equal(h.nodes.get('mobileGroupBtn').getAttribute('aria-expanded'),'false');
+  assert.equal(panel.getAttribute('aria-modal'),null);
   assert.equal(h.document.getElementById('mobileSheetBackdrop').hidden,true);
 
   h.click('mobileGroupBtn');
@@ -2454,6 +2466,17 @@ test('Mobile focus mode, touch copy, haptics, bottom sheets, net preview, and em
   assert.equal(h.readRecords().length,0);
   assert.equal(status(h),'就绪');
   assert.doesNotMatch(h.text('subStatus'),/已保存/);
+});
+
+test('签名候选版能够检测同号正式更新，正式版不提示降级到候选版',async()=>{
+  for(const [current,tag,offered] of [['3.0.0-rc.1','v3.0.0',true],['3.0.0','v3.0.0-rc.1',false],['3.0.0-rc.1','v2.7.0',false]]){
+    const h=harness({nativeBridge:{getVersion:()=>current,checkUpdate:async()=>({
+      status:'ok',tag,htmlUrl:'https://github.com/Huaxiyao/StarCube/releases'
+    })}});
+    h.click('checkUpdateBtn');await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(h.nodes.get('downloadUpdateBtn').hidden,!offered);
+    assert.equal(h.text('updateStatus').includes('发现新版本'),offered);
+  }
 });
 
 test('About section displays native version and handles up-to-date, new release, and offline update checks',async ()=>{
@@ -3199,7 +3222,7 @@ test('Pad swipe gestures act on the latest result in four directions, honour the
   // 蓄力中滑动：识别瞬间取消蓄力并给出方向提示，绝不起表
   pad.dispatch('pointermove',{pointerId:1,pointerType:'touch',clientX:30,clientY:306});
   assert.equal(pad.dataset.swipe,'left');
-  assert.match(h.text('padSwipeHint'),/删除最新成绩/);
+  assert.match(h.text('padSwipeHint'),/删除这把成绩/);
   assert.notEqual(pad.dataset.state,'running');
   pad.dispatch('pointerup',{pointerId:1,pointerType:'touch'});
   assert.notEqual(status(h),'计时中');
@@ -3574,11 +3597,17 @@ test('Deleting the active 222 group restores a fresh 333 subset and clears incom
   assert.equal(h.text('scrambleText'),ALGORITHMS[0]);
 });
 
-test('Global PB replay across puzzles uses the source net and saves the attempt in its group',()=>{
+test('The project PB list replays another puzzle with its own net and saves the attempt in its group',()=>{
   const h=harness({width:375,importedRecords:{format:'starcube',version:3,
     groups:[{id:'a',origin:'origin-a',name:'A',puzzle:'222'}],
     records:[{...record(1,4200),uid:'a1',groupId:'a',scramble:"R F2 U'"}]}});
-  h.click('navReview');h.click('globalPbDetail');h.click('recordReplayScramble');
+  h.click('navReview');
+  assert.equal(h.text('globalPb'),'—');
+  assert.equal(h.nodes.get('globalPbDetail').disabled,true);
+  assert.equal(h.nodes.get('projectBests').hidden,false);
+  const best=h.nodes.get('projectBestsList').children.find(button=>button.dataset.project==='222');
+  assert.ok(best);
+  best.click();h.click('recordReplayScramble');
   assert.equal(h.nodes.get('groupSelect').value,'a');
   assert.equal(h.descendants(h.nodes.get('net')).filter(n=>n.tagName==='RECT').length,24);
   hold(h);h.advance(1200);h.key('keydown');h.key('keyup');
@@ -3604,6 +3633,496 @@ test('Preview and bottom sheets guard timer keys and restore the opener on Back'
     assert.equal(h.window.StarCubeApp.handleBack(),true);
     assert.equal(h.document.activeElement.id,id);
     hold(h);
+  }
+});
+
+test('Phone records distinguish the first solve from an empty filter and preserve the grid on detail return',()=>{
+  const empty=harness({width:360});
+  empty.click('navRecords');
+  assert.equal(empty.text('recordsEmptyAction'),'去计时');
+  empty.click('recordsEmptyAction');
+  assert.equal(empty.nodes.get('app').dataset.view,'timer');
+
+  const h=harness({width:360,records:Array.from({length:63},(_,i)=>record(i))});
+  h.click('navRecords');
+  const grid=h.nodes.get('recordsGrid');
+  assert.equal(grid.children.length,60);
+  h.click('recordsMoreBtn');
+  assert.equal(grid.children.length,63);
+  const origin=grid.children[1].children[0];
+  const replacements=grid.replacements;
+  grid.dispatch('click',{target:origin});
+  assert.ok(h.nodes.get('recordDialog').open);
+  h.click('recordClose');
+  assert.equal(grid.replacements,replacements);
+  assert.equal(h.document.activeElement,origin);
+  const dnf=h.nodes.get('recordsFilters').children[3];
+  dnf.click();
+  assert.equal(grid.children.length,0);
+  assert.equal(h.text('recordsEmptyAction'),'清除筛选');
+  h.click('recordsEmptyAction');
+  assert.equal(grid.children.length,60);
+  assert.equal(h.nodes.get('recordsEmpty').hidden,true);
+  assert.equal(dnf.getAttribute('aria-pressed'),'false');
+});
+
+test('Opening or editing a record returns focus to the same solve after sorting',()=>{
+  const h=harness({width:390,records:[record(0,10000),record(1,10800)]});
+  h.click('navRecords');h.click('recordsSortBtn');
+  const grid=h.nodes.get('recordsGrid');
+  const origin=grid.children[0].children[0];
+  grid.dispatch('click',{target:origin});
+  h.click('recordPlus');h.click('recordClose');
+  assert.equal(h.document.activeElement.getAttribute('data-record-uid'),origin.getAttribute('data-record-uid'));
+  assert.equal(grid.children[1].children[0],h.document.activeElement);
+});
+
+test('Records CSV always uses this group even when a review date has no entries',()=>{
+  const h=harness({width:390,now:REVIEW_NOW,importedRecords:[dateRecord(0,-10,13000),dateRecord(1,-5,12000)]});
+  reviewRange(h,'today');
+  assert.equal(h.nodes.get('exportHistoryCsv').disabled,true);
+  h.click('navRecords');h.click('recordsCsvBtn');
+  assert.equal(h.downloads.length,1);
+  const csv=h.downloads[0].blob.parts.join('');
+  assert.equal(csv[0],'\uFEFF');
+  const lines=csv.trim().split('\r\n');
+  assert.equal(lines.length,3);
+  assert.match(lines[1],/,12\.000,/);
+  assert.match(lines[2],/,13\.000,/);
+  h.click('navReview');
+  assert.equal(h.nodes.get('reviewRange').value,'today');
+  assert.equal(h.nodes.get('exportHistoryCsv').disabled,true);
+});
+
+test('Phone activity calendar preserves all 16 weeks and can inspect each day in four-week periods',()=>{
+  const h=harness({width:360,now:REVIEW_NOW,importedRecords:[dateRecord(0,-96,15000),dateRecord(1,0,13000)]});
+  h.click('navReview');
+  const periods=h.nodes.get('reviewHeatmapPeriods'),days=h.nodes.get('reviewHeatmap');
+  assert.equal(periods.children.length,4);
+  assert.equal(periods.children[3].getAttribute('aria-pressed'),'true');
+  assert.equal(days.children.length,112);
+  const visible=new Set();
+  for(const period of periods.children){
+    assert.equal(period.children.length,28);
+    periods.dispatch('click',{target:period.children[0]});
+    assert.equal(period.getAttribute('aria-pressed'),'true');
+    const current=days.children.filter(day=>!day.hidden);
+    assert.equal(current.length,28);
+    for(const day of current)visible.add(day.getAttribute('data-day-info'));
+    const day=current.find(day=>!day.disabled);
+    days.dispatch('click',{target:day});
+    assert.equal(h.text('reviewHeatmapInfo'),day.getAttribute('data-day-info'));
+    assert.equal(day.getAttribute('aria-pressed'),'true');
+  }
+  assert.equal(visible.size,112);
+  assert.equal([...visible].filter(text=>text.endsWith('· 1 次复原')).length,2);
+  h.click('reviewToggle');
+  assert.equal(periods.children.length,0);
+  assert.equal(h.text('reviewHeatmapInfo'),'');
+});
+
+test('Calendar preserves selection on minute refresh but rolls over at midnight even in count mode',()=>{
+  const h=harness({width:360,now:REVIEW_NOW,importedRecords:[dateRecord(0,0,13000)]});
+  reviewRange(h,'today');
+  const periods=h.nodes.get('reviewHeatmapPeriods'),days=h.nodes.get('reviewHeatmap');
+  const period=periods.children[1],day=days.children[30];
+  periods.dispatch('click',{target:period});
+  days.dispatch('click',{target:day});
+  h.advance(61000);
+  assert.equal(days.children[30]===day,true);
+  assert.equal(day.getAttribute('aria-pressed'),'true');
+  reviewRange(h,50);
+  assert.equal(h.text('reviewHeatmapInfo'),day.getAttribute('data-day-info'));
+  const today=()=>days.children.find(cell=>cell.getAttribute('data-today')==='true');
+  assert.match(today().getAttribute('aria-label'),/^2026-11-14/);
+  h.setNow(new Date(2026,10,15,0,1));
+  h.advance(61000);
+  assert.match(today().getAttribute('aria-label'),/^2026-11-15/);
+  assert.equal(periods.children[3].getAttribute('aria-pressed'),'true');
+});
+
+test('PB feedback respects reduced motion at startup and on change, and cancels pending effects',()=>{
+  for(const reducedMotion of [true,false]){
+    const haptics=[];
+    const h=harness({width:360,reducedMotion,records:[record(0,15000)],nativeBridge:{haptic:kind=>haptics.push(kind)}});
+    hold(h);h.advance(14999);h.key('keydown');h.key('keyup');
+    assert.match(h.text('pbCelebrateBanner'),/NEW PB.*0\.001/);
+    const timer=h.nodes.get('timer');
+    assert.equal(timer.classList.contains('is-pb-pop'),!reducedMotion);
+    const motion=h.window.matchMedia('(prefers-reduced-motion: reduce)');
+    motion.matches=true;
+    motion.dispatch('change',{matches:true});
+    assert.equal(timer.classList.contains('is-pb-pop'),false);
+    assert.equal(h.nodes.get('pbCelebrateBanner').hidden,false);
+    haptics.length=0;
+    h.advance(200);
+    assert.deepEqual(haptics,[]);
+    h.advance(3500);
+    assert.equal(h.nodes.get('pbCelebrateBanner').hidden,true);
+  }
+});
+
+test('PB feedback cannot follow a changed penalty, a tab switch or the next attempt',()=>{
+  for(const next of ['penaltyPlus','navReview','hold']){
+    const h=harness({width:360,records:[record(0,15000)]});
+    hold(h);h.advance(11000);h.key('keydown');h.key('keyup');
+    h.respond(h.requests().at(-1));
+    assert.equal(h.nodes.get('pbCelebrateBanner').hidden,false);
+    if(next==='hold')hold(h);else h.click(next);
+    assert.equal(h.nodes.get('pbCelebrateBanner').hidden,true);
+    assert.equal(h.nodes.get('timer').classList.contains('is-pb-pop'),false);
+  }
+});
+
+test('Long timer values adapt without rewriting hidden digits on every frame',()=>{
+  const h=harness({width:360,records:[record(0,3600123)]});
+  assert.match(h.text('timer'),/^60:00\.123$/);
+  assert.equal(h.nodes.get('timer').dataset.size,'long');
+  h.click('hideTimerToggle');hold(h);
+  const writes=h.nodes.get('timer').textWrites;
+  for(let i=0;i<30;i++)h.advance(17);
+  assert.equal(h.text('timer'),'计时中');
+  assert.equal(h.nodes.get('timer').textWrites,writes);
+});
+
+
+function scopedFixture(n=6) {
+  const groups=[{id:'a',origin:'oa',name:'主训练'},{id:'b',origin:'ob',name:'另一个三阶组'},
+    {id:'oh',origin:'ooh',name:'单手',puzzle:'333oh'},{id:'two',origin:'otwo',name:'二阶',puzzle:'222'}];
+  const records=Array.from({length:n},(_,i)=>[
+    {...record(2*i,20000-i*1000),uid:'full-'+i,groupId:'a'},
+    {...record(2*i+1,4000-i*100),uid:'pll-'+i,groupId:'a',subset:'pll',scramble:'U2'}
+  ]).flat();
+  records.push({...record(24,13900),uid:'b-full',groupId:'b'},{...record(25,3100),uid:'b-pll',groupId:'b',subset:'pll'},
+    {...record(26,2200),uid:'oh-pll',groupId:'oh',subset:'pll'},{...record(27,9900),uid:'oh-full',groupId:'oh'},
+    {...record(28,1400),uid:'two-full',groupId:'two'});
+  return {format:'starcube',version:3,groups,records};
+}
+
+function changePracticeType(h,view,type) {
+  const select=h.nodes.get(view+'Type');
+  assert.ok(!select.disabled);
+  select.value=type;
+  select.dispatch('change');
+  assert.equal(select.value,type);
+}
+
+function averageUIDs(h) {
+  return h.nodes.get('averageRows').children.map(row=>row.getAttribute('data-record-uid'));
+}
+
+test('五把整拧、五把 PLL 再回整拧，最后的 19 秒与破纪录提示、Ao5 和次数一致',()=>{
+  const h=harness({width:390,records:Array.from({length:5},(_,i)=>record(i,20000))});
+  assert.equal(h.text('coreAo5'),'20.000');
+  chooseSubset(h,'pll');
+  assert.equal(h.text('coreCount'),'0');
+  assert.equal(h.text('timer'),'0.000');
+  assert.equal(h.nodes.get('actions').hidden,true);
+  h.key('keydown','1');h.key('keyup','1');h.click('deleteLatest');
+  assert.equal(h.readRecords().length,5);
+  assert.equal(h.readRecords().at(-1).penalty,'ok');
+  h.respond(h.requests().at(-1));
+  for(let i=0;i<5;i++){
+    hold(h);h.advance(3000);h.key('keydown');h.key('keyup');
+    h.respond(h.requests().at(-1));
+    assert.equal(h.nodes.get('coreAo5Detail').disabled,i<4);
+    assert.equal(h.nodes.get('coreAo12Detail').disabled,true);
+  }
+  assert.equal(h.text('coreAo5'),'3.000');assert.equal(h.text('corePb'),'3.000');
+  assert.match(h.text('corePbLabel'),/PLL/);
+  chooseSubset(h,'full');h.respond(h.requests().at(-1));
+  assert.equal(h.text('timer'),'20.000');assert.equal(h.text('coreCount'),'5');
+  assert.equal(h.text('coreAo5'),'20.000');assert.equal(h.text('corePb'),'20.000');
+  hold(h);h.advance(19000);h.key('keydown');h.key('keyup');
+  assert.match(h.text('pbCelebrateBanner'),/整拧 NEW PB/);
+  assert.equal(h.text('corePb'),'19.000');assert.equal(h.text('coreCount'),'6');
+  assert.equal(h.text('coreAo5'),'20.000');assert.equal(h.readRecords().length,11);
+  h.click('coreAo5Detail');assert.equal(h.text('averageResult'),'20.000');
+  assert.deepEqual(averageUIDs(h),h.readRecords().filter(r=>!r.subset).slice(-5).map(r=>r.uid));
+});
+
+test('计时改判和删除跟随当前可见成绩，切换类型后撤销只恢复原类型',()=>{
+  const h=harness({importedRecords:scopedFixture()});
+  select(h,'a');
+  assert.equal(h.text('timer'),'15.000');
+  h.click('penaltyPlus');
+  assert.equal(h.text('timer'),'17.000+');
+  assert.equal(h.readRecords().find(r=>r.uid==='full-5').penalty,'+2');
+  assert.equal(h.readRecords().find(r=>r.uid==='pll-5').penalty,'ok');
+  h.click('deleteLatest');
+  assert.equal(h.text('coreCount'),'5');
+  assert.equal(h.readRecords().some(r=>r.uid==='full-5'),false);
+  chooseSubset(h,'pll');h.respond(h.requests().at(-1));
+  h.click('undoDelete');
+  assert.equal(h.text('coreCount'),'6');assert.equal(h.text('timer'),'3.500');
+  assert.equal(h.readRecords().find(r=>r.uid==='full-5').penalty,'+2');
+  h.click('penaltyDnf');assert.equal(h.text('timer'),'DNF');
+  assert.equal(h.text('corePb'),'3.600');assert.equal(h.text('coreAo5'),'3.800');
+});
+
+test('同项目 PB 按练习类型跨组比较，三阶、单手、二阶互不覆盖，空类型不借用整拧',()=>{
+  const h=harness({importedRecords:scopedFixture()});
+  select(h,'a');
+  assert.equal(h.text('corePb'),'15.000');assert.equal(h.text('coreGlobalPb'),'13.900');
+  assert.equal(h.text('coreMean'),'17.500');
+  h.click('coreGlobalPbDetail');assert.match(h.text('recordGroup'),/另一个三阶组/);h.click('recordClose');
+  chooseSubset(h,'pll');h.respond(h.requests().at(-1));
+  assert.equal(h.text('coreGlobalPb'),'3.100');assert.equal(h.text('corePb'),'3.500');
+  h.click('coreGlobalPbDetail');assert.equal(h.text('recordResult'),'3.100');
+  h.click('recordDnf');h.click('recordClose');
+  assert.equal(h.text('coreGlobalPb'),'3.500');
+  select(h,'oh');h.respond(h.requests().at(-1));
+  assert.equal(h.text('coreGlobalPb'),'2.200');
+  select(h,'two');
+  assert.equal(h.text('coreGlobalPb'),'1.400');assert.equal(h.nodes.get('recordsTypeBar').hidden,true);
+  select(h,'a');h.respond(h.requests().at(-1));
+  chooseSubset(h,'lsll');h.respond(h.requests().at(-1));
+  assert.equal(h.text('coreGlobalPb'),'—');assert.equal(h.nodes.get('coreGlobalPbDetail').disabled,true);
+  assert.equal(h.text('coreMean'),'—');assert.equal(h.text('coreCount'),'0');
+});
+
+test('同类平均、历史单次与最佳 Ao5 使用原序号，嵌套改判和返回不会改用混合窗口',()=>{
+  const h=harness({importedRecords:scopedFixture()});
+  select(h,'a');h.click('navReview');
+  assert.equal(h.text('ao5'),'17.000');assert.equal(h.text('bestAo5'),'17.000');
+  assert.equal(h.text('reviewBest'),'15.000');assert.equal(h.text('reviewAverage'),'17.500');
+  assert.match(h.text('reviewSelected'),/^#11 · 15\.000 · Ao5 17\.000/);
+  assert.deepEqual(historyUids(h),['full-5','full-4','full-3','full-2','full-1','full-0']);
+  h.click('bestAo5Detail');
+  assert.deepEqual(averageUIDs(h),['full-1','full-2','full-3','full-4','full-5']);
+  assert.match(h.text('averageGroup'),/整拧.*第 3–11 次/);
+  openAverageRecord(h,'full-4');assert.equal(h.text('recordTitle'),'第 9 次成绩');
+  assert.equal(h.text('recordAo5'),'18.000');h.click('recordPlus');h.click('recordClose');
+  assert.equal(h.text('averageResult'),'17.667');h.click('averageClose');
+  changePracticeType(h,'review','pll');
+  assert.equal(h.text('ao5'),'3.700');assert.equal(h.text('bestAo5'),'3.700');
+  assert.equal(h.text('reviewBest'),'3.500');assert.equal(h.text('reviewAverage'),'3.750');
+  assert.match(h.text('reviewSelected'),/^#12 · 3\.500 · Ao5 3\.700/);
+  assert.equal(h.nodes.get('reviewTargetBar').hidden,true);
+  assert.equal(h.nodes.get('reviewCfopCard').hidden,true);
+  assert.equal(h.nodes.get('reviewToggleTarget').hidden,true);
+  openHistoryRecord(h,'pll-3');assert.equal(h.text('recordAo5'),'—');assert.ok(h.nodes.get('recordAo5Detail').disabled);
+  h.click('recordClose');changePracticeType(h,'review','all');
+  assert.equal(h.text('count'),'12');assert.equal(h.text('pbLabel'),'本组最快');
+  assert.equal(h.nodes.get('reviewTargetBar').hidden,false);
+  h.click('ao5Detail');assert.equal(h.text('averageResult'),h.text('ao5'));
+  assert.deepEqual(averageUIDs(h),['pll-3','full-4','pll-4','full-5','pll-5']);
+  openAverageRecord(h,'pll-5');assert.equal(h.text('recordAo5'),'3.700');
+  h.click('recordAo5Detail');assert.deepEqual(averageUIDs(h),['pll-1','pll-2','pll-3','pll-4','pll-5']);
+  h.click('averageClose');h.click('recordClose');
+  assert.match(h.text('averageGroup'),/全部类型/);
+  assert.deepEqual(averageUIDs(h),['pll-3','full-4','pll-4','full-5','pll-5']);
+});
+
+test('复盘和记录共享筛选，日期与类型可叠加，训练目标、计时页、整组 CSV、JSON 各自保持范围',()=>{
+  const payload=scopedFixture();
+  const now=new Date(2026,11,13,12).getTime();
+  for(const [i,r] of payload.records.entries()) r.at=new Date(now-3600000+(i*1000)-(i<2?86400000:0)).toISOString();
+  const h=harness({now,importedRecords:payload});
+  select(h,'a');
+  const before=JSON.stringify(h.readRecords());
+  h.click('navReview');reviewRange(h,'today');
+  assert.equal(h.text('coachDailyCount'),'10 / 20 把');
+  const coach=h.text('coachTargetCount');
+  changePracticeType(h,'review','pll');
+  assert.equal(h.text('coachDailyCount'),'10 / 20 把');assert.equal(h.text('coachTargetCount'),coach);
+  assert.equal(h.text('count'),'6');
+  assert.equal(h.text('compareCountCurrent'),'5');assert.equal(h.text('compareCountPrevious'),'1');
+  assert.deepEqual(historyUids(h),['pll-5','pll-4','pll-3','pll-2','pll-1']);
+  h.click('exportHistoryCsv');
+  const file=h.downloads.at(-1);
+  assert.match(file.name,/PLL.*今天/);
+  const csv=file.blob.parts.join('').trim().split('\r\n');
+  assert.equal(csv.length,6);assert.ok(csv.slice(1).every(line=>line.endsWith(',U2')));
+  h.click('navRecords');
+  assert.equal(h.nodes.get('recordsType').value,'pll');
+  assert.equal(h.text('recSumCount'),'6');assert.equal(h.text('recSumPb'),'3.500');
+  assert.equal(h.nodes.get('recordsGrid').children.length,6);
+  h.click('recordsCsvBtn');
+  assert.equal(h.downloads.at(-1).blob.parts.join('').trim().split('\r\n').length,13);
+  changePracticeType(h,'records','all');
+  assert.equal(h.text('recSumCount'),'12');assert.match(h.text('recordsGrid'),/整拧/);assert.match(h.text('recordsGrid'),/PLL/);
+  h.nodes.get('recordsFilters').children[1].click();
+  assert.equal(h.nodes.get('recordsGrid').children.length,12,'两类分别刷新纪录');
+  changePracticeType(h,'records','ll');assert.equal(h.nodes.get('recordsGrid').children.length,0);
+  assert.equal(h.text('recordsEmptyAction'),'查看全部');h.click('recordsEmptyAction');
+  assert.equal(h.nodes.get('recordsType').value,'all');
+  h.click('navReview');assert.equal(h.nodes.get('reviewType').value,'all');
+  assert.equal(h.text('historyCount'),'10');
+  changePracticeType(h,'review','pll');
+  h.click('navTimer');assert.equal(h.text('corePb'),'15.000');
+  h.click('coreAo5Detail');assert.equal(h.text('averageResult'),'17.000');h.click('averageClose');
+  h.click('exportData');
+  const exported=JSON.parse(h.downloads.at(-1).blob.parts.join(''));
+  assert.equal(exported.records.length,payload.records.length);
+  assert.equal(exported.records.filter(r=>r.subset==='pll').length,8);
+  assert.equal(JSON.stringify(h.readRecords()),before);
+  const restored=harness({now,importedRecords:exported});
+  select(restored,'a');assert.equal(restored.text('coreCount'),'6');assert.equal(restored.text('corePb'),'15.000');
+  restored.click('navReview');changePracticeType(restored,'review','pll');
+  assert.equal(restored.text('pb'),'3.500');
+  select(restored,'b');assert.equal(restored.nodes.get('reviewType').value,'full');
+});
+
+test('重测专项跟随真实打乱，回到随机打乱后仍可给刚停下来的专项改判',()=>{
+  const h=harness({importedRecords:scopedFixture()});
+  select(h,'a');h.click('navReview');changePracticeType(h,'review','pll');
+  openHistoryRecord(h,'pll-2');h.click('recordReplayScramble');
+  assert.match(h.text('corePbLabel'),/PLL/);
+  assert.equal(h.text('corePb'),'3.500');
+  hold(h);h.advance(2700);h.key('keydown');h.key('keyup');
+  assert.equal(h.requests().at(-1).subset,'full');h.respond(h.requests().at(-1));
+  assert.equal(h.text('corePb'),'15.000');
+  assert.equal(h.text('timer'),'2.700');assert.match(h.text('pbBadge'),/上一把.*PLL/);
+  h.click('penaltyPlus');assert.equal(h.text('timer'),'4.700+');
+  assert.equal(h.readRecords().at(-1).subset,'pll');assert.equal(h.readRecords().at(-1).penalty,'+2');
+  assert.equal(h.readRecords().find(r=>r.uid==='full-5').penalty,'ok');
+});
+
+test('快划从落指到抬手只作用于原成绩，跨页刷新和删除失败都不会误报成功',()=>{
+  const haptics=[];
+  const h=harness({width:390,inspection:false,records:[record(0,15000)],
+    nativeBridge:{getVersion:()=>'3.0.0-rc.1',haptic(kind){haptics.push(kind);}}});
+  const api=h.window.StarCubeStore,peer=api.create({storage:h.storage});
+  padTouch(h,'down',1,260);
+  const added=peer.put({...record(1,18000),uid:'after-touch'});
+  h.window.dispatch('storage',{key:api.keys.itemPrefix+added.uid});h.advance(40);
+  padTouch(h,'move',1,115);padTouch(h,'up',1,115);
+  assert.equal(h.readRecords().length,2);
+  assert.match(h.text('toast'),/已变化/);
+  assert.equal(h.text('timer'),'18.000');
+  h.failWrites(key=>key.startsWith(api.keys.deletedPrefix));
+  padTouch(h,'down',2,250);padTouch(h,'move',2,115);padTouch(h,'up',2,115);
+  assert.match(h.text('toast'),/未删除/);
+  assert.match(h.text('undoMessage'),/删除未完成/);
+  assert.equal(h.readRecords().length,2);
+  assert.deepEqual(haptics,[]);
+});
+
+test('重测专项后开启观察再快划，改判和撤销针对刚显示的专项',()=>{
+  const h=harness({width:390,inspection:true,importedRecords:scopedFixture()});
+  select(h,'a');h.click('navReview');changePracticeType(h,'review','pll');h.click('historyToggle');
+  openHistoryRecord(h,'pll-2');h.click('recordReplayScramble');
+  h.key('keydown');h.key('keyup');hold(h);h.advance(2700);h.key('keydown');h.key('keyup');
+  h.respond(h.requests().at(-1));
+  assert.match(h.text('pbBadge'),/上一把.*PLL/);
+  const uid=h.readRecords().at(-1).uid;
+  padTouch(h,'down',1,100);assert.equal(status(h),'观察中');
+  padTouch(h,'move',1,240);padTouch(h,'up',1,240);
+  assert.equal(h.text('timer'),'4.700+');
+  assert.equal(h.readRecords().find(r=>r.uid===uid).penalty,'+2');
+  padTouch(h,'down',2,240);padTouch(h,'move',2,100);padTouch(h,'up',2,100);
+  assert.equal(h.readRecords().some(r=>r.uid===uid),false);
+  assert.equal(h.text('timer'),'15.000');
+  h.click('undoDelete');
+  assert.equal(h.readRecords().find(r=>r.uid===uid).penalty,'+2');
+  assert.equal(h.readRecords().find(r=>r.uid==='full-5').penalty,'ok');
+});
+
+test('旧机时钟超前时仍然显示、改判和删除刚刚计时的成绩',()=>{
+  const h=harness({records:[record(1,15000)],now:'2026-10-20T01:00:00Z'});
+  hold(h);h.advance(13400);h.key('keydown');h.key('keyup');h.respond(h.requests().at(-1));
+  assert.equal(h.text('timer'),'13.400');
+  h.click('penaltyPlus');
+  assert.equal(h.text('timer'),'15.400+');
+  assert.equal(h.readRecords().find(r=>r.ms===13400).penalty,'+2');
+  h.click('deleteLatest');
+  assert.equal(h.text('timer'),'15.000');
+  assert.deepEqual(h.readRecords().map(r=>r.ms),[15000]);
+});
+
+test('清除罚时筛选保留专项，改变训练组或计时类型重置旧筛选',()=>{
+  const h=harness({importedRecords:scopedFixture()});select(h,'a');h.click('navRecords');
+  changePracticeType(h,'records','pll');
+  const dnf=h.nodes.get('recordsFilters').children[3];
+  dnf.click();assert.equal(h.text('recordsEmptyAction'),'清除筛选');
+  h.click('recordsEmptyAction');assert.equal(h.nodes.get('recordsType').value,'pll');
+  assert.equal(h.nodes.get('recordsGrid').children.length,6);
+  dnf.click();select(h,'b');
+  assert.equal(h.nodes.get('recordsType').value,'full');
+  assert.equal(h.nodes.get('recordsGrid').children.length,1);
+  dnf.click();h.click('navTimer');chooseSubset(h,'pll');h.respond(h.requests().at(-1));
+  h.click('navRecords');assert.equal(h.nodes.get('recordsGrid').children.length,1);
+  assert.equal(dnf.getAttribute('aria-pressed'),'false');
+});
+
+test('三阶旧成绩可逐条纠正练习类型，保留原序号、罚时、笔记、分段和备份，并可改回整拧',()=>{
+  const data=scopedFixture();
+  Object.assign(data.records.find(row=>row.uid==='full-5'),{tags:['F2L 卡顿'],note:'看前右槽',splits:[1500,8500,2000,3000],penalty:'+2'});
+  const h=harness({importedRecords:data});
+  select(h,'a');h.click('navReview');openHistoryRecord(h,'full-5');
+  const before=structuredClone(h.readRecords());
+  assert.equal(h.nodes.get('recordTypeBar').hidden,false);
+  assert.equal(h.nodes.get('recordType').children.length,6);
+  assert.match(h.text('recordTypeHint'),/旧版/);
+  changePracticeType(h,'record','f2l');
+  assert.equal(h.text('recordTitle'),'第 11 次成绩');
+  assert.equal(h.text('recordResult'),'17.000+');
+  assert.equal(h.text('recordAo5'),'—');
+  assert.equal(h.text('count'),'5');
+  assert.equal(h.text('coreCount'),'5');
+  assert.equal(h.text('reviewAverage'),'18.000');
+  assert.deepEqual(structuredClone(h.readRecords()),before.map(r=>r.uid==='full-5'?{...r,subset:'f2l'}:r));
+  h.click('recordClose');
+  assert.ok(!historyUids(h).includes('full-5'));
+  changePracticeType(h,'review','f2l');assert.deepEqual(historyUids(h),['full-5']);
+  h.click('exportData');
+  const restored=harness({importedRecords:h.exportedPayloads().at(-1)});
+  select(restored,'a');restored.click('navReview');changePracticeType(restored,'review','f2l');
+  openHistoryRecord(restored,'full-5');
+  assert.equal(restored.nodes.get('recordType').value,'f2l');
+  changePracticeType(restored,'record','full');restored.click('recordClose');
+  assert.deepEqual(structuredClone(restored.readRecords()),before);
+  assert.equal(restored.text('coreCount'),'6');
+});
+
+test('类型纠正遵循并发更改，写入失败有明确提示，二阶与已删除成绩不能改类型',()=>{
+  const h=harness({importedRecords:scopedFixture()});
+  const api=h.window.StarCubeStore,peer=api.create({storage:h.storage});
+  select(h,'two');h.click('corePbDetail');
+  assert.ok(h.nodes.get('recordTypeBar').hidden && h.nodes.get('recordType').disabled);
+  h.nodes.get('recordType').value='pll';h.nodes.get('recordType').dispatch('change');
+  assert.equal(h.readRecords().find(r=>r.uid==='two-full').subset,undefined);
+  h.click('recordClose');select(h,'a');h.click('corePbDetail');
+  peer.put({...h.readRecords().find(r=>r.uid==='full-5'),note:'刚补的笔记'});
+  changePracticeType(h,'record','ll');
+  assert.equal(h.readRecords().find(r=>r.uid==='full-5').note,'刚补的笔记');
+  peer.remove('full-5');h.nodes.get('recordType').value='pll';h.nodes.get('recordType').dispatch('change');
+  assert.ok(!h.nodes.get('recordDialog').open);
+  assert.ok(!h.readRecords().some(r=>r.uid==='full-5'));
+  h.click('corePbDetail');
+  h.failWrites(key=>key.startsWith(api.keys.itemPrefix));
+  changePracticeType(h,'record','lsll');
+  assert.match(h.text('recordTypeHint'),/仅在本页.*导出备份/);
+  h.click('recordClose');h.click('exportData');
+  assert.equal(h.exportedPayloads().at(-1).records.find(r=>r.uid==='full-4').subset,'lsll');
+});
+
+test('从平均明细纠正末条类型后，返回时不打开失效窗口',()=>{
+  const h=harness({importedRecords:scopedFixture()});select(h,'a');
+  h.click('coreAo5Detail');openAverageRecord(h,'full-5');
+  changePracticeType(h,'record','pll');h.click('recordClose');
+  assert.ok(!h.nodes.get('averageDialog').open && !h.nodes.get('recordDialog').open);
+  assert.equal(h.text('coreAo5'),'18.000');assert.equal(h.text('corePb'),'16.000');
+  h.click('coreAo5Detail');assert.deepEqual(averageUIDs(h),['full-0','full-1','full-2','full-3','full-4']);
+});
+
+test('交错的六种练习各自计算 Ao5、Ao12、Ao50 和 Ao100，明细保留组内序号',()=>{
+  const types=['full','f2l','lsll','ll','zbll','pll'];
+  const records=Array.from({length:100},(_,i)=>types.map((type,j)=>{
+    const index=i*types.length+j;
+    const row={...record(index,(20-j*3)*1000),uid:'mix-'+index,groupId:'default'};
+    if(type!=='full')row.subset=type;
+    return row;
+  })).flat();
+  const h=harness({importedRecords:{format:'starcube',version:3,groups:[],records}});
+  for(const [j,type] of types.entries()){
+    if(j){chooseSubset(h,type);h.respond(h.requests().at(-1));}
+    assert.equal(h.text('coreCount'),'100');
+    for(const n of [5,12,50,100])assert.equal(h.text('coreAo'+n),(20-j*3)+'.000',type+' Ao'+n);
+    h.click('coreAo12Detail');
+    assert.deepEqual(averageUIDs(h),records.filter(row=>(row.subset||'full')===type).slice(-12).map(r=>r.uid));
+    h.click('averageClose');
   }
 });
 

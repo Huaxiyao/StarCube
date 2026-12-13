@@ -8,7 +8,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const browserDir = path.join(__dirname, '..', 'tests', 'browser');
-const suites = ['existing', 'training', 'review', 'layout', 'usability', 'theme', 'redesign', 'polish', 'enhancements', 'formulas', 'coach'];
+const suites = ['existing', 'training', 'review', 'layout', 'usability', 'theme', 'redesign', 'polish', 'enhancements', 'formulas', 'coach', 'mobile'];
 const entryMarker = '(async()=>{';
 const read = name => fs.readFileSync(path.join(browserDir, name), 'utf8');
 
@@ -29,10 +29,10 @@ function compileSuite(suite) {
     ? base
     : preamble(base, 'base') + '\n' + read(suite + '-browser-cases.js');
 
-  if (suite === 'polish') {
+  if (suite === 'polish' || suite === 'mobile') {
     source = preamble(base, 'base') + '\n'
       + preamble(read('theme-browser-cases.js'), 'theme') + '\n'
-      + read('polish-browser-cases.js');
+      + read(suite + '-browser-cases.js');
   }
 
   // Preserve the final theme suite's surface-tone and held-feedback coverage.

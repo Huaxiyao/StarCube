@@ -1,0 +1,42 @@
+/* 一处维护转场时间与系统减少动态效果。 */
+
+@keyframes toast-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+@keyframes toast-out { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(4px); } }
+@keyframes toast-in-mobile { from { opacity:0; transform:translate(-50%,6px); } to { opacity:1; transform:translate(-50%,0); } }
+@keyframes toast-out-mobile { from { opacity:1; transform:translate(-50%,0); } to { opacity:0; transform:translate(-50%,4px); } }
+
+@keyframes backdrop-fade-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@keyframes dialog-pop-in {
+  from { opacity:0; transform:translateY(10px) scale(.96); }
+  to { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes popover-in {
+  from { opacity:0; transform:translateY(-4px); }
+  to { opacity:1; transform:none; }
+}
+@keyframes view-in {
+  from { opacity:.35; transform:translateY(4px); }
+  to { opacity:1; transform:none; }
+}
+.view-enter-right,.view-enter-left,.formula-page-push,.formula-page-pop { animation:view-in 180ms var(--ease) backwards; }
+.is-sheet-dragging { animation:none !important; transition:none !important; }
+.is-sheet-settling { animation:none !important; transition:transform 240ms cubic-bezier(.22,1,.36,1) !important; }
+
+@keyframes pb-pop {
+  0% { transform:scale(.98); }
+  42% { transform:scale(1.035); }
+  100% { transform:scale(1); }
+}
+@keyframes pb-banner-in {
+  from { opacity:0; transform:translate(-50%,5px); }
+  to { opacity:1; transform:translate(-50%,0); }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after,dialog::backdrop,.is-sheet-settling {
+    transition:none !important; animation:none !important; scroll-behavior:auto !important;
+  }
+  .pad[data-holding="true"] .timer,.pad[data-swipe] .timer-line,button:active { transform:none !important; }
+}
